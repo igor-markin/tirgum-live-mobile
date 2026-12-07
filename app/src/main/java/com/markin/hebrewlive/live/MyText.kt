@@ -122,9 +122,17 @@ object MyText {
      * «אניה», «אהנה», «אנה»; «Хайфа» → «מאכילה»): each goes through the translator as a number mark, as [Terms] does.
      */
     private val NAMES = listOf(
-        Regex("(?<![\\p{L}])[Кк]армиэл(?:ь|е|я|ем)(?![\\p{L}])") to "כרמיאל",
         Regex("(?<![\\p{L}])[Аа]н(?:я|ь)(?![\\p{L}])") to "אניה",
     )
+
+    /**
+     * П29 (Igor's yes 07.12): «Хайфа» goes without a mark (the number mark made «в Хайфе» «בשנת חיפה», "in the year
+     * Haifa", 0.27.0); the translator then writes it with «ק» («בחייפה», 0.27.1's measurement), set right after it.
+     */
+    private val KARMIEL = Regex("(?<![\\p{L}])([בלמ]?)קרמיאל(?![\\p{L}])")
+
+    /** «חייפה», «בחייפה», «לחייפה», «מחייפה» → with «כ». */
+    fun spelling(hebrew: String): String = KARMIEL.replace(hebrew) { m -> m.groupValues[1] + "כרמיאל" }
 
     /** Off: names go to the translator as they are (the measurement of marks, 07.12). */
     @Volatile var namesEnabled = true

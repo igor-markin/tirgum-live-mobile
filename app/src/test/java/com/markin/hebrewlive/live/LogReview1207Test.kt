@@ -135,12 +135,21 @@ class LogReview1207Test {
 
     @Test fun p22Names() {
         val (ru, names) = MyText.markNames("Алло ань как дела. Я живу в Хайфе.")
-        assertEquals(listOf("אניה", "חיפה").sorted(), names.sorted())
-        assertFalse(ru.contains("ань") || ru.contains("Хайфе"))
-        val (_, one) = MyText.markNames("Я живу в Хайфе")
-        assertEquals("אני גר בחיפה", MyText.unmarkNames("אני גר ב-${Terms.markOf(0)}", one))
-        assertNull(MyText.unmarkNames("אני גר בעיר", one))
+        assertEquals(listOf("אניה"), names)
+        assertFalse(ru.contains("ань"))
+        // П29: Хайфа without a mark
+        assertTrue(ru.contains("Хайфе"))
+        val (_, one) = MyText.markNames("Аня, привет")
+        assertEquals("אניה, שלום", MyText.unmarkNames("${Terms.markOf(0)}, שלום", one))
+        assertEquals("שלום לאניה", MyText.unmarkNames("שלום ל-${Terms.markOf(0)}", one))
+        assertNull(MyText.unmarkNames("שלום", one))
         assertTrue(MyText.markNames("Ольга и ольха").second.isEmpty())
+    }
+
+    @Test fun p29() {
+        assertEquals("אני גר עכשיו בחיפה", MyText.spelling("אני גר עכשיו בחייפה"))
+        assertEquals("חיפה, לחיפה, מחיפה", MyText.spelling("חייפה, לחייפה, מחייפה"))
+        assertEquals("חייפהי", MyText.spelling("חייפהי"))
     }
 
     // П23: I am a man

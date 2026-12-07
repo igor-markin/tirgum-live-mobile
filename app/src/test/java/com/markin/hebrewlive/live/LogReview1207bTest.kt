@@ -39,8 +39,8 @@ class LogReview1207bTest {
             val (marked, ru) = Terms.mark("לא הוקש מספר.")
             assertEquals(Terms.markOf(0) + ".", marked)
             assertEquals("Номер не набран.", Terms.unmark(Terms.markOf(0) + ".", ru))
-            val (_, names) = MyText.markNames("Я живу в Хайфе")
-            assertEquals("אני גר בחיפה", MyText.unmarkNames("אני גר ב-${Terms.markOf(0)}", names))
+            val (_, names) = MyText.markNames("Привет, Аня")
+            assertEquals("שלום לאניה", MyText.unmarkNames("שלום ל-${Terms.markOf(0)}", names))
         }
     }
 }
