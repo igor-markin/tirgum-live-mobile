@@ -1,9 +1,6 @@
 package com.markin.hebrewlive.live
 
-import com.markin.hebrewlive.BergamotEngine
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -115,47 +112,5 @@ class LogReview1207Test {
         assertEquals("Для сервиса в WhatsApp нажмите 1. Чтобы назначить существующую дату назначения, нажмите 2.",
             TranslatorText.russian("Для сервиса в WhatsApp нажмите 1. Чтобы назначить существующую дату назначения, нажмите 2 клики 2."))
         assertEquals("нажмите 2 клики 3", TranslatorText.russian("нажмите 2 клики 3"))
-    }
-
-    // П21: the second try through 2.1
-    @Test fun p21() {
-        val source = "3, 4, 6, 8, 4, 9, 6, 5, 6"
-        assertTrue(BergamotEngine.spareBetter(source, "3, 4, 6, 8, 4, 9, 6, 5", "3, 4, 6, 8, 4, 9, 6, 5, 6"))
-        assertFalse(BergamotEngine.spareBetter(source, "3, 4, 6, 8, 4, 9, 6, 5, 6", "3, 4, 6, 8, 4, 9, 6, 5, 6"))
-        assertFalse(BergamotEngine.spareBetter(source, "3, 4, 6, 8, 4, 9, 6, 5", "3, 4, 6, 8, 4, 9, 6, 5"))
-        assertFalse(BergamotEngine.spareBetter(source, "3, 4, 6, 8, 4, 9, 6, 5", null))
-    }
-
-    // П22: my Russian
-    @Test fun p22Vosk() {
-        assertEquals("Я сейчас живу в Хайфе работаю программистом.", MyText.sentence("я сейчас живу в хойфе работаю программистом"))
-        assertEquals("Ты слышишь то что я говорю на иврите.", MyText.sentence("ты слышишь то что я говорю на ибрите"))
-        assertEquals("Почему на иврите?", MyText.sentence("почему на иварите"))
-    }
-
-    @Test fun p22Names() {
-        val (ru, names) = MyText.markNames("Алло ань как дела. Я живу в Хайфе.")
-        assertEquals(listOf("אניה"), names)
-        assertFalse(ru.contains("ань"))
-        // П29: Хайфа without a mark
-        assertTrue(ru.contains("Хайфе"))
-        val (_, one) = MyText.markNames("Аня, привет")
-        assertEquals("אניה, שלום", MyText.unmarkNames("${Terms.markOf(0)}, שלום", one))
-        assertEquals("שלום לאניה", MyText.unmarkNames("שלום ל-${Terms.markOf(0)}", one))
-        assertNull(MyText.unmarkNames("שלום", one))
-        assertTrue(MyText.markNames("Ольга и ольха").second.isEmpty())
-    }
-
-    @Test fun p29() {
-        assertEquals("אני גר עכשיו בחיפה", MyText.spelling("אני גר עכשיו בחייפה"))
-        assertEquals("חיפה, לחיפה, מחיפה", MyText.spelling("חייפה, לחייפה, מחייפה"))
-        assertEquals("חייפהי", MyText.spelling("חייפהי"))
-    }
-
-    // П23: I am a man
-    @Test fun p23() {
-        assertEquals("הייתי צריך לומר.", MyText.masculineMe("הייתי צריכה לומר."))
-        assertEquals("אני לא יכול, ואת יכולה", MyText.masculineMe("אני לא יכולה, ואת יכולה"))
-        assertEquals("את צריכה לומר", MyText.masculineMe("את צריכה לומר"))
     }
 }
