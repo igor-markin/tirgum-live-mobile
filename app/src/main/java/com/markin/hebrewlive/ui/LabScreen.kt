@@ -46,7 +46,7 @@ private val WARN = Color(0xFF8A5A00)
  * colour alone.
  */
 @Composable
-fun LabScreen(state: AppState, actions: AppActions, back: () -> Unit) {
+fun LabScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back: () -> Unit) {
     val p = LocalPalette.current
     val context = LocalContext.current
     val c = SoundLab.config
@@ -71,6 +71,9 @@ fun LabScreen(state: AppState, actions: AppActions, back: () -> Unit) {
                 else -> Notice("Идёт другая сессия (${if (s.kind == "call") "звонок" else "микрофон"}): сначала остановите её.")
             }
             if (SoundLab.got.isNotBlank()) T(SoundLab.got, 14.sp, if (SoundLab.got.startsWith("✕")) BAD else p.muted, line = 20.sp)
+
+            if (s == null) Btn("🎙 Проверить микрофоны", Modifier.fillMaxWidth(), minHeight = 48.dp, container = p.secondaryBox,
+                content = p.onSecondaryBox) { go("mics") }
 
             // ---- live ----
             SectionTitle("Сейчас")

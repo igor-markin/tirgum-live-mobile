@@ -23,6 +23,10 @@ screen of the call / microphone ◄── {"t":"partial"} Hebrew heard so far + 
 history                              {"t":"final"} a phrase: Hebrew + Russian (replaces its draft)
 ```
 
+Since 0.56.0 «Микрофон» can ask Android to listen away from the owner («Слушать собеседника») or with the back microphone, and
+«Звуковая лаборатория» → «Проверить микрофоны» records each built-in microphone for 5 s without processing and as the app
+records, shows the speech over the background in dB, and says which microphone Android says it used (`MicCheck.kt`).
+
 The app shows text only. It plays nothing into a call and speaks no translation aloud.
 
 ## The Mac link (`MacLink.kt`)
