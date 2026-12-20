@@ -108,6 +108,11 @@ class MainActivity : ComponentActivity() {
         keepScreen()
     }
 
+    override fun onStop() {
+        MicCheck.stop()         // in the background Android silences the microphone
+        super.onStop()
+    }
+
     override fun onPause() {
         core.activityVisible = false
         super.onPause()
