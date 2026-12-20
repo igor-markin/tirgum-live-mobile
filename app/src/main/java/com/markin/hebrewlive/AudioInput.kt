@@ -47,6 +47,10 @@ class MicInput(private val audioManager: AudioManager, listen: Listen = Listen.U
             audioManager.registerAudioRecordingCallback(watcher, null)
             label = prefer(listen, backAddress)
             record.startRecording()
+            if (listen == Listen.BACK && label != REFUSED) record.routedDevice?.address.let { got ->
+                Trace.event("listen", "choice" to listen.key, "routed" to got)
+                label = if (got == backAddress) "${listen.sign} задний микрофон" else REFUSED
+            }
             silenced = audioManager.activeRecordingConfigurations.firstOrNull { it.clientAudioSessionId == session }?.isClientSilenced == true
         } else {
             record.release()
@@ -62,11 +66,12 @@ class MicInput(private val audioManager: AudioManager, listen: Listen = Listen.U
             else record.setPreferredMicrophoneDirection(MicrophoneDirection.MIC_DIRECTION_AWAY_FROM_USER)
         }.getOrDefault(false)
         Trace.event("listen", "choice" to listen.key, "ok" to ok)
-        return "${listen.sign} " + if (!ok) "обычный микрофон, ✕ Android не дал выбрать"
-            else if (listen == Listen.BACK) "задний микрофон, Android принял выбор" else "слушаю собеседника, Android принял просьбу"
+        return if (!ok) REFUSED else if (listen == Listen.BACK) "${listen.sign} задний микрофон" else "${listen.sign} слушаю собеседника, Android принял просьбу"
     }
 
     override fun read(out: ShortArray): Int = record.read(out, 0, out.size).let { if (it < 0) 0 else it }
+
+    private companion object { const val REFUSED = "обычный микрофон, ✕ Android не дал выбрать" }
 
     private var closed = false
 

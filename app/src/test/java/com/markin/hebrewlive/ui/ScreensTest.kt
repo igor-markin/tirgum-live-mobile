@@ -174,14 +174,24 @@ class ScreensTest {
         val f = File(dir, "a.wav").apply { writeBytes(com.markin.hebrewlive.MicCheck.header(0)) }
         val t = com.markin.hebrewlive.MicCheck.Take(mic, com.markin.hebrewlive.MicCheck.Mode.USUAL, "VOICE_RECOGNITION", true, "канал 3 из 3",
             com.markin.hebrewlive.MicCheck.Level(-30.5, -52.0), f, seconds = 7.5)
-        val line = check.write(t, java.util.Date(), 48000)
+        val line = check.write(t, java.util.Date(), "back", "bottom 0:1")
         assertEquals(t, check.read(line, dir))
-        assertEquals(null, check.read(check.write(t.copy(file = File(dir, "gone.wav")), java.util.Date(), 48000), dir))
-        assertEquals(null, check.read(check.write(t.copy(level = null), java.util.Date(), 48000), dir)!!.level)
-        File(dir, "log.jsonl").writeText(line + "\n")
+        assertEquals(null, check.read(check.write(t.copy(file = File(dir, "gone.wav")), java.util.Date(), "back", "bottom 0:1"), dir))
+        assertEquals(null, check.read(check.write(t.copy(level = null), java.util.Date(), "back", "bottom 0:1"), dir)!!.level)
+        assertEquals(null, check.read(line.replace("\"routed\"", "\"old\"").replace("\"chosen\":true", "\"chosen\":false"), dir))
+        val all = com.markin.hebrewlive.MicCheck.All(listOf(com.markin.hebrewlive.MicCheck.Channel(1, com.markin.hebrewlive.MicCheck.Level(-30.0, -45.0), f),
+            com.markin.hebrewlive.MicCheck.Channel(2, com.markin.hebrewlive.MicCheck.Level(-30.0, -50.0), f),
+            com.markin.hebrewlive.MicCheck.Channel(3, null, null, "пусто или копия другого канала")), 9.0)
+        val allLine = check.writeAll(all, java.util.Date(), f, "routed" to "bottom")
+        assertEquals(all, check.readAll(allLine, dir)); assertEquals(null, check.readAll(line, dir)); assertEquals(null, check.read(allLine, dir))
+        File(dir, "log.jsonl").writeText(line + "\n" + allLine + "\n")
         rule.setContent { Frame(false, 1f) { HebrewLiveApp(ready(), actions, "mics") } }
         rule.waitForIdle()
-        assertEquals(listOf(t), check.takes.toList())
+        assertEquals(listOf(t), check.takes.toList()); assertEquals(all, check.all)
+        check.mics += mic; rule.waitForIdle()
+        rule.onNodeWithText("Канал 2: 20 дБ ★ больше всех").assertExists()
+        save("mics-all")
+        check.mics.clear()
         rule.onNodeWithText("Удалить записи (1)").performScrollTo().performClick()
         rule.onNodeWithText("Оставить").performClick()
         assertEquals(true, f.exists())

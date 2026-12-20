@@ -94,6 +94,8 @@ fun MicScreen(state: AppState, actions: AppActions, back: () -> Unit) {
             else if (!state.micAllowed) Btn("Разрешить микрофон", Modifier.fillMaxWidth(), minHeight = 52.dp) { actions.requestMic() }
             if (MicCheck.line.isNotBlank()) T(MicCheck.line, 15.sp, p.text, FontWeight.Medium)
             if (MicCheck.mics.isEmpty()) T("Android не показал ни одного встроенного микрофона.", 14.sp, p.muted)
+            if (MicCheck.mics.isNotEmpty()) AllCard(state.session == null && state.micAllowed) { MicCheck.startAll(context) }
+            if (MicCheck.mics.isNotEmpty()) SectionTitle("Каждый микрофон отдельно")
             for (m in MicCheck.mics) BoxCard {
                 T("${m.place.sign} ${m.place.title}", 17.sp, weight = FontWeight.Bold)
                 T("Android: ${m.android}", 12.sp, p.muted, line = 17.sp)
@@ -116,6 +118,56 @@ fun MicScreen(state: AppState, actions: AppActions, back: () -> Unit) {
         dismissButton = { TextButton({ deleting = false }) { Text("Оставить") } })
 }
 
+/** «Записать все сразу»: one recording, a channel for each microphone, so their levels can be compared. */
+@Composable
+private fun AllCard(allowed: Boolean, record: () -> Unit) = BoxCard {
+    val p = LocalPalette.current
+    val mine = MicCheck.busy?.takeIf { it.mic == MicCheck.ALL }
+    val seconds = secondsSince(mine?.since ?: 0L)
+    T("🎙 Все микрофоны сразу", 17.sp, weight = FontWeight.Bold)
+    T("Речь и шум одинаковые для всех, поэтому децибелы можно сравнивать. Android не говорит, где какой канал. Чтобы узнать, сделай отдельную запись: " +
+        "постучи ногтем у нижнего микрофона, потом у верхнего, потом у заднего.", 13.sp, p.muted, line = 18.sp)
+    if (mine != null) Btn("⏹ Стоп", Modifier.semantics { contentDescription = "Стоп: все микрофоны" }, minHeight = 48.dp, sidePadding = 14.dp, size = 15.sp) { MicCheck.stop() }
+    else Btn("⏺ Записать все сразу", minHeight = 48.dp, sidePadding = 14.dp, size = 15.sp, enabled = allowed && MicCheck.busy == null, onClick = record)
+    if (mine != null) { Recording(mine.since, seconds); return@BoxCard }
+    val all = MicCheck.all ?: return@BoxCard
+    T("Длина ${clock(all.seconds.toLong())}", 14.sp, weight = FontWeight.Medium)
+    val best = all.channels.mapNotNull { it.level?.over }.maxOrNull()
+    for (c in all.channels) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.surfaceHigh).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f)) {
+            val l = c.level
+            T("Канал ${c.n}" + (l?.let { ": ${it.over.roundToInt()} дБ" } ?: "") + if (l != null && l.over == best) " ★ больше всех" else "", 15.sp, weight = FontWeight.Bold)
+            T(if (c.why.isNotEmpty()) "✕ ${c.why}" else if (l == null) "короче секунды, уровень не измерить"
+                else "речь ${l.speech.roundToInt()} дБ, фон ${l.floor.roundToInt()} дБ", 13.sp, p.muted)
+        }
+        c.file?.let { PlayBtn(it, "канал ${c.n}") }
+    }
+}
+
+@Composable
+private fun PlayBtn(f: java.io.File, what: String) {
+    val p = LocalPalette.current
+    val on = MicCheck.playing == f
+    Btn(if (on) "■ Хватит" else "▶ Прослушать", Modifier.semantics { contentDescription = (if (on) "Хватит: " else "Прослушать: ") + what },
+        minHeight = 48.dp, sidePadding = 14.dp, size = 15.sp, container = p.secondaryBox, content = p.onSecondaryBox,
+        enabled = MicCheck.busy == null) { MicCheck.play(f) }
+}
+
+@Composable
+private fun secondsSince(since: Long): Long {
+    var seconds by remember { mutableStateOf(0L) }
+    LaunchedEffect(since) {
+        while (since > 0) { seconds = (SystemClock.elapsedRealtime() - since) / 1000; delay(200) }
+        seconds = 0
+    }
+    return seconds
+}
+
+@Composable
+private fun Recording(since: Long, seconds: Long) =
+    T(if (since == 0L) "Включаю микрофон, подожди…" else "● Идёт запись, ${clock(seconds)}", 16.sp, weight = FontWeight.Bold)
+
 /** One microphone in one mode: its buttons and its last recording. */
 @Composable
 private fun ModeRow(m: MicCheck.Mic, mode: MicCheck.Mode, allowed: Boolean, record: () -> Unit) {
@@ -123,29 +175,17 @@ private fun ModeRow(m: MicCheck.Mic, mode: MicCheck.Mode, allowed: Boolean, reco
     val t = MicCheck.takes.lastOrNull { it.mic.id == m.id && it.mode == mode }
     val mine = MicCheck.busy?.takeIf { it.mic == m.id && it.mode == mode }
     val what = "${m.place.title}, ${mode.title.lowercase()}"
-    var seconds by remember { mutableStateOf(0L) }
-    LaunchedEffect(mine?.since) {
-        val since = mine?.since ?: 0L
-        while (since > 0) { seconds = (SystemClock.elapsedRealtime() - since) / 1000; delay(200) }
-        seconds = 0
-    }
+    val seconds = secondsSince(mine?.since ?: 0L)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.surfaceHigh).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         T(mode.title, 15.sp, weight = FontWeight.Medium)
+        if (mode == MicCheck.Mode.RAW && !MicCheck.rawGiven) T("Этот телефон не даёт приложениям звук без обработки: запись будет такой же, как обычная.", 13.sp, p.muted, line = 18.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (mine != null) Btn("⏹ Стоп", Modifier.semantics { contentDescription = "Стоп: $what" }, minHeight = 48.dp, sidePadding = 14.dp, size = 15.sp) { MicCheck.stop() }
             else Btn("⏺ Записать", Modifier.semantics { contentDescription = "Записать: $what" }, minHeight = 48.dp, sidePadding = 14.dp, size = 15.sp,
                 enabled = allowed && MicCheck.busy == null, onClick = record)
-            t?.file?.let { f ->
-                val on = MicCheck.playing == f
-                Btn(if (on) "■ Хватит" else "▶ Прослушать", Modifier.semantics { contentDescription = (if (on) "Хватит: " else "Прослушать: ") + what },
-                    minHeight = 48.dp, sidePadding = 14.dp, size = 15.sp, container = p.secondaryBox, content = p.onSecondaryBox,
-                    enabled = MicCheck.busy == null) { MicCheck.play(f) }
-            }
+            t?.file?.let { PlayBtn(it, what) }
         }
-        if (mine != null) {
-            T(if (mine.since == 0L) "Включаю микрофон, подожди…" else "● Идёт запись, ${clock(seconds)}", 16.sp, weight = FontWeight.Bold)
-            return@Column
-        }
+        if (mine != null) { Recording(mine.since, seconds); return@Column }
         if (t == null) return@Column
         if (t.error.isNotEmpty()) { T("✕ Не записалось: ${t.error}", 14.sp); return@Column }
         T("Длина ${clock(t.seconds.toLong())}" + (t.level?.let { " · речь над фоном ${it.over.roundToInt()} дБ" } ?: " · короче секунды, уровень не измерить"),

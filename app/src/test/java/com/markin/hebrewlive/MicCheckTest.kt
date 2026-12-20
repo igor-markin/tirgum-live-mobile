@@ -50,9 +50,17 @@ class MicCheckTest {
         assertEquals(16000, h.getInt(24)); assertEquals(32000, h.getInt(28)); assertEquals(16, h.getShort(34).toInt()); assertEquals(32000, h.getInt(40))
     }
 
+    @Test fun channelsOfTheirOwn() {
+        // four channels, two frames: a sound, silence, a copy of the first, another sound
+        assertEquals(listOf(0, 3), MicCheck.own(shortArrayOf(5, 0, 5, 1, 6, 0, 6, 0), 4))
+        assertEquals(emptyList<Int>(), MicCheck.own(ShortArray(6), 3))
+        val h = java.nio.ByteBuffer.wrap(MicCheck.header(6, 48000, 3)).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        assertEquals(3, h.getShort(22).toInt()); assertEquals(288000, h.getInt(28)); assertEquals(6, h.getShort(32).toInt())
+    }
+
     @Test fun savedWay() {
-        for (w in listOf(MicWay.Device("back"), MicWay.Device(""), MicWay.Channel(2, 3))) assertEquals(w, MicWay.read(w.save()))
-        for (s in listOf(null, "", "ch:3/3", "ch:x", "other")) assertNull(MicWay.read(s))
+        for (w in listOf(MicWay("back"), MicWay(""))) assertEquals(w, MicWay.read(w.save()))
+        for (s in listOf(null, "", "ch:1/3", "other")) assertNull(MicWay.read(s))
         assertEquals(Listen.USUAL, Listen.of(null)); assertEquals(Listen.AWAY, Listen.of("away"))
     }
 }
