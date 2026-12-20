@@ -29,8 +29,8 @@ import java.util.concurrent.TimeUnit
  * Tailscale (WebSocket, PCM 16 kHz mono) and shows the Hebrew and the Russian the Mac sends back.
  *
  * Every session of the app goes through here (0.37.0): a call (by autostart or by a press) and the microphone. [Core]
- * owns the session and gives a [Sink]: the Mac's phrases go to the call's screen and its history, every block of
- * audio read goes to the recording (whether the Mac is reachable or not).
+ * owns the session and gives a [Sink]: the Mac's phrases go to the call's screen and its history. The Mac records
+ * the call; the phone keeps no sound.
  *
  * The Mac's drafts (0.39.0): `partial` carries the open phrase's Hebrew and its draft Russian; a `card` event of a
  * closed phrase still waiting for its final pass shows as a draft line ([Line.final] false) that its `final` replaces in
@@ -58,8 +58,8 @@ object MacLink {
         fun settled(id: Int) {}
         /** What is heard now, or null while nothing is open. */
         fun input(label: String?) {}
-        /** Every block of audio read, before the gain: the recording. */
-        fun audio(block: ShortArray, n: Int) {}
+        /** The phrase `id` read in Russian by BlueTTS on the Mac: PCM 16-bit mono at `rate` (17.12). */
+        fun voice(id: Int, pcm: ByteArray, rate: Int) {}
     }
 
     var conn by mutableStateOf(Conn.OFF); private set
@@ -143,6 +143,22 @@ object MacLink {
         ws?.send(JSONObject().put("t", "gender").put("other", v.ifEmpty { JSONObject.NULL }).toString())
     }
 
+    /** BlueTTS reads the translation on the Mac (17.12): its stock voices for a woman and for a man. */
+    @Volatile var blueVoice = false
+        private set
+
+    fun setBlueVoice(on: Boolean) {
+        if (on == blueVoice) return
+        blueVoice = on
+        ws?.send(hello())
+    }
+
+    private fun hello(): String = JSONObject().put("t", "hello").put("device", Build.MODEL)
+        .put("mode", if (source == Source.CALL) "call" else "meeting")
+        .put("other_gender", otherGender.ifEmpty { JSONObject.NULL })
+        .put("voice", if (blueVoice) JSONObject().put("f", "emma").put("m", "adam") else JSONObject())
+        .toString()
+
     private fun connect(g: Int) {
         val u = url(appContext)
         if (u.isBlank()) { ui { conn = Conn.OFFLINE; detail = "Не задан адрес Мака" }; nextTry = SystemClock.elapsedRealtime() + RETRY_MS; return }
@@ -153,9 +169,7 @@ object MacLink {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 if (g != gen) return webSocket.cancel()
                 lastHeard = SystemClock.elapsedRealtime()
-                webSocket.send(JSONObject().put("t", "hello").put("device", Build.MODEL)
-                    .put("mode", if (source == Source.CALL) "call" else "meeting")
-                    .put("other_gender", otherGender.ifEmpty { JSONObject.NULL }).toString())
+                webSocket.send(hello())
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
@@ -195,6 +209,10 @@ object MacLink {
                             sink?.final(line)
                         }
                     }
+                    "voice" -> {
+                        val pcm = runCatching { android.util.Base64.decode(d.optString("pcm"), android.util.Base64.DEFAULT) }.getOrNull()
+                        if (pcm != null) sink?.voice(d.optInt("id"), pcm, d.optInt("sr", 16000))
+                    }
                     "gender" -> if (d.optBoolean("auto")) {
                         val v = d.optString("other").takeIf { it == "f" || it == "m" } ?: ""
                         Trace.event("other_gender_heard", "to" to v, "why" to d.optString("why"))
@@ -233,9 +251,7 @@ object MacLink {
 
     @SuppressLint("MissingPermission")
     private fun open(): AudioInput? = when (source) {
-        // «Пробный звонок»: the other side is a file
-        Source.CALL -> if (Sim.on) Sim.input()
-            else App.core.calls.open().also { if (it == null) ui { detail = "Звук звонка не открылся: ${App.core.calls.lastError}" } }
+        Source.CALL -> App.core.calls.open().also { if (it == null) ui { detail = "Звук звонка не открылся: ${App.core.calls.lastError}" } }
         Source.MIC -> MicInput(appContext.getSystemService(AudioManager::class.java)).takeIf { it.ok }
     }
 
@@ -266,7 +282,6 @@ object MacLink {
                 val n = inp.read(chunk)
                 if (n < 0) { inp.close(); inp = null; ui { if (g == gen) { input = null; sink?.input(null) } }; continue }
                 if (n == 0) continue
-                sink?.audio(chunk, n)
                 if (paused) continue
                 if (!online) { val s = n.toDouble() / AudioInput.RATE; ui { droppedS += s }; continue }   // thrown away, never queued
                 if (source == Source.MIC && LiveSettings.micGain) {
