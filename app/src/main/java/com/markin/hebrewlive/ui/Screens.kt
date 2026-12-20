@@ -390,7 +390,7 @@ private fun TranslationBlock(state: AppState, actions: AppActions) {
             Ico(Icons.Play, LocalPalette.current.muted, 20.dp)
         }
     }
-    ChoiceRow("Скорость", "Голоса телефона. Отстал больше чем на 4 с — читает быстрее, на 10 с — пропускает старые фразы. Голос с Мака сам ускоряется до 1,3×",
+    ChoiceRow("Скорость", "Голоса телефона. Отстал больше чем на 4 с — читает быстрее, на 10 с — пропускает старые фразы. Голос с Мака читает на 2×, а если отстал — на 2,5×",
         state.voiceRate, listOf("1.0" to "1× обычная", "1.25" to "1,25×", "1.5" to "1,5×", "1.75" to "1,75×", "2.0" to "2×")) {
         actions.setPref("voice_rate", it)
     }

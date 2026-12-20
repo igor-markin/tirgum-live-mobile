@@ -6,16 +6,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MacVoiceTest {
-    @Test fun readsFasterTheLongerAPhraseWaited() {
-        assertEquals(false to 1f, MacVoice.plan(0.0, 0))
-        assertEquals(1.15f, MacVoice.plan(0.5, 1).second, 0.001f)
-        assertEquals(MacVoice.MAX_RATE, MacVoice.plan(1.0, 3).second, 0.001f)
+    @Test fun readsAtTwiceTheSpeedAndFasterWhenStillBehind() {
+        assertEquals(false to 2f, MacVoice.plan(0.0, 0))
+        assertEquals(false to 2f, MacVoice.plan(0.99, 1))
+        assertEquals(false to 2.5f, MacVoice.plan(1.0, 3))
     }
 
-    @Test fun neverFasterThanTheLimit() {
-        assertEquals(1.3f, MacVoice.MAX_RATE, 0f)
-        assertEquals(false, MacVoice.plan(60.0, 0).first)      // the newest phrase is read however long it waited
-        assertEquals(MacVoice.MAX_RATE, MacVoice.plan(60.0, 0).second, 0.001f)
+    @Test fun readsTheNewestPhraseHoweverLongItWaited() {
+        assertEquals(false to 2.5f, MacVoice.plan(60.0, 0))
     }
 
     @Test fun skipsAnOldPhraseOnlyForANewerOne() {
