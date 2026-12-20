@@ -163,6 +163,7 @@ class AppendLive(
 
     private val worker = Thread({ translateLoop() }, "append-mt").apply {
         isDaemon = true
+        priority = Thread.MAX_PRIORITY   // with another app on the screen a call of 0.08 s took up to 1.6 s (20.12)
         start()
     }
 

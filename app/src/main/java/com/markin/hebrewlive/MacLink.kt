@@ -132,7 +132,7 @@ object MacLink {
         heardGender = ""; phoneSession = onPhone
         Trace.event("mac_start", "source" to src.name, "on" to if (onPhone) "phone" else "mac", "url_set" to url(appContext).isNotBlank())
         val here = onPhone
-        audioThread = Thread({ if (here) phoneLoop(g) else loop(g) }, "mac-audio").apply { start() }
+        audioThread = Thread({ if (here) phoneLoop(g) else loop(g) }, "mac-audio").apply { if (here) priority = Thread.MAX_PRIORITY; start() }
     }
 
     fun stop() {
