@@ -47,7 +47,11 @@ import com.markin.hebrewlive.MacLink
 @Composable
 fun MacStatus(modifier: Modifier = Modifier, compact: Boolean = false) {
     val p = LocalPalette.current
-    val (sign, word, color) = when (MacLink.conn) {
+    val (sign, word, color) = if (MacLink.phoneSession) when (MacLink.conn) {
+        MacLink.Conn.ONLINE -> Triple("✓", "Перевод на телефоне", Color(0xFF2E7D32))
+        MacLink.Conn.CONNECTING -> Triple("…", "Готовлю перевод на телефоне", p.muted)
+        else -> Triple("✕", "Перевод не идёт", Color(0xFFB3261E))
+    } else when (MacLink.conn) {
         MacLink.Conn.ONLINE -> Triple("✓", "Мак на связи" + (MacLink.rttMs?.let { " · $it мс" } ?: ""), Color(0xFF2E7D32))
         MacLink.Conn.CONNECTING -> Triple("…", "Подключаюсь к Маку", p.muted)
         MacLink.Conn.BUSY -> Triple("⛔", "Мак занят", Color(0xFFB3261E))
@@ -123,6 +127,36 @@ fun MacPartial(modifier: Modifier = Modifier, big: Boolean = false) {
     }
 }
 
+/** Where the next session is heard and translated (0.55.0, T-790), and the download the phone mode needs. */
+@Composable
+private fun PlacePicker(state: AppState, actions: AppActions) {
+    val p = LocalPalette.current
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        T("Где переводить", 12.sp, p.muted, FontWeight.Medium)
+        Row(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(18.dp)).background(p.surfaceHigh)
+            .border(1.5.dp, p.outline, RoundedCornerShape(18.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for ((value, sign, word) in listOf(Triple("mac", "💻", "На Маке"), Triple("phone", "📱", "На телефоне"))) {
+                val on = state.place == value
+                Row(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(if (on) p.primaryBox else Color.Transparent)
+                    .then(if (on) Modifier.border(2.5.dp, p.primary, RoundedCornerShape(14.dp)) else Modifier)
+                    .clickable(role = Role.RadioButton, onClickLabel = word) { actions.setPref("place", value) }
+                    .semantics(mergeDescendants = true) { selected = on; contentDescription = "Переводить: $word" + if (on) ", выбрано" else "" },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+                    if (on) T("✓", 13.sp, p.onPrimaryBox, FontWeight.ExtraBold)
+                    T(sign, 18.sp, modifier = Modifier.alpha(if (on) 1f else .5f))
+                    T(word, 14.sp, if (on) p.onPrimaryBox else p.muted, if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                }
+            }
+        }
+        if (state.place == "phone") {
+            T("Проба: без Мака и без интернета. Распознаёт и переводит проще, чем Мак. Если это не иврит, так и напишет.", 13.sp, p.muted, line = 18.sp)
+            state.phoneLine?.let { T(it, 13.sp, p.text, line = 18.sp) }
+            if (!state.phoneReady) Btn(if (state.phoneLoading) "Остановить" else "⬇ Скачать переводчик (69 МБ)", Modifier.fillMaxWidth(), minHeight = 48.dp,
+                container = p.secondaryBox, content = p.onSecondaryBox) { actions.phoneModels() }
+        }
+    }
+}
+
 /**
  * «Перевод на Маке» (T-737, stage 1): the Mac's address and state. «Звонок» and «Микрофон» start the app's session
  * (the same as «Перевести» over the dialer does on a call); its translation is on the call's screen.
@@ -135,12 +169,13 @@ fun MacScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back: 
     val list = rememberLazyListState()
     LaunchedEffect(MacLink.lines.size) { if (MacLink.lines.isNotEmpty()) list.animateScrollToItem(MacLink.lines.size - 1) }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Header("Перевод на Маке", back = back)
+        Header("Где переводить", back = back)
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             MacStatus()
             val s = state.session
             if (s == null) {
-                OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true,
+                PlacePicker(state, actions)
+                if (state.place == "mac") OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { T("Адрес Мака (wss://…/ws)", 12.sp, p.muted) })
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Btn("Звонок", Modifier.weight(1f), minHeight = 52.dp) {
@@ -151,7 +186,7 @@ fun MacScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back: 
                     }
                 }
                 T("На звонке перевод включают кнопки «Ответить с Тиргум» и «Перевести» поверх звонилки.", 13.sp, p.muted, line = 18.sp)
-                Btn("🎚 Звуковая лаборатория", Modifier.fillMaxWidth(), minHeight = 48.dp, container = p.secondaryBox,
+                if (state.place == "mac") Btn("🎚 Звуковая лаборатория", Modifier.fillMaxWidth(), minHeight = 48.dp, container = p.secondaryBox,
                     content = p.onSecondaryBox) { MacLink.setUrl(context, url); go("lab") }
                 OtherGenderPicker(actions)
             } else {

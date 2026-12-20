@@ -1,0 +1,259 @@
+package com.markin.hebrewlive
+
+import android.content.Context
+import android.os.SystemClock
+import com.k2fsa.sherpa.onnx.EndpointConfig
+import com.k2fsa.sherpa.onnx.EndpointRule
+import com.k2fsa.sherpa.onnx.FeatureConfig
+import com.k2fsa.sherpa.onnx.OnlineModelConfig
+import com.k2fsa.sherpa.onnx.OnlineRecognizer
+import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OnlineStream
+import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
+import com.markin.hebrewlive.live.AppendLive
+import com.markin.hebrewlive.live.Card
+import com.markin.hebrewlive.live.ClauseMt
+import com.markin.hebrewlive.live.EnergyPause
+import com.markin.hebrewlive.live.Genders
+import com.markin.hebrewlive.live.Lexicon
+import com.markin.hebrewlive.live.LiveSettings
+import com.markin.hebrewlive.live.LiveText
+import com.markin.hebrewlive.live.RawModel
+import com.markin.hebrewlive.live.SharedTerms
+import com.markin.hebrewlive.live.Terms
+import com.markin.hebrewlive.live.VoicePitch
+import com.markin.hebrewlive.live.Vocabulary
+
+/**
+ * The models of the phone mode (0.55.0, T-790), loaded once and kept while the mode is on: the Hebrew recognizer
+ * (sherpa-onnx zipformer2 int8, ivrit.ai, in the APK) and the translator (Bergamot, downloaded: [ModelStore]). Both on the CPU.
+ */
+class PhoneModels private constructor(val recognizer: OnlineRecognizer, val translator: BergamotEngine, val lexicon: Lexicon) {
+    /** One pass through both, so the first phrases of a call do not wait for memory to be read in. */
+    private fun warmUp() {
+        val s = recognizer.createStream("")
+        s.acceptWaveform(FloatArray(AudioInput.RATE * 3), AudioInput.RATE)
+        while (recognizer.isReady(s)) recognizer.decode(s)
+        s.release()
+        translator.translateText("שלום, מה שלומך היום?", "he", "ru")
+    }
+
+    private fun release() {
+        recognizer.release()
+        translator.close()
+    }
+
+    companion object {
+        private var loaded: PhoneModels? = null
+        /** Why the last load failed; "" when it did not. */
+        @Volatile var error = ""; private set
+
+        val isLoaded: Boolean get() = loaded != null
+
+        /** Loads the models unless they are loaded. Null when the translator is not downloaded or a load failed ([error]). */
+        @Synchronized
+        fun get(context: Context): PhoneModels? {
+            loaded?.let { return it }
+            val store = ModelStore(context)
+            if (LangPacks.LIVE.any { !store.isReady(it) }) { error = "Переводчик на телефон не скачан"; return null }
+            val t0 = SystemClock.elapsedRealtime()
+            return runCatching {
+                val assets = context.assets
+                fun text(path: String) = runCatching { assets.open(path).bufferedReader().use { it.readText() } }.getOrNull()
+                text("vocabulary.json")?.let { Terms.vocabulary = Vocabulary.parse(it).withBuiltIn() }
+                text("tirgum-core/terms.tsv")?.let { SharedTerms.load(it) }
+                PhoneModels(OnlineRecognizer(assets, config()), BergamotEngine(store), text("lex/he.txt")?.let { Lexicon.parse(it) } ?: Lexicon.EMPTY).also { it.warmUp() }
+            }.onSuccess {
+                loaded = it; error = ""
+                Trace.event("phone_models", "ms" to SystemClock.elapsedRealtime() - t0, "terms" to SharedTerms.isLoaded(),
+                    "vocabulary" to Terms.vocabulary.entries.size)
+            }.onFailure {
+                error = "Модели на телефоне не загрузились: ${it.message}"
+                Trace.error("phone_models", it)
+            }.getOrNull()
+        }
+
+        /** Frees the memory: the mode is switched off and no session uses them. */
+        @Synchronized
+        fun unload() { loaded?.release(); loaded = null }
+
+        private fun config() = OnlineRecognizerConfig(
+            featConfig = FeatureConfig(sampleRate = AudioInput.RATE, featureDim = 80, dither = 0f),
+            modelConfig = OnlineModelConfig(
+                transducer = OnlineTransducerModelConfig("asr/encoder.int8.onnx", "asr/decoder.int8.onnx", "asr/joiner.int8.onnx"),
+                tokens = "asr/tokens.txt", numThreads = 2, modelType = "zipformer2", provider = "cpu",
+            ),
+            // the phrase ends by [EnergyPause]; here only a bound on a stream's length
+            endpointConfig = EndpointConfig(EndpointRule(false, 1000f, 0f), EndpointRule(true, 3f, 0f), EndpointRule(false, 0f, 30f)),
+            enableEndpoint = true, decodingMethod = "modified_beam_search", maxActivePaths = 4,
+        )
+    }
+}
+
+/**
+ * One session heard and translated on the phone, without the Mac: the server's phrases.py without Whisper and Gemma.
+ * Audio → zipformer → [AppendLive] (phrases, drafts) → Bergamot he→en→ru. [audio] and [close] come from one thread;
+ * [out] is called from that thread and the translator's.
+ */
+class PhoneEngine(private val models: PhoneModels, private val call: Boolean, private val out: Out) {
+    /** The same events the Mac sends ([MacLink]). */
+    interface Out {
+        fun partial(he: String, ru: String)
+        fun draft(id: Int, he: String, ru: String)
+        fun settled(id: Int)
+        /** `latencyS`: from the end of the phrase's speech to this translation. */
+        fun final(id: Int, he: String, ru: String, latencyS: Double)
+        fun gender(g: String, why: String)
+    }
+
+    /** The other side's gender: as the owner set it ("f", "m"), or "" and then as [heard]. */
+    @Volatile var chosen = ""
+    @Volatile private var heard = ""
+    /** A change of gender said by one phrase's pitch: taken when the next one says it too. */
+    private var doubt = ""
+
+    private val pause = EnergyPause(if (call) CALL_PAUSE else MEETING_PAUSE)
+    private var stream: OnlineStream = models.recognizer.createStream("")
+    private var streamStart = 0.0
+    private var samples = 0L
+    private val audioS get() = samples.toDouble() / AudioInput.RATE
+    private val recent = Recent(AudioInput.RATE * 30)
+    private var last = "" to ""
+    private val drafted = HashSet<Int>()
+    private val done = HashSet<Int>()
+
+    private val model = object : RawModel {
+        private var info: Map<String, Any?> = emptyMap()
+        override fun chunk(text: String, forced: String, close: Boolean, upto: Int?, from: String, to: String): String? {
+            // a session that has just ended may still be in its last call
+            synchronized(models.translator) {
+                return models.translator.chunk(text, forced, close, upto, from, to).also { info = mapOf("gen_ms" to models.translator.lastStats.genMs) }
+            }
+        }
+        override fun lastCallInfo() = info
+    }
+
+    private val live: AppendLive = AppendLive(
+        ClauseMt(model) { f -> trace(f["ev"] as String, f - "ev") }.also { mt ->
+            mt.genders = { if (call) Genders(chosen.ifEmpty { heard }.ifEmpty { null }, LiveSettings.me, oneToOne = true) else Genders() }
+            mt.onSpeaker = { g -> if (call && chosen.isEmpty() && g != heard) guess(g, "text") }
+        },
+        object : AppendLive.Listener {
+            override fun onCard(card: Card) = show(card)
+            override fun trace(event: String, fields: Map<String, Any?>) = this@PhoneEngine.trace(event, fields)
+            override fun onPartial(text: String?) = open()
+        },
+        join = if (call) AppendLive.CALL_JOIN else AppendLive.MEETING_JOIN, hold = AppendLive.JOIN_HOLD,
+    ).also { it.hebrewScore = models.lexicon::hebrew }
+
+    private fun trace(event: String, fields: Map<String, Any?>) =
+        Trace.event("phone_$event", *(fields + ("audio_s" to audioS)).map { it.key to it.value }.toTypedArray())
+
+    /** 100 ms of 16 kHz mono audio. */
+    fun audio(x: FloatArray) {
+        samples += x.size
+        recent.add(x)
+        live.setClock(audioS)
+        stream.acceptWaveform(x, AudioInput.RATE)
+        var decoded = decode()
+        var end = models.recognizer.isEndpoint(stream)
+        if (pause.step(x) && !end) {
+            // the 1.28 s chunk the model still holds is decoded now, and the stream ends here
+            stream.acceptWaveform(FloatArray((1.3 * AudioInput.RATE).toInt()), AudioInput.RATE)
+            decoded = decode() || decoded
+            end = true
+        }
+        collect(decoded, end, if (end) "silence" else null)
+        if (end) {
+            stream.release()
+            stream = models.recognizer.createStream("")
+            streamStart = audioS
+            live.streamReset()
+            pause.reset()
+        }
+        live.tick()
+    }
+
+    private fun decode(): Boolean {
+        var decoded = false
+        while (models.recognizer.isReady(stream)) { models.recognizer.decode(stream); decoded = true }
+        return decoded
+    }
+
+    private fun collect(decoded: Boolean, final: Boolean, reason: String?) {
+        val r = models.recognizer.getResult(stream)
+        live.collect(r.tokens, r.timestamps, streamStart, decoded, final, reason, pause = reason == "silence", logProbs = r.ysProbs)
+        open()
+    }
+
+    /** The session ends: the open phrase is dropped, as when the link to the Mac closes. */
+    fun close() {
+        live.shutdown()
+        stream.release()
+    }
+
+    /** The open phrase as heard, and its draft. */
+    private fun open() {
+        val now = live.open()
+        if (now == last) return
+        last = now
+        out.partial(now.first, now.second)
+    }
+
+    private fun show(c: Card) {
+        if (!c.closed) return open()
+        val he = c.hebrewText()
+        if (!c.settled) {
+            if (drafted.add(c.id)) pitch(c)
+            out.draft(c.id, he, c.russianText())
+            open()
+        } else if (done.add(c.id)) {
+            if (c.id !in drafted) pitch(c)
+            if (!LiveText.hasWords(he)) out.settled(c.id)
+            else out.final(c.id, he, c.russianText(), (live.audioNow() - c.span().second).coerceAtLeast(0.0))
+            open()
+        }
+    }
+
+    /** The first guess by the voice is taken at once, a change only when two phrases in a row say so (the server's _voice). */
+    private fun pitch(c: Card) {
+        if (!call || chosen.isNotEmpty() || c.notHebrew) return
+        val (a, b) = c.span()
+        val hz = VoicePitch.hz(recent.cut(a, b + .3))
+        val g = VoicePitch.gender(hz)
+        trace("pitch", mapOf("card" to c.id, "hz" to hz, "gender" to g))
+        when {
+            g == null -> {}
+            g == heard -> doubt = ""
+            heard.isEmpty() || doubt == g -> guess(g, "voice")
+            else -> doubt = g
+        }
+    }
+
+    private fun guess(g: String, why: String) {
+        heard = g
+        doubt = ""
+        out.gender(g, why)
+    }
+
+    /** The last seconds of audio, by their place on the audio clock. */
+    private class Recent(private val size: Int) {
+        private val ring = FloatArray(size)
+        private var total = 0L
+        @Synchronized fun add(x: FloatArray) { for (v in x) ring[(total++ % size).toInt()] = v }
+        @Synchronized fun cut(from: Double, to: Double): FloatArray {
+            val b = (to * AudioInput.RATE).toLong().coerceAtMost(total)
+            val a = (from * AudioInput.RATE).toLong().coerceAtLeast(maxOf(0L, total - size))
+            return if (b <= a) FloatArray(0) else FloatArray((b - a).toInt()) { ring[((a + it) % size).toInt()] }
+        }
+    }
+
+    companion object {
+        /**
+         * Seconds of quiet that end a phrase. A call: 1 s, measured on four calls of 20.12 (the translation comes about
+         * 1.5 s sooner than with 3 s, 6 torn phrases instead of 4); a meeting: 3 s, as on the Mac (a speaker thinks).
+         */
+        const val CALL_PAUSE = 1.0
+        const val MEETING_PAUSE = 3.0
+    }
+}

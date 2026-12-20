@@ -10,8 +10,8 @@ Up to 0.37.0 the phone recognized and translated by itself, with Mozilla's compa
 - it sends the audio to the Tirgum core server on the owner's Mac over Tailscale;
 - it shows the Hebrew and the Russian the Mac sends back.
 
-Recognition and translation run on the Mac. The phone's own recognizer and translator were removed in 0.38.0 and are
-in git history up to 0.37.0.
+Since 0.55.0 the phone can do it alone again, as a trial: «Где переводить» has a switch, «На Маке» (the default) or
+«На телефоне» (see [The phone mode](#the-phone-mode-phoneenginekt)).
 
 ```text
 call audio (shell process) ─┐
@@ -52,6 +52,28 @@ The app shows text only. It plays nothing into a call and speaks no translation 
   «… Подключаюсь к Маку», «⛔ Мак занят», «✕ Мак недоступен».
 - The Mac records every session (WAV and transcript) on the Mac itself. The phone keeps no sound (0.46.0).
 
+## The phone mode (`PhoneEngine.kt`)
+
+With «На телефоне» nothing goes to the Mac and no network is needed after one download. `MacLink` still owns the session
+and reads the audio, but gives it to `PhoneEngine`, which sends the same events as the Mac:
+
+```text
+audio ─► zipformer2 int8 (ivrit.ai, sherpa-onnx) ─► AppendLive: phrases, drafts ─► Bergamot he→en→ru (Firefox) ─► the same screens
+                                  └─► pitch of the voice: the other side's gender
+```
+
+- A phrase ends as on the Mac: at a sentence's end, or after a pause by loudness, 1 s in a call and 3 s with the microphone.
+  A menu item waits for its «press N» (`live/AppendLive.kt`, `live/MenuWords.kt`: ports of the server's `append_live.py`
+  and `menu_words.py`).
+- Speech that is not Hebrew shows «не иврит» and is not translated (`live/Lexicon.kt`): too few real Hebrew words for how
+  unsure the recognizer was. There is no second recognizer for it. The numbers are in the code.
+- The recognizer is in the APK. The translator (69 MB) is downloaded on press from Mozilla's server (`ModelStore.kt`).
+- There is no Whisper and no Gemma here: the text and the translation are simpler than the Mac's. The Russian voice is the
+  phone's own.
+- A running session stays where it began; the switch takes effect at the next one.
+
+`PhoneReplayTest` (androidTest) plays the owner's recordings through it on the phone, in a second app beside the first.
+
 ## Phone calls
 
 During a call Android silences the microphone of every ordinary app, so the app cannot hear the call by itself. It
@@ -81,18 +103,14 @@ Further details:
 
 ```sh
 echo "sdk.dir=$ANDROID_HOME" > local.properties
-./gradlew assembleRelease -PmacUrl=wss://<mac>.<tailnet>.ts.net:8770/ws   # JDK 17+, Android SDK 36
+scripts/fetch-deps.sh   # once: the recognizer, sherpa-onnx and Firefox's translator engine (pinned, checked)
+./gradlew assembleRelease -PmacUrl=wss://<mac>.<tailnet>.ts.net:8770/ws   # JDK 17+, Android SDK 36, NDK 28.2, CMake 3.31.6
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-Nothing is fetched besides the Gradle dependencies: no native build, no models. The release APK is about 7 MB. It is
-signed with the local debug key, because it is a trial build for one phone, not for distribution.
-
-On its first start 0.38.0 deletes what the phone's own recognizer and translator left behind, once (`Cleanup.kt`; the
-journal has `cleanup`):
-
-- the downloaded models in `files/bergamot` and `files/models`;
-- the saved switches that went with them.
+`-Pvocabulary=<vocabulary.json>` builds the owner's names into the phone mode; the file is never in the repository. The
+release APK is about 93 MB, most of it the recognizer. It is signed with the local debug key, because it is a trial build
+for one phone, not for distribution.
 
 ## Tests
 
