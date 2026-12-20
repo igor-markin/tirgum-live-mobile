@@ -377,7 +377,7 @@ private fun TranslationBlock(state: AppState, actions: AppActions) {
     SectionTitle("Озвучка")
     SwitchRow("Читать перевод вслух", "По-русски, слышишь только ты: в трубке или наушниках. Включается и на экране звонка",
         state.speakRu) { actions.setPref("speak_ru", it.toString()) }
-    ChoiceRow("Чей голос", "Голос с Мака — только с микрофона и в наушники; в звонке читает голос телефона",
+    ChoiceRow("Чей голос", "Голос с Мака — в звонке и с микрофона; если он не пришёл, звонок дочитает голос телефона",
         state.voiceEngine, listOf("google" to "Голос телефона", "blue" to "Голос с Мака")) { actions.setPref("voice_engine", it) }
     val voices = remember(state.tick) { actions.ruVoices() }
     if (voices.isEmpty()) T("Русских голосов без интернета на телефоне нет: Настройки Android → Синтез речи → Google → русский",
@@ -390,7 +390,7 @@ private fun TranslationBlock(state: AppState, actions: AppActions) {
             Ico(Icons.Play, LocalPalette.current.muted, 20.dp)
         }
     }
-    ChoiceRow("Скорость", "Отстала больше чем на 4 с — читает быстрее; больше чем на 10 с — пропускает старые фразы",
+    ChoiceRow("Скорость", "Голоса телефона. Отстал больше чем на 4 с — читает быстрее, на 10 с — пропускает старые фразы. Голос с Мака читает на 2×, а если отстал — на 2,5×",
         state.voiceRate, listOf("1.0" to "1× обычная", "1.25" to "1,25×", "1.5" to "1,5×", "1.75" to "1,75×", "2.0" to "2×")) {
         actions.setPref("voice_rate", it)
     }
