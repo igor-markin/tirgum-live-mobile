@@ -17,26 +17,33 @@ object MenuWords {
         }
     }
     private val NUMBERS = DIGITS.keys + setOf("כוכבית", "סולמית")
-    private val PRESS = setOf("קישו", "כישו", "קיישו", "כיישו", "הקיישו", "הקייסו", "הכישו", "הכיישו")
+    private val PRESS = setOf("קישו", "כישו", "קיישו", "כיישו", "הקיישו", "הקייסו", "הכישו", "הכיישו",
+        "הקישוב")   // «אנא הקישוב כוכב»: *3555, 16.12
     // «הקיש», «הקישום»: Maccabi *3555, Pixel 28.11 («אנה הקיש ארבעה» → «Анна нажала четыре»).
-    private val NEAR = setOf("הקישור", "הקיישור", "הקישוש", "קישוש", "הקשוש", "קישור", "כישור", "הקיש", "הקישום", "קישום")
+    private val NEAR = setOf("הקישור", "הקיישור", "הקישוש", "קישוש", "הקשוש", "קישור", "כישור", "הקיש", "הקישום", "קישום",
+        "קישוק", "הקישוק", "הקיששור")   // «אנא קישוק כוכבית אחת»: *3555, 20.12 and before
     /** «הקישו» and the number heard as one word. */
     private val GLUED = mapOf("הקישוחת" to "אחת", "קישוחת" to "אחת", "הקישותיים" to "שתיים")
     // «ההנאה הקישו 2» (the pleasure, press 2): Maccabi Dent, Pixel 06.12 18:47 (0.25.1)
-    private val PLEASE = setOf("אנה", "אנאה", "ענה", "הענה", "אמא", "אימא", "אנהג", "ההנאה")
+    private val PLEASE = setOf("אנה", "אנאה", "ענה", "הענה", "אמא", "אימא", "אנהג", "ההנאה",
+        "מאנה", "נאנה")   // «מאנה הקיש ארבעה», «נאנה הקיש ארבעה»: *3555, 16.12 and 20.12
     private val SPLIT = mapOf(
         "שו" to setOf("כי", "קי", "הקי"),
         // «ההנהג ישו אחת» (the driver Jesus one → «водитель Иисус»): Maccabi Dent, Pixel 06.12 18:47 (0.25.1)
         "ישו" to setOf("הענק", "ענק", "אנהג", "ההנהג", "הנהג"),
         "ישוע" to setOf("הענק", "ענק", "אנהג"),
         // Maccabi Dent, Pixel 29.11: «ה-K שהוא 0», «ענקי שהוא אחת», «אנארקי שהוא שמונה».
-        "שהוא" to setOf("ה-K", "ענקי", "הענקי", "אנארקי", "הענק", "ענק"),
+        "שהוא" to setOf("ה-K", "ענקי", "הענקי", "אנארקי", "הנארקי", "הנרקי", "הענק", "ענק"),
     )
     /** «אנא הקישו» and the number heard as two words: «הענק ישועת» (Maccabi Dent, Pixel 29.11). */
     private val SPLIT_GLUED = mapOf("ישועת" to "אחת", "ישוחת" to "אחת")
     // «הקישו» and the other ways menus say it: «לחצו», «בחרו» (Igor 29.11), and the singular («לחץ», «בחר»).
     // Not «הקש»: it also dictates a phone number («הקש אפס חמש ארבע», desktop cases).
     private val VERBS = setOf("הקישו", "להקיש", "הקישי", "לחצו", "לחץ", "לחצי", "בחרו", "בחר", "בחרי")
+    private val STAR = setOf("כוכבית", "סולמית")
+    /** The first word of «אנא הקישו N» as the recognizer writes it, not the short everyday pieces («כי», «ענק»). */
+    private val LEAD = PLEASE + setOf("אנא", "נא", "אנאקי", "אנארקי", "ענקי", "הענקי", "ה-Q", "ה-Q0") + PRESS + NEAR + VERBS +
+        GLUED.keys + SPLIT_GLUED.keys
     private val SIX = Regex("ה?קישוש+י*ש+")
     /**
      * A menu's «ל» («for») heard as another prefix, only before the word that follows it in menus: «בשירות בשפה
@@ -52,6 +59,7 @@ object MenuWords {
     @Volatile var enabled = true
 
     private val NUMBER_AHEAD = "(?=\\s+(?:[0-9]{1,2}|" + DIGITS.keys.joinToString("|") + ")(?![\\p{L}]))"
+    private val BUTTON_AHEAD = "(?=\\s+(?:[0-9]{1,2}|" + (DIGITS.keys + setOf("כוכבית", "סולמית")).sorted().joinToString("|") + ")(?![\\p{L}]))"
     private const val WORD_START = "(?<![\\p{L}\\-])"
     private const val WORD_END = "(?![\\p{L}0-9])"
     /**
@@ -70,6 +78,18 @@ object MenuWords {
         Regex(WORD_START + "ה-Q שהוא 0" + WORD_END) to "הקישו 0",
         // «הכי שואפס» → «самое скачиваемую приложение»
         Regex(WORD_START + "הכי שואפס" + WORD_END) to "הקישו 0",
+        // The server's forms since (menu_words.py): *3555 and the phone menus of 16.12 and 20.12, only before a button
+        Regex(WORD_START + "אנא,? כי שהוא" + BUTTON_AHEAD) to "אנא הקישו",
+        Regex(WORD_START + "(?:אנא,?|פנה) כשהוא" + BUTTON_AHEAD) to "אנא הקישו",
+        Regex(WORD_START + "אנא להגישו" + BUTTON_AHEAD) to "אנא הקישו",
+        Regex(WORD_START + "אנא ה?גישו" + BUTTON_AHEAD) to "אנא הקישו",
+        Regex(WORD_START + "נענק איש" + BUTTON_AHEAD) to "אנא הקישו",
+        Regex(WORD_START + "ענק אישור" + BUTTON_AHEAD) to "אנא הקישו",
+        Regex(WORD_START + "אנא (?:תשעו|הרגישו|כשו)" + BUTTON_AHEAD) to "אנא הקישו",
+        Regex(WORD_START + "נע להקיש" + WORD_END) to "נא להקיש",
+        Regex(WORD_START + "ה?קיש ש?הוא" + BUTTON_AHEAD) to "הקישו",
+        Regex(WORD_START + "לה [קכ]יש" + BUTTON_AHEAD) to "להקיש",
+        Regex(WORD_START + "ה?קישוטי שעה" + WORD_END) to "הקישו 9",
     )
 
     private fun core(word: String) = word.trim { it in EDGE }
@@ -117,6 +137,10 @@ object MenuWords {
             val core = core(word)
             if (i > 0 && core in DIGITS && core(out[i - 1]) in VERBS) {
                 out[i] = word.replace(core, DIGITS.getValue(core))
+            } else if (i > 1 && core in DIGITS && core(out[i - 1]) in STAR && core(out[i - 2]) in VERBS) {
+                out[i] = word.replace(core, DIGITS.getValue(core))   // «הקישו כוכבית אחת»: the button is *1
+            } else if (i > 0 && core == "כוכב" && core(out[i - 1]) in VERBS) {
+                out[i] = word.replace(core, "כוכבית")   // «אנא הקישוב כוכב»: *3555, 16.12
             } else if (core.startsWith("הקישו-") && core.substring(6) in DIGITS) {
                 out[i] = word.replace(core, "הקישו-" + DIGITS.getValue(core.substring(6)))
             }
@@ -126,13 +150,47 @@ object MenuWords {
 
     /** Whether the last of these words is the number of a menu button, with its subject before it. */
     fun button(words: List<String>): Boolean {
-        val said = fix(words.joinToString(" ")).split(" ")
+        var said = fix(words.joinToString(" ")).split(" ")
+        // «… הקישו כוכבית 1»: the star and its digit
+        if (said.size >= 4 && number(said.last()) && core(said[said.size - 2]) in STAR && core(said[said.size - 3]) in VERBS) said = said.dropLast(1)
         if (said.size >= 3 && number(said.last()) && core(said[said.size - 2]) in VERBS) {
             return said.subList(0, said.size - 2).any { core(it) !in setOf("אנא", "יש", "נא") }
         }
         val joined = Regex("הקישו-(\\S+)").matchEntire(core(said.last()))
         return joined != null && number(joined.groupValues[1]) && said.size >= 2
     }
+
+    /** These words end with «הקישו כוכבית» and nothing after it: its digit may still follow («הקישו כוכבית 1»). */
+    fun starOpen(words: List<String>): Boolean {
+        val said = fix(words.joinToString(" ")).split(" ")
+        return said.size >= 2 && core(said.last()) in STAR && tail(said.last()).isEmpty() && core(said[said.size - 2]) in VERBS
+    }
+
+    /** These words are only a button, «אנא הקישו 6,»: its subject was said before it, so it ends its card. */
+    fun buttonAlone(words: List<String>): Boolean {
+        val said = fix(words.joinToString(" ")).split(" ").filter { it.isNotEmpty() }.dropWhile { core(it) in setOf("אנא", "נא") }
+        if (said.isEmpty() || tail(said.last()).isEmpty() || !number(said.last())) return false
+        if (said.size == 1) return core(said[0]).startsWith("הקישו-")
+        return core(said[0]) in VERBS && said.drop(1).all(::number) && said.size <= 3
+    }
+
+    /** Whether a word may begin «אנא הקישו N»: «please» or «press», as heard. */
+    fun lead(word: String): Boolean {
+        val core = core(word)
+        if (core in LEAD || SIX.matches(core)) return true
+        val first = JOINED.matchEntire(core)?.groupValues?.get(1) ?: return false
+        return first in PRESS || first in NEAR || first in VERBS
+    }
+
+    /** Whether these words already say «press» (after [fix]). */
+    fun hasPress(words: List<String>): Boolean =
+        fix(words.joinToString(" ")).split(" ").any { core(it) in VERBS || core(it).startsWith("הקישו-") }
+
+    /** Whether a word is a button's number: a digit, «כוכבית» or «סולמית». */
+    fun isNumber(word: String): Boolean = number(word)
+
+    /** Whether a word is a digit as said or written («אחת», «1»). */
+    fun digitWord(word: String): Boolean = core(word).let { it in DIGITS || TWO_DIGITS.matches(it) }
 
     /** Whether this word (after [fix]) says «press»: «הקישו», «לחצו», «בחרו»… */
     fun isVerb(word: String): Boolean = core(word) in VERBS

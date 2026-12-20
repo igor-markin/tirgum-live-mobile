@@ -154,8 +154,8 @@ fun HomeScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
                     Pill("Проверить и настроить", filled = true, onWarn = true) { go("setup") }
                 }
             }
-            // T-737 stage 1: the Mac recognizes and translates; the phone only sends the audio
-            Btn("Перевод на Маке", Modifier.fillMaxWidth(), minHeight = 48.dp) { go("mac") }
+            // the Mac recognizes and translates (T-737), or the phone itself (T-790)
+            Btn(if (state.place == "phone") "📱 Перевод на телефоне" else "💻 Перевод на Маке", Modifier.fillMaxWidth(), minHeight = 48.dp) { go("mac") }
             if (s == null) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Btn("Переводить с микрофона", Modifier.fillMaxWidth(), icon = Icons.Mic) { if (state.micAllowed) actions.startMic() else actions.requestMic() }
@@ -481,18 +481,21 @@ fun CallAccessStep(state: AppState, actions: AppActions) {
 fun SetupScreen(state: AppState, actions: AppActions, back: () -> Unit) {
     val p = LocalPalette.current
     val context = androidx.compose.ui.platform.LocalContext.current
-    val macSet = MacLink.url(context).isNotBlank()
+    val onPhone = state.place == "phone"
+    val macSet = if (onPhone) state.phoneReady else MacLink.url(context).isNotBlank()
     val left = listOf(state.micAllowed, state.callAccess == CallAccessUi.READY, state.overlayAllowed, macSet).count { !it }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.padding(start = 4.dp)) { IconBtn(Icons.Back, "Назад", p.text, back) }
         Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             T("Настроим перевод звонков", 24.sp, line = 32.sp)
-            T("Телефон отправляет звук на твой Мак через Tailscale, Мак присылает перевод. В облако ничего не уходит." +
+            T((if (onPhone) "Телефон распознаёт и переводит сам. Никуда ничего не уходит."
+                else "Телефон отправляет звук на твой Мак через Tailscale, Мак присылает перевод. В облако ничего не уходит.") +
                 if (left == 0) " Всё готово." else " ${steps(left)}.", 15.sp, p.muted, line = 22.sp)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp)) {
-            Step(if (macSet) StepState.DONE else StepState.TODO, "Мак",
-                if (macSet) "Адрес задан: распознаёт и переводит твой Мак" else "Задай адрес Мака: Главная → «Перевод на Маке»")
+            Step(if (macSet) StepState.DONE else StepState.TODO, if (onPhone) "Переводчик" else "Мак",
+                if (onPhone) (if (macSet) "Скачан" else "Скачай его: Главная → «Перевод на телефоне»")
+                else if (macSet) "Адрес задан: распознаёт и переводит твой Мак" else "Задай адрес Мака: Главная → «Перевод на Маке»")
             Step(if (state.micAllowed) StepState.DONE else StepState.TODO, "Микрофон", if (state.micAllowed) "Разрешено" else "Нужно для перевода разговора рядом") {
                 if (!state.micAllowed) LinkBtn("Разрешить") { actions.requestMic() }
             }
