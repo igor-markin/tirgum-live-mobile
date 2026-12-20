@@ -58,8 +58,10 @@ object MacLink {
         fun settled(id: Int) {}
         /** What is heard now, or null while nothing is open. */
         fun input(label: String?) {}
-        /** The phrase `id` read in Russian by BlueTTS on the Mac: PCM 16-bit mono at `rate` (17.12). */
+        /** The phrase `id` read in Russian by the Mac: PCM 16-bit mono at `rate` (17.12). */
         fun voice(id: Int, pcm: ByteArray, rate: Int) {}
+        /** The Mac could not read the phrase `id` (a server since 20.12 says so). */
+        fun voiceFailed(id: Int) {}
     }
 
     var conn by mutableStateOf(Conn.OFF); private set
@@ -143,7 +145,7 @@ object MacLink {
         ws?.send(JSONObject().put("t", "gender").put("other", v.ifEmpty { JSONObject.NULL }).toString())
     }
 
-    /** BlueTTS reads the translation on the Mac (17.12): its stock voices for a woman and for a man. */
+    /** The Mac reads the translation (17.12). The names are BlueTTS's, its spare voice; Silero picks its own by gender. */
     @Volatile var blueVoice = false
         private set
 
@@ -216,7 +218,8 @@ object MacLink {
                     }
                     "voice" -> {
                         val pcm = runCatching { android.util.Base64.decode(d.optString("pcm"), android.util.Base64.DEFAULT) }.getOrNull()
-                        if (pcm != null) sink?.voice(d.optInt("id"), pcm, d.optInt("sr", 16000))
+                        if (pcm == null || pcm.size < 2) sink?.voiceFailed(d.optInt("id"))
+                        else sink?.voice(d.optInt("id"), pcm, d.optInt("sr", 16000))
                     }
                     "gender" -> if (d.optBoolean("auto")) {
                         val v = d.optString("other").takeIf { it == "f" || it == "m" } ?: ""
