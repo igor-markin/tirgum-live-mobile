@@ -40,22 +40,36 @@ class Core(private val app: Application) : AppActions {
     private val knobs = app.getSharedPreferences("MainActivity", Context.MODE_PRIVATE)
     private val audio = app.getSystemService(AudioManager::class.java)
     val calls = CallAudio(app)
-    private val ruVoice = RuVoice(app).also { v -> v.start { main.post { state.tick++ } } }.also { v ->
-        // the other side through the app is made quieter while the voice reads (0.53.4, Igor 18.12: on a Bluetooth
-        // headset the call and the voice shared one volume)
-        v.onSpeaking = { on -> if (state.relayOut != "off" && session?.kind == "call") thread(name = "relay-duck") {
+    private val ruVoice = RuVoice(app).also { v -> v.start { main.post { state.tick++ } } }.also { it.onSpeaking = ::duck }
+    /** The voice from the Mac, in a call too since 0.54.0. */
+    private val macVoice = MacVoice(app).also { it.onSpeaking = ::duck }
+    /**
+     * Phrases of this call whose voice the Mac has not sent yet; those it never sent, read by the phone; and whether it
+     * missed [MAC_VOICE_MISSES] in a row, so the phone reads the rest of the call. All on the main thread.
+     */
+    private val awaited = HashSet<Int>()
+    private val missed = HashSet<Int>()
+    private var misses = 0
+    private val macVoiceLost get() = misses >= MAC_VOICE_MISSES
+    private fun forgetMacVoice() { awaited.clear(); missed.clear(); misses = 0 }
+
+    /**
+     * The other side through the app is made quieter while the voice reads (0.53.4, Igor 18.12: on a Bluetooth headset
+     * the call and the voice shared one volume).
+     */
+    private fun duck(on: Boolean) {
+        if (state.relayOut != "off" && session?.kind == "call") thread(name = "relay-duck") {
             val gain = (state.relayGain.toFloatOrNull() ?: 1f) * if (on) RELAY_DUCK else 1f
             Trace.event("relay_duck", "speaking" to on, "result" to calls.relayVolume(gain))
-        } }
+        }
     }
     init {
         // Telecom has no call left: the session ends too (0.53.5, 18.12 13:47: with the other side through the app the audio
         // mode stayed MODE_CALL_REDIRECT after the call, so the mode alone never said the call was over)
-        CallWatch.ended = { main.post { ruVoice.hangUp(); if (session?.kind == "call") callEnded() } }
+        CallWatch.ended = { main.post { ruVoice.hangUp(); macVoice.hangUp(); if (session?.kind == "call") callEnded() } }
         CallWatch.changed = { main.post { callsChanged() } }
     }
     val history = History(File(app.filesDir, "history"))
-    private val bluePlayer = BluePlayer()
     private var lastCallAccess: CallAudio.State? = null
 
     // the session
@@ -161,19 +175,23 @@ class Core(private val app: Application) : AppActions {
         state.speakRu = prefs.getBoolean("speak_ru", false)
         state.voiceF = prefs.getString("voice_f", "") ?: ""
         state.voiceEngine = prefs.getString("voice_engine", "google") ?: "google"
-        MacLink.setBlueVoice(state.voiceEngine == "blue")
         state.voiceM = prefs.getString("voice_m", "") ?: ""
         state.voiceRate = prefs.getString("voice_rate", "1.5") ?: "1.5"
         state.voiceVolume = prefs.getString("voice_volume", "1.0") ?: "1.0"
         state.relayOut = prefs.getString("relay_out", "off") ?: "off"
         state.relayGain = prefs.getString("relay_gain", "1.0") ?: "1.0"
         mixVoice()
+        askMacVoice()
         state.textSize = prefs.getString("text_size", "large") ?: "large"
     }
 
     private fun mixVoice() {
         ruVoice.mix = Mix(state.voiceRate.toFloatOrNull() ?: 1.5f, state.voiceVolume.toFloatOrNull() ?: 1f)
+        macVoice.volume = ruVoice.mix.volume
     }
+
+    /** The Mac reads only while its voice is wanted: it takes the Mac's processor and 0.7 GB of its memory. */
+    private fun askMacVoice() = MacLink.setBlueVoice(state.speakRu && state.voiceEngine == "blue")
 
     val setupWasDone: Boolean get() = prefs.getBoolean("setup_done", false)
 
@@ -189,12 +207,15 @@ class Core(private val app: Application) : AppActions {
             "text_size" -> { prefs.edit().putString(name, value).apply(); state.textSize = value }
             "speak_ru" -> {
                 prefs.edit().putBoolean(name, value.toBoolean()).apply(); state.speakRu = value.toBoolean()
-                if (!state.speakRu) ruVoice.stop()
+                if (!state.speakRu) { ruVoice.stop(); macVoice.stop(); forgetMacVoice() }
+                askMacVoice()
             }
             "voice_f" -> { prefs.edit().putString(name, value).apply(); state.voiceF = value }
             "voice_engine" -> {
                 prefs.edit().putString(name, value).apply(); state.voiceEngine = value
-                MacLink.setBlueVoice(value == "blue")
+                forgetMacVoice()
+                if (value == "blue") ruVoice.stop() else macVoice.stop()
+                askMacVoice()
             }
             "voice_m" -> { prefs.edit().putString(name, value).apply(); state.voiceM = value }
             "relay_out" -> {
@@ -383,7 +404,7 @@ class Core(private val app: Application) : AppActions {
         CallService.update(app, mic = kind == "mic")
         // 0.37.0 (T-737, the call to *3555 of 16.12): the Mac hears and translates every session; the phone's own
         // recognizer no longer takes the call's audio, so the call's screen shows what the Mac sends
-        ruVoice.reset()
+        ruVoice.reset(); macVoice.reset(); forgetMacVoice()
         if (kind == "call" && state.relayOut != "off") relay(s, state.relayOut)
         MacLink.start(app, if (kind == "call") MacLink.Source.CALL else MacLink.Source.MIC, macSink(s))
         Trace.event("session_begin", "id" to id, "kind" to kind, "on" to "mac")
@@ -443,7 +464,8 @@ class Core(private val app: Application) : AppActions {
                 at = if (old >= 0) state.cards[old].at else at.coerceAtLeast(0.0), side = side, final = true)
             if (old >= 0) state.cards[old] = card else addCard(card)
             // the other side's final translation, read to me when «Озвучка» is on (16.12)
-            if (state.speakRu && s.kind == "call")
+            if (state.speakRu && s.kind == "call" && state.voiceEngine == "blue" && !macVoiceLost) awaitVoice(s, line)
+            else if (state.speakRu && s.kind == "call")
                 ruVoice.say(line.id, line.ru, ruVoice.voiceFor(MacLink.gender, state.voiceF, state.voiceM), inCall = true)
             // the microphone (17.12, Igor: «озвучку для режима диктофона, слушать в наушниках»): only into headphones,
             // never the loudspeaker, which the same microphone would hear again
@@ -463,10 +485,21 @@ class Core(private val app: Application) : AppActions {
         }
 
         override fun voice(id: Int, pcm: ByteArray, rate: Int) {
-            // BlueTTS's reading (17.12): the microphone only, into headphones only
-            if (session !== s || !state.speakRu || state.voiceEngine != "blue" || s.kind == "call") return
-            if (headphones()) bluePlayer.play(pcm, rate)
+            // a call: where the call is heard (0.54.0); the microphone: into headphones only (17.12). On the socket's
+            // thread: what is awaited belongs to the main one
+            main.post {
+                if (session !== s || !state.speakRu || state.voiceEngine != "blue") return@post
+                if (s.kind == "call") {
+                    awaited.remove(id)
+                    if (macVoiceLost || id in missed) return@post        // too late: the phone has read it
+                    misses = 0
+                    macVoice.play(id, pcm, rate, inCall = true)
+                }
+                else if (headphones()) macVoice.play(id, pcm, rate, inCall = false)
+            }
         }
+
+        override fun voiceFailed(id: Int) { main.post { if (session === s) missMacVoice(s, id, "the Mac could not read it") } }
 
         override fun draft(line: MacLink.Line) {
             if (session !== s) return
@@ -489,6 +522,25 @@ class Core(private val app: Application) : AppActions {
             if (session !== s) return
             state.session = state.session?.copy(input = label)
             changed()
+        }
+    }
+
+    /** The Mac will send this phrase's voice; without it in [MacVoice.LOST_MS] the phone's voice reads the phrase. */
+    private fun awaitVoice(s: History.Session, line: MacLink.Line) {
+        if (!MacVoice.expected(line.ru) || !awaited.add(line.id)) return
+        missed.remove(line.id)
+        main.postDelayed({ if (session === s) missMacVoice(s, line.id, "no voice in ${MacVoice.LOST_MS} ms") }, MacVoice.LOST_MS)
+    }
+
+    /** The Mac's voice did not come for phrase `id` of a call: silence would lose the phrase, so the phone reads it. */
+    private fun missMacVoice(s: History.Session, id: Int, why: String) {
+        if (!awaited.remove(id) || !state.speakRu || state.voiceEngine != "blue") return
+        missed += id; misses++
+        Trace.event("mac_voice_missed", "id" to id, "why" to why, "in_a_row" to misses)
+        val late = if (macVoiceLost) (awaited + id).sorted().also { awaited.clear() } else listOf(id)
+        if (misses == MAC_VOICE_MISSES) { state.note = "Голос Мака не приходит: читает голос телефона"; changed() }
+        for (i in late) s.lines.firstOrNull { it.id == i }?.let {
+            ruVoice.say(i, it.ru, ruVoice.voiceFor(MacLink.gender, state.voiceF, state.voiceM), inCall = true)
         }
     }
 
@@ -520,7 +572,7 @@ class Core(private val app: Application) : AppActions {
     override fun stopSession() {
         val s = session ?: return
         session = null
-        ruVoice.stop()
+        ruVoice.stop(); macVoice.stop()
         if (state.relayOut != "off") thread { Trace.event("relay", "result" to calls.redirect(false, 0), "why" to "session end") }
         state.lastCall = if (s.kind == "call") s.id else null
         state.lastTitle = state.session?.title ?: "Звонок"
@@ -730,6 +782,8 @@ class Core(private val app: Application) : AppActions {
     companion object {
         /** Switches kept in the app's preferences, not in LiveSettings. */
         val PREF_KNOBS = setOf("me_chosen")
+        /** After so many phrases in a row without the Mac's voice the phone's voice reads the rest of the call. */
+        const val MAC_VOICE_MISSES = 2
         /** How loud the other side through the app is while the voice reads. */
         const val RELAY_DUCK = 0.2f   // 0.3 until 0.53.5 (Igor 18.12 13:48: «тише на 30 % ещё»)
         fun mb(bytes: Long) = String.format(Locale("ru"), "%.0f МБ", bytes / 1e6)
