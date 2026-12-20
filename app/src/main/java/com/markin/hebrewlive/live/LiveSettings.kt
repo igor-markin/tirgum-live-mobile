@@ -1,9 +1,8 @@
 package com.markin.hebrewlive.live
 
 /**
- * The switches the phone still has since 0.38.0 (T-737: the Mac recognizes and translates; the phone's recognizer and
- * translator, and their switches, are gone). Every one is read when it is used; each change goes to the journal
- * ("settings").
+ * The switches of the app, and the fixed values of the phone mode ([com.markin.hebrewlive.PhoneEngine], back in 0.55.0;
+ * on the Mac the server has its own). Every switch is read when it is used; each change goes to the journal ("settings").
  */
 object LiveSettings {
     /** Phone menus («… הקישו 2»): the menu strip of a call reads the digits out of the Mac's phrases. */
@@ -13,6 +12,29 @@ object LiveSettings {
 
     /** +20 dB with a limiter on the microphone before it goes to the Mac ([MicGain], 0.35.0); read for every chunk. */
     @Volatile var micGain = true
+
+    // ---- the phone mode: the values it had in 0.37.0, no switches (the two `var`s are set by tests only)
+
+    /** Seconds the first untranslated word may wait before a call covers it. */
+    const val deadline = 3.0
+    /** A day or a number the Hebrew did not say is taken out of the translation. */
+    const val weekdays = true
+    const val numbers = true
+    /** Genders through English ([Gender]); the translation is read by a man. */
+    const val gender = true
+    const val me = "m"
+    /** Cores of each matrix multiply of the translator: on the Pixel 4 were 1.7× faster than 1, 6 slower than 4. */
+    const val mtThreads = 4
+    /** Each draft translates the open sentence from its start and takes the place of the one before. */
+    @Volatile var draftWhole = true
+    @Volatile var drafts = true
+    /** A long phrase is cut at a comma after this many seconds of speech, and at SPLIT_MAX anyway. */
+    const val SPLIT_AT = 5.0
+    const val SPLIT_MAX = 8.0
+    /** A closed card is translated once more as a whole. */
+    const val finalPass = true
+    /** Earlier sentences given to the translator: Bergamot takes none. */
+    const val context = 0
 
     fun snapshot(): Map<String, Any?> = mapOf("menu" to menu, "mic_gain" to micGain)
 

@@ -39,6 +39,8 @@ class Core(private val app: Application) : AppActions {
     /** The control panel's switches, saved by 0.9.x under the activity's own preferences. */
     private val knobs = app.getSharedPreferences("MainActivity", Context.MODE_PRIVATE)
     private val audio = app.getSystemService(AudioManager::class.java)
+    /** The translator of the phone mode, as downloaded (0.55.0). */
+    private val models = ModelStore(app)
     val calls = CallAudio(app)
     private val ruVoice = RuVoice(app).also { v -> v.start { main.post { state.tick++ } } }.also { it.onSpeaking = ::duck }
     /** The voice from the Mac, in a call too since 0.54.0. */
@@ -158,7 +160,8 @@ class Core(private val app: Application) : AppActions {
         val mem = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
         val pss = android.os.Debug.getPss() / 1024
         // «Для отладки»: what goes to the Mac, short and technical
-        state.metrics = if (!MacLink.running) "к Маку ничего не идёт" else String.format(Locale.US,
+        state.metrics = if (!MacLink.running) "к Маку ничего не идёт" else if (MacLink.phoneSession)
+            "перевод на телефоне: ${MacLink.input ?: "звук не открыт"}\nфраз: ${MacLink.lines.size}" else String.format(Locale.US,
             "к Маку: %s, %s%s\nфраз от Мака: %d%s", MacLink.input ?: "звук не открыт", MacLink.conn.name.lowercase(),
             MacLink.rttMs?.let { " · $it мс" } ?: "", MacLink.lines.size,
             if (MacLink.droppedS >= 1) String.format(Locale.US, "\nвыброшено без Мака: %.0f с", MacLink.droppedS) else "")
@@ -172,6 +175,9 @@ class Core(private val app: Application) : AppActions {
     private fun readPrefs() {
         state.overlayOn = prefs.getBoolean("overlay", true)
         state.showHebrew = prefs.getBoolean("show_hebrew", true)
+        state.place = prefs.getString("place", "mac") ?: "mac"
+        MacLink.onPhone = state.place == "phone"
+        readyPhone()
         state.speakRu = prefs.getBoolean("speak_ru", false)
         state.voiceF = prefs.getString("voice_f", "") ?: ""
         state.voiceEngine = prefs.getString("voice_engine", "google") ?: "google"
@@ -190,6 +196,44 @@ class Core(private val app: Application) : AppActions {
         macVoice.volume = ruVoice.mix.volume
     }
 
+    /** The voice comes from the Mac; a session on the phone is read by the phone's voice. */
+    private val macReads get() = state.voiceEngine == "blue" && !MacLink.phoneSession
+
+    // ---------- the phone mode (0.55.0, T-790) ----------
+
+    /** The translator is here: the models are loaded ahead, so the first phrase of a call does not wait for them. */
+    private fun readyPhone() {
+        state.phoneReady = LangPacks.LIVE.all { models.isReady(it) }
+        if (state.place == "phone" && state.phoneReady) thread(name = "phone-models") { PhoneModels.get(app) }
+    }
+
+    override fun phoneModels() {
+        if (state.phoneLoading) { LangPacks.LIVE.forEach { models.cancelled[it.lang] = true }; return }
+        if (state.phoneReady) return
+        state.phoneLoading = true
+        state.phoneLine = "Подключаюсь к серверу Mozilla"
+        Trace.event("phone_download", "bytes" to LangPacks.LIVE.sumOf { it.size })
+        thread(name = "phone-download") {
+            val total = LangPacks.LIVE.sumOf { it.size }
+            val r = runCatching {
+                var before = 0L
+                for (p in LangPacks.LIVE) {
+                    if (!models.isReady(p)) models.download(p) { done, _ ->
+                        val at = before + done
+                        main.post { state.phoneLine = "Скачано ${at / 1_000_000} из ${total / 1_000_000} МБ" }
+                    }
+                    before += p.size
+                }
+            }
+            r.exceptionOrNull()?.let { Trace.error("phone_download", it) }
+            main.post {
+                state.phoneLoading = false
+                state.phoneLine = r.exceptionOrNull()?.let { if (it is InterruptedException) "Остановлено" else "Не скачалось: ${it.message}" }
+                readyPhone()
+            }
+        }
+    }
+
     /** The Mac reads only while its voice is wanted: it takes the Mac's processor and 0.7 GB of its memory. */
     private fun askMacVoice() = MacLink.setBlueVoice(state.speakRu && state.voiceEngine == "blue")
 
@@ -204,6 +248,12 @@ class Core(private val app: Application) : AppActions {
         when (name) {
             "overlay" -> { prefs.edit().putBoolean(name, value.toBoolean()).apply(); state.overlayOn = value.toBoolean(); changed() }
             "show_hebrew" -> { prefs.edit().putBoolean(name, value.toBoolean()).apply(); state.showHebrew = value.toBoolean() }
+            "place" -> {
+                // a running session stays where it began
+                prefs.edit().putString(name, value).apply(); state.place = value
+                MacLink.onPhone = value == "phone"
+                if (value == "phone") readyPhone() else if (!MacLink.phoneSession) thread(name = "phone-unload") { PhoneModels.unload() }
+            }
             "text_size" -> { prefs.edit().putString(name, value).apply(); state.textSize = value }
             "speak_ru" -> {
                 prefs.edit().putBoolean(name, value.toBoolean()).apply(); state.speakRu = value.toBoolean()
@@ -407,7 +457,7 @@ class Core(private val app: Application) : AppActions {
         ruVoice.reset(); macVoice.reset(); forgetMacVoice()
         if (kind == "call" && state.relayOut != "off") relay(s, state.relayOut)
         MacLink.start(app, if (kind == "call") MacLink.Source.CALL else MacLink.Source.MIC, macSink(s))
-        Trace.event("session_begin", "id" to id, "kind" to kind, "on" to "mac")
+        Trace.event("session_begin", "id" to id, "kind" to kind, "on" to state.place)
         changed()
     }
 
@@ -464,12 +514,12 @@ class Core(private val app: Application) : AppActions {
                 at = if (old >= 0) state.cards[old].at else at.coerceAtLeast(0.0), side = side, final = true)
             if (old >= 0) state.cards[old] = card else addCard(card)
             // the other side's final translation, read to me when «Озвучка» is on (16.12)
-            if (state.speakRu && s.kind == "call" && state.voiceEngine == "blue" && !macVoiceLost) awaitVoice(s, line)
+            if (state.speakRu && s.kind == "call" && macReads && !macVoiceLost) awaitVoice(s, line)
             else if (state.speakRu && s.kind == "call")
                 ruVoice.say(line.id, line.ru, ruVoice.voiceFor(MacLink.gender, state.voiceF, state.voiceM), inCall = true)
             // the microphone (17.12, Igor: «озвучку для режима диктофона, слушать в наушниках»): only into headphones,
             // never the loudspeaker, which the same microphone would hear again
-            if (state.speakRu && s.kind != "call" && state.voiceEngine != "blue") {
+            if (state.speakRu && s.kind != "call" && !macReads) {
                 if (headphones()) ruVoice.say(line.id, line.ru, ruVoice.voiceFor(MacLink.gender, state.voiceF, state.voiceM), inCall = false)
                 else if (state.note == null) { state.note = "Озвучка играет только в наушники: подключи их"; changed() }
             }
