@@ -13,15 +13,12 @@ interface ICallAudio {
     void stop() = 4;
     // Sends one key to the window in front (the dialer): KeyEvent.KEYCODE_0..9, STAR, POUND. 0 when `input` ran.
     int key(int keyCode) = 7;
-    // Lets `pkg` follow calls as a non-UI InCallService (app op MANAGE_ONGOING_CALLS), for real DTMF tones.
-    // The output of `appops set`, or "error: …".
+    // Lets `pkg` follow calls as a non-UI InCallService (app op MANAGE_ONGOING_CALLS), for real DTMF tones and
+    // answering, and answer a ringing call itself (ANSWER_PHONE_CALLS). The output of `appops set` and `pm grant`.
     String allowCallControl(String pkg) = 8;
     // Mutes or unmutes the microphone (AudioManager.setMicrophoneMute); returns the state after and the audio mode.
     String micMute(boolean on) = 11;
-    // A VoIP call (WhatsApp, Telegram; 0.26.0 probe, T-497): each capture source for `ms` as the shell (opened? level,
-    // zeros, silenced), and the players and recordings Android lists now. Not while this service records.
-    String captureProbe(int ms) = 19;
-    // Trial 16.12 (T-737): the call redirected (MODE_CALL_REDIRECT). The other side's voice
+    // Trial 16.12 (T-737), back in 0.53.4: the call redirected (MODE_CALL_REDIRECT). The other side's voice
     // (getCallDownlinkExtractionAudioRecord) is played to Igor by this service: `output` 0 as a voice call, 1 as media
     // (headphones when connected, else the loudspeaker), 2 as media on the earpiece. Igor's microphone goes into the call
     // (getCallUplinkInjectionAudioTrack). `on` true again each 2 s keeps it on; without it for 6 s it ends.

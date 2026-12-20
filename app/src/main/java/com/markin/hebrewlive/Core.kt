@@ -18,6 +18,7 @@ import com.markin.hebrewlive.ui.AppActions
 import com.markin.hebrewlive.ui.AppState
 import com.markin.hebrewlive.ui.CardUi
 import com.markin.hebrewlive.ui.MenuItemUi
+import com.markin.hebrewlive.ui.Offer
 import com.markin.hebrewlive.ui.SessionUi
 import com.markin.hebrewlive.ui.CallAccessUi
 import java.io.File
@@ -39,8 +40,20 @@ class Core(private val app: Application) : AppActions {
     private val knobs = app.getSharedPreferences("MainActivity", Context.MODE_PRIVATE)
     private val audio = app.getSystemService(AudioManager::class.java)
     val calls = CallAudio(app)
-    private val ruVoice = RuVoice(app).also { v -> v.start { main.post { state.tick++ } } }
-    init { CallWatch.ended = { main.post { ruVoice.hangUp() } } }
+    private val ruVoice = RuVoice(app).also { v -> v.start { main.post { state.tick++ } } }.also { v ->
+        // the other side through the app is made quieter while the voice reads (0.53.4, Igor 18.12: on a Bluetooth
+        // headset the call and the voice shared one volume)
+        v.onSpeaking = { on -> if (state.relayOut != "off" && session?.kind == "call") thread(name = "relay-duck") {
+            val gain = (state.relayGain.toFloatOrNull() ?: 1f) * if (on) RELAY_DUCK else 1f
+            Trace.event("relay_duck", "speaking" to on, "result" to calls.relayVolume(gain))
+        } }
+    }
+    init {
+        // Telecom has no call left: the session ends too (0.53.5, 18.12 13:47: with the other side through the app the audio
+        // mode stayed MODE_CALL_REDIRECT after the call, so the mode alone never said the call was over)
+        CallWatch.ended = { main.post { ruVoice.hangUp(); if (session?.kind == "call") callEnded() } }
+        CallWatch.changed = { main.post { callsChanged() } }
+    }
     val history = History(File(app.filesDir, "history"))
     private val bluePlayer = BluePlayer()
     private var lastCallAccess: CallAudio.State? = null
@@ -65,14 +78,6 @@ class Core(private val app: Application) : AppActions {
         readPrefs()
         state.history.addAll(history.all())
         CallWatch.onMuted = { m -> main.post { if (state.micOff != m) { state.micOff = m; changed() } } }
-        // 0.26.0 (T-497): the microphone's mute as Android sees it, from any source (a headset's button too)
-        runCatching {
-            app.registerReceiver(object : android.content.BroadcastReceiver() {
-                override fun onReceive(c: Context?, i: android.content.Intent?) {
-                    Trace.event("mic_mute_changed", "mute" to audio.isMicrophoneMute, "audio_mode" to audio.mode, "session" to session?.kind)
-                }
-            }, android.content.IntentFilter(AudioManager.ACTION_MICROPHONE_MUTE_CHANGED), Context.RECEIVER_NOT_EXPORTED)
-        }.onFailure { Trace.error("mic_mute_receiver", it) }
         refreshAll()
         main.postDelayed(object : Runnable {
             override fun run() {
@@ -123,6 +128,7 @@ class Core(private val app: Application) : AppActions {
 
     private fun everySecond() {
         refreshCallAccess()
+        callsChanged()
         state.overlayAllowed = Settings.canDrawOverlays(app)
         session?.let {
             state.elapsed = (System.currentTimeMillis() - it.startMs) / 1000
@@ -150,7 +156,6 @@ class Core(private val app: Application) : AppActions {
     // ---------- settings ----------
 
     private fun readPrefs() {
-        state.autostart = prefs.getBoolean("autostart", true)
         state.overlayOn = prefs.getBoolean("overlay", true)
         state.showHebrew = prefs.getBoolean("show_hebrew", true)
         state.speakRu = prefs.getBoolean("speak_ru", false)
@@ -160,8 +165,6 @@ class Core(private val app: Application) : AppActions {
         state.voiceM = prefs.getString("voice_m", "") ?: ""
         state.voiceRate = prefs.getString("voice_rate", "1.5") ?: "1.5"
         state.voiceVolume = prefs.getString("voice_volume", "1.0") ?: "1.0"
-        state.voiceDuck = prefs.getString("voice_duck", "1.0") ?: "1.0"
-        state.voiceRoute = prefs.getString("voice_route", "call") ?: "call"
         state.relayOut = prefs.getString("relay_out", "off") ?: "off"
         state.relayGain = prefs.getString("relay_gain", "1.0") ?: "1.0"
         mixVoice()
@@ -169,13 +172,9 @@ class Core(private val app: Application) : AppActions {
     }
 
     private fun mixVoice() {
-        ruVoice.mix = Mix(state.voiceRate.toFloatOrNull() ?: 1.5f, state.voiceVolume.toFloatOrNull() ?: 1f,
-            state.voiceDuck.toFloatOrNull() ?: 1f, state.voiceRoute,
-            // while the call goes through the app the voice goes where the other side does
-            relay = state.relayOut.takeIf { it != "off" } ?: "")
+        ruVoice.mix = Mix(state.voiceRate.toFloatOrNull() ?: 1.5f, state.voiceVolume.toFloatOrNull() ?: 1f)
     }
 
-    val autostart: Boolean get() = state.autostart
     val setupWasDone: Boolean get() = prefs.getBoolean("setup_done", false)
 
     override fun setupDone() {
@@ -185,7 +184,6 @@ class Core(private val app: Application) : AppActions {
     override fun setPref(name: String, value: String) {
         Trace.event("prefs", "changed" to name, "to" to value)
         when (name) {
-            "autostart" -> { prefs.edit().putBoolean(name, value.toBoolean()).apply(); state.autostart = value.toBoolean(); CallService.update(app) }
             "overlay" -> { prefs.edit().putBoolean(name, value.toBoolean()).apply(); state.overlayOn = value.toBoolean(); changed() }
             "show_hebrew" -> { prefs.edit().putBoolean(name, value.toBoolean()).apply(); state.showHebrew = value.toBoolean() }
             "text_size" -> { prefs.edit().putString(name, value).apply(); state.textSize = value }
@@ -201,24 +199,17 @@ class Core(private val app: Application) : AppActions {
             "voice_m" -> { prefs.edit().putString(name, value).apply(); state.voiceM = value }
             "relay_out" -> {
                 prefs.edit().putString(name, value).apply(); state.relayOut = value
-                // at once, also in the middle of a call (16.12 15:27: Igor switched it during the call and nothing
-                // happened, as it began only with a session); the old output ends first
+                // at once, also in the middle of a call (16.12 15:27); the old output ends first
                 val s = session
                 if (s != null && s.kind == "call") relay(s, value) else if (value == "off") thread { calls.redirect(false, 0) }
-                mixVoice()
             }
             "relay_gain" -> {
                 prefs.edit().putString(name, value).apply(); state.relayGain = value
                 thread { Trace.event("relay_volume", "result" to calls.relayVolume(value.toFloatOrNull() ?: 1f)) }
             }
-            "voice_rate", "voice_volume", "voice_duck", "voice_route" -> {
+            "voice_rate", "voice_volume" -> {
                 prefs.edit().putString(name, value).apply()
-                when (name) {
-                    "voice_rate" -> state.voiceRate = value
-                    "voice_volume" -> state.voiceVolume = value
-                    "voice_duck" -> state.voiceDuck = value
-                    else -> state.voiceRoute = value
-                }
+                if (name == "voice_rate") state.voiceRate = value else state.voiceVolume = value
                 mixVoice()
             }
             "me_chosen" -> prefs.edit().putBoolean(name, value.toBoolean()).apply()
@@ -265,8 +256,73 @@ class Core(private val app: Application) : AppActions {
 
     val sessionKind: String? get() = session?.kind
 
-    /** A phone call started (the call service saw the audio mode change). */
+    /**
+     * «Ответить с Тиргум» was pressed for the call that rings, or «Перевести» during one: this call is translated (0.53.0,
+     * Igor 18.12: «если отвечаю с ней — то переводчик нужен»; a call answered as usual is not).
+     */
+    @Volatile var wanted = false
+        private set
+
+    /** What the floating button offers now: answer with the translation, start it, or nothing. */
+    fun callsChanged() {
+        // Telecom's calls when it has bound us: the audio mode stays a call a moment after the end (18.12 14:41:27, the
+        // button flashed «Перевести» for 1.5 s after «Завершить»)
+        val inCallNow = if (CallWatch.bound) CallWatch.live else inCall(audio.mode)
+        if (!CallWatch.ringing && !inCallNow) wanted = false
+        val offer = when {
+            session?.kind == "call" -> null
+            CallWatch.ringing && !wanted -> Offer.ANSWER
+            inCallNow && !wanted -> Offer.START
+            else -> null
+        }
+        if (offer != state.offer) {
+            state.offer = offer
+            Trace.event("call_offer", "offer" to offer?.name, "watch_bound" to CallWatch.bound, "audio_mode" to audio.mode)
+            changed()
+        }
+    }
+
+    /** The floating «Ответить с Тиргум»: answers the ringing call; its session begins when the call's audio does. */
+    fun answerWithTirgum() {
+        wanted = true
+        val how = when {
+            runCatching { CallWatch.answer() }.onFailure { Trace.error("answer", it) }.getOrDefault(false) -> "telecom call"
+            answerByTelecom() -> "telecom manager"
+            else -> null
+        }
+        Trace.event("answer", "how" to how, "watch_bound" to CallWatch.bound)
+        if (how == null) {
+            wanted = false
+            state.note = "Не получилось ответить отсюда. Ответь на звонилке и нажми «Перевести»"
+        }
+        if (inCall(audio.mode)) callStarted()
+        callsChanged()
+    }
+
+    /** TelecomManager.acceptRingingCall: the shell grants ANSWER_PHONE_CALLS with the call's access (Shizuku). */
+    private fun answerByTelecom(): Boolean = runCatching {
+        if (app.checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) != PackageManager.PERMISSION_GRANTED) return false
+        @Suppress("DEPRECATION")
+        app.getSystemService(android.telecom.TelecomManager::class.java).acceptRingingCall()
+        true
+    }.onFailure { Trace.error("answer_telecom", it) }.getOrDefault(false)
+
+    /** The floating «Перевести» during a call answered as usual or dialed. */
+    fun translateCall() {
+        wanted = true
+        Trace.event("translate_call", "audio_mode" to audio.mode, "watch_live" to CallWatch.live)
+        callStarted()
+    }
+
+    /** A phone call's audio started (the call service saw the audio mode change): translated only when [wanted]. */
+    fun callAudio() {
+        if (wanted || session?.kind == "call") callStarted()
+        callsChanged()
+    }
+
+    /** Starts the call's session (the floating buttons, «Звонок» on the Mac screen). */
     fun callStarted() {
+        wanted = true
         if (session?.kind == "call") return
         if (session != null) stopSession()
         // a new call begins with my microphone on, as the dialer's does
@@ -294,7 +350,9 @@ class Core(private val app: Application) : AppActions {
 
     /** The phone call ended. */
     fun callEnded() {
+        wanted = false
         if (session?.kind == "call") stopSession()
+        callsChanged()
     }
 
     override fun startMic() {
@@ -333,8 +391,8 @@ class Core(private val app: Application) : AppActions {
     }
 
     /**
-     * Trial 16.12 (T-737): the call through the app while session `s` lasts. The shell needs a «yes» each 2 s; the state
-     * and both sides' levels go to the log each 2 s.
+     * The other side through the app while session `s` lasts (trial 16.12, back in 0.53.4). The shell needs a «yes» each
+     * 2 s; the state and both sides' levels go to the log each 2 s.
      */
     @Volatile private var relayThread: Thread? = null
 
@@ -459,25 +517,6 @@ class Core(private val app: Application) : AppActions {
         callStarted()
     }
 
-    @Volatile private var voipProbeAt = 0L
-
-    /**
-     * The audio mode became MODE_IN_COMMUNICATION (a VoIP call) and nothing of ours runs (0.26.0, T-497: «обработка
-     * звонков из приложений: whatsapp и telegram», research only): after 5 s, each capture source for 2 s as the shell.
-     */
-    fun voipSeen() {
-        val now = SystemClock.elapsedRealtime()
-        if (session != null || now - voipProbeAt < 120_000) return
-        voipProbeAt = now
-        Trace.event("voip_seen", "audio_mode" to audio.mode)
-        thread(name = "voip-probe") {
-            Thread.sleep(5_000)
-            if (audio.mode != AudioManager.MODE_IN_COMMUNICATION) { Trace.event("voip_probe", "skipped" to "mode ${audio.mode}"); return@thread }
-            val out = calls.captureProbe(2_000)
-            Trace.event("voip_probe", "result" to (out ?: "нет служебного процесса")?.lines())
-        }
-    }
-
     override fun stopSession() {
         val s = session ?: return
         session = null
@@ -536,7 +575,9 @@ class Core(private val app: Application) : AppActions {
 
     override fun hangUp() {
         val ok = runCatching { CallWatch.hangUp() }.onFailure { Trace.error("hang_up", it) }.getOrDefault(false)
-        Trace.event("hang_up", "ok" to ok, "watch_bound" to CallWatch.bound)
+        Trace.event("hang_up", "ok" to ok, "watch_bound" to CallWatch.bound, "audio_mode" to audio.mode)
+        // no call left to end, only our session (the call ended already): end the session, no error
+        if (!ok && session?.kind == "call" && !CallWatch.live) { stopSession(); return }
         if (!ok) { state.note = "Не получилось завершить звонок отсюда. Заверши его на звонилке"; changed() }
     }
 
@@ -689,6 +730,8 @@ class Core(private val app: Application) : AppActions {
     companion object {
         /** Switches kept in the app's preferences, not in LiveSettings. */
         val PREF_KNOBS = setOf("me_chosen")
+        /** How loud the other side through the app is while the voice reads. */
+        const val RELAY_DUCK = 0.2f   // 0.3 until 0.53.5 (Igor 18.12 13:48: «тише на 30 % ещё»)
         fun mb(bytes: Long) = String.format(Locale("ru"), "%.0f МБ", bytes / 1e6)
         fun clock(seconds: Double): String {
             val s = seconds.toLong().coerceAtLeast(0)
