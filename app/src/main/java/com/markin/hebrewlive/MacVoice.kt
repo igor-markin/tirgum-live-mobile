@@ -16,10 +16,10 @@ import kotlin.concurrent.thread
  * In a call it plays where the phone's voice does ([RuVoice.attributes]: accessibility speech, a volume of its own) and
  * stops at once when the call ends. The next phrase follows with no gap when it is there already.
  *
- * Behind the speaker: a phrase that waited is read faster, up to [MAX_RATE] with the pitch kept (Igor 17.12: «ускорить до
- * ×1,3»), and one that waited [RuVoice.SKIP_S] is skipped when a newer one waits. Silero's Russian is as long as the
- * Hebrew it translates (20.12, a menu of 180 s: 181 s of Russian), so the voice speeds up from the first wait on. The
- * phone voice's «Скорость» is not used.
+ * The speed, with the pitch kept: [RATE], and [MAX_RATE] for a phrase that still waited [BEHIND_S] (Igor 20.12: «2х, если
+ * отстаёт всё равно - 2.5х»; 1–1.3× before). Silero's Russian is as long as the Hebrew it translates (20.12, a menu of
+ * 180 s: 181 s of Russian), so at 1× the phrases queue up. One that waited [RuVoice.SKIP_S] is skipped when a newer one
+ * waits. The phone voice's «Скорость» is not used.
  */
 class MacVoice(context: Context) {
     private class Item(val id: Int, val pcm: ByteArray, val rate: Int, val inCall: Boolean, val at: Long)
@@ -115,16 +115,16 @@ class MacVoice(context: Context) {
     }
 
     companion object {
-        /** A phrase that waited this long is read at [MAX_RATE], one that waited less in proportion. */
-        const val FULL_S = 1.0
-        const val MAX_RATE = 1.3f
+        const val RATE = 2f
+        /** A phrase that waited this long is read at [MAX_RATE]. */
+        const val BEHIND_S = 1.0
+        const val MAX_RATE = 2.5f
         private const val STUCK_MS = 1500L
 
         /** Whether to skip a phrase that waited `waited` s with `newer` behind it, and the speed to read it at. */
         fun plan(waited: Double, newer: Int): Pair<Boolean, Float> {
             if (waited >= RuVoice.SKIP_S && newer > 0) return true to 1f
-            val k = (waited / FULL_S).coerceIn(0.0, 1.0)
-            return false to (1f + (MAX_RATE - 1f) * k.toFloat())
+            return false to (if (waited >= BEHIND_S) MAX_RATE else RATE)
         }
 
         /** The Mac reads this translation, so its voice is waited for (a server before 20.12 does not read a «[…» one). */
