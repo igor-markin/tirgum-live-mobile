@@ -140,6 +140,29 @@ class ScreensTest {
         rule.onNodeWithText("черновик").assertExists()
         rule.onNodeWithText("перевожу").assertDoesNotExist()
     }
+    /** 0.56.0: the check of each microphone; the back one can be chosen only after the check got it. */
+    @Test fun mics() {
+        val got = mutableListOf<String>()
+        val acts = object : AppActions by actions { override fun setPref(name: String, value: String) { got += "$name=$value" } }
+        val state = ready()
+        val mic = com.markin.hebrewlive.MicCheck.Mic(3, com.markin.hebrewlive.MicCheck.Place.BACK, "№ 3 · адрес «back»")
+        rule.setContent { Frame(false, 1f) { HebrewLiveApp(state, acts, "mics") } }
+        rule.waitForIdle()
+        rule.onNodeWithText("● Начать проверку").assertExists()
+        rule.onNodeWithText("Задний микрофон").assertDoesNotExist()
+        rule.onNodeWithText("Слушать собеседника").performScrollTo().performClick()
+        assertEquals(listOf("listen=away"), got)
+        state.backWay = "dev:back"
+        com.markin.hebrewlive.MicCheck.mics += mic
+        com.markin.hebrewlive.MicCheck.takes += com.markin.hebrewlive.MicCheck.Take(mic, com.markin.hebrewlive.MicCheck.Mode.RAW, "UNPROCESSED",
+            false, "нижний, у зарядки", com.markin.hebrewlive.MicCheck.Level(-30.0, -52.0), File("x"))
+        rule.waitForIdle()
+        rule.onNodeWithText("Задний микрофон").assertExists()
+        rule.onNodeWithText("⚠ Android не дал выбрать этот микрофон. Писал: нижний, у зарядки").assertExists()
+        rule.onNodeWithText("Речь над фоном: 22 дБ").assertExists()
+        save("mics")
+        com.markin.hebrewlive.MicCheck.mics.clear(); com.markin.hebrewlive.MicCheck.takes.clear()
+    }
     /** 16.12: scrolling up by hand stops following the last phrase; «К последней фразе» brings it back and follows again. */
     @Test fun liveScrollByHand() {
         val state = inCall().apply {

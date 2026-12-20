@@ -125,6 +125,7 @@ object MacLink {
 
     fun start(context: Context, src: Source, sink: Sink? = null) {
         if (running) stop()
+        MicCheck.stop()
         appContext = context.applicationContext
         val g = ++gen
         this.sink = sink
@@ -279,7 +280,7 @@ object MacLink {
         Source.CALL -> App.core.calls.open().also { if (it == null) ui { detail = "Звук звонка не открылся: ${App.core.calls.lastError}" } }
         Source.MIC -> appContext.getSystemService(AudioManager::class.java).let { am ->
             if (SoundLab.active) SoundLab.open(appContext, am)
-            else MicInput(am).takeIf { it.ok }
+            else ListenInput.open(am)
         }
     }
 

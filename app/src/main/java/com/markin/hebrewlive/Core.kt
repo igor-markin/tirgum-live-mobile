@@ -178,6 +178,8 @@ class Core(private val app: Application) : AppActions {
         state.place = prefs.getString("place", "mac") ?: "mac"
         MacLink.onPhone = state.place == "phone"
         readyPhone()
+        state.listen = Listen.of(prefs.getString("listen", null)); ListenInput.choice = state.listen
+        state.backWay = prefs.getString("back_way", "") ?: ""; ListenInput.backWay = MicWay.read(state.backWay)
         state.speakRu = prefs.getBoolean("speak_ru", false)
         state.voiceF = prefs.getString("voice_f", "") ?: ""
         state.voiceEngine = prefs.getString("voice_engine", "google") ?: "google"
@@ -253,6 +255,12 @@ class Core(private val app: Application) : AppActions {
                 prefs.edit().putString(name, value).apply(); state.place = value
                 MacLink.onPhone = value == "phone"
                 if (value == "phone") readyPhone() else if (!MacLink.phoneSession) thread(name = "phone-unload") { PhoneModels.unload() }
+            }
+            // from the next session on: a running one keeps its microphone
+            "listen" -> { prefs.edit().putString(name, value).apply(); state.listen = Listen.of(value); ListenInput.choice = state.listen }
+            "back_way" -> {
+                prefs.edit().putString(name, value).apply(); state.backWay = value; ListenInput.backWay = MicWay.read(value)
+                if (value.isEmpty() && state.listen == Listen.BACK) setPref("listen", Listen.USUAL.key)
             }
             "text_size" -> { prefs.edit().putString(name, value).apply(); state.textSize = value }
             "speak_ru" -> {
