@@ -10,6 +10,8 @@ translation, no account, no analytics and no crash reporting.
   tailnet; the Mac lets in only the logins on its allow list).
 - The Mac recognizes and translates the speech and sends the Hebrew and the Russian text back. It keeps a recording and
   a transcript of every session on the Mac.
+- With «На телефоне» (0.55.0) the phone recognizes and translates by itself: no audio and no text leave it, and no
+  recording is kept. The translator's files are downloaded once from Mozilla's server.
 - While the Mac is unreachable, the phone throws the audio away; nothing is queued or sent anywhere else.
 - The app only shows text: it plays nothing into a call and sends no voice anywhere but to the Mac.
 

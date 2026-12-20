@@ -4,9 +4,17 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Firefox's translator engine (mozilla/translations inference/, v0.6.0; scripts/fetch-deps.sh pins the commit).
+val bergamotSrc = rootProject.file("third_party/translations/inference").absolutePath
+// -Pvocabulary=/path/vocabulary.json: the desktop app's word list, built into the APK. It holds family names,
+// so it is never in the repository; without it the app runs with an empty list.
+val vocabularyFile = (project.findProperty("vocabulary") as String?)?.let { file(it) }
+val vocabularyDir = layout.buildDirectory.dir("generated/vocabulary")
+
 android {
     namespace = "com.markin.hebrewlive"
     compileSdk = 36
+    ndkVersion = "28.2.13676358"
 
     buildFeatures {
         aidl = true
@@ -18,14 +26,23 @@ android {
         applicationId = "com.markin.hebrewlive"
         minSdk = 33
         targetSdk = 36
-        versionCode = 161
-        versionName = "0.54.0-pixel"
+        versionCode = 162
+        versionName = "0.55.0-pixel"
         // the phone is arm64
         ndk { abiFilters += listOf("arm64-v8a") }
-        manifestPlaceholders["appLabel"] = "Tirgum"
+        manifestPlaceholders["appLabel"] = "Tirgum" + ((project.findProperty("idSuffix") as String?) ?: "")
+        // -PidSuffix=.trial: a second app beside the owner's, for PhoneReplayTest on the phone
+        (project.findProperty("idSuffix") as String?)?.let { applicationIdSuffix = it }
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // T-737: the Mac's address on the tailnet (wss://<mac>.<tailnet>.ts.net:8770/ws), from -PmacUrl=…
         // kept out of the repository, editable on the screen
         buildConfigField("String", "MAC_URL", "\"" + ((project.findProperty("macUrl") as String?) ?: "") + "\"")
+        externalNativeBuild {
+            cmake {
+                arguments += listOf("-DCMAKE_BUILD_TYPE=Release", "-DBERGAMOT_SRC=$bergamotSrc")
+                cppFlags += "-O3"
+            }
+        }
     }
 
     buildTypes {
@@ -37,6 +54,15 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    externalNativeBuild {
+        cmake {
+            path("src/main/cpp/CMakeLists.txt")
+            version = "3.31.6"
+        }
+    }
+
+    sourceSets["main"].assets.srcDir(vocabularyDir)
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -55,12 +81,21 @@ android {
         }
     }
 
+    androidResources {
+        // The recognizer's files stay uncompressed so sherpa-onnx can read them from the assets quickly.
+        noCompress += listOf("onnx", "txt", "vocab")
+    }
+
     lint {
         checkReleaseBuilds = false
     }
 
     packaging {
-        jniLibs { useLegacyPackaging = true }
+        jniLibs {
+            useLegacyPackaging = true
+            // sherpa-onnx's C++ API: nothing loads it (the Kotlin API is the jni library)
+            excludes += "**/libsherpa-onnx-cxx-api.so"
+        }
     }
 }
 
@@ -68,7 +103,17 @@ kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
 
+val copyVocabulary = tasks.register<Copy>("copyVocabulary") {
+    into(vocabularyDir)
+    if (vocabularyFile != null) {
+        from(vocabularyFile) { rename { "vocabulary.json" } }
+    }
+}
+tasks.named("preBuild") { dependsOn(copyVocabulary) }
+
 dependencies {
+    // The phone mode's recognizer (scripts/fetch-deps.sh)
+    implementation(files("libs/sherpa-onnx-2.0.3.aar"))
     // Call audio through Shizuku (Shizuku Next on the phone): the shell user may record a call.
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
@@ -87,4 +132,6 @@ dependencies {
     testImplementation(platform("androidx.compose:compose-bom:2025.12.01"))
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

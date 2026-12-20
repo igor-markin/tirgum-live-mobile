@@ -279,7 +279,7 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
             if (cards.isEmpty() && MacLink.partial.isBlank()) item {
                 T(when {
                     s == null && !ended -> "В этот раз ничего не прозвучало."
-                    s != null && MacLink.conn != MacLink.Conn.ONLINE -> "Перевод появится, когда Мак будет на связи."
+                    s != null && MacLink.conn != MacLink.Conn.ONLINE -> if (MacLink.phoneSession) "Перевод появится, когда загрузятся модели." else "Перевод появится, когда Мак будет на связи."
                     call -> "Перевод появится, как только собеседник заговорит."
                     else -> "Перевод появится, как только кто-то заговорит."
                 }, 16.sp, p.muted, line = 24.sp, modifier = Modifier.padding(vertical = 24.dp))
@@ -470,7 +470,11 @@ private fun CallStatusRow(state: AppState, actions: AppActions, openMenu: () -> 
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         val cell = Modifier.weight(1f).fillMaxHeight()
-        val (sign, word) = when (MacLink.conn) {
+        val (sign, word) = if (MacLink.phoneSession) when (MacLink.conn) {
+            MacLink.Conn.ONLINE -> "📱" to "Телефон"
+            MacLink.Conn.CONNECTING -> "…" to "Загружаю"
+            else -> "✕" to "Не идёт"
+        } else when (MacLink.conn) {
             MacLink.Conn.ONLINE -> "✓" to ("Мак" + (MacLink.rttMs?.let { " $it мс" } ?: ""))
             MacLink.Conn.CONNECTING -> "…" to "Мак: подключаюсь"
             MacLink.Conn.BUSY -> "⛔" to "Мак занят"

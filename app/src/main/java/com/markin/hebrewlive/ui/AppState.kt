@@ -87,6 +87,12 @@ class AppState {
     // settings mirrored from AppPrefs / LiveSettings
     var overlayOn by mutableStateOf(true)
     var showHebrew by mutableStateOf(true)
+    /** Where a session is heard and translated: «mac» or «phone» (0.55.0, T-790). */
+    var place by mutableStateOf("mac")
+    /** The translator of the phone mode: downloaded; the line about its download, null while none runs or failed. */
+    var phoneReady by mutableStateOf(false)
+    var phoneLoading by mutableStateOf(false)
+    var phoneLine by mutableStateOf<String?>(null)
     /** The other side's translation read to me in Russian (T-737, 16.12); the female and the male voice by name. */
     var speakRu by mutableStateOf(false)
     var voiceF by mutableStateOf("")
@@ -145,6 +151,8 @@ interface AppActions {
     /** «Микрофон» on or off in the call (0.24.5). */
     fun micToggle() {}
     fun setPref(name: String, value: String) {}
+    /** Downloads the translator of the phone mode, or stops the download. */
+    fun phoneModels() {}
     /** The phone's Russian voices without network (the settings' choice). */
     fun ruVoices(): List<String> = emptyList()
     /** ▶: a sample in the voice for "f" or "m". */

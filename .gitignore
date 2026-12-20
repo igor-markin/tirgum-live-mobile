@@ -2,3 +2,10 @@
 build/
 local.properties
 *.apk
+# the phone mode's engine (scripts/fetch-deps.sh)
+.cxx/
+app/libs/*.aar
+app/libs/*.jar
+app/src/main/jniLibs/
+app/src/main/assets/asr/
+third_party/

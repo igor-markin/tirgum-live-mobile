@@ -41,6 +41,9 @@ import java.util.concurrent.TimeUnit
  *
  * The Mac says it is alive once a second; 3 s without a word from it is «Мак недоступен»: audio read meanwhile is
  * thrown away (never queued), and the link tries again every 2 s by itself.
+ *
+ * The phone mode (0.55.0, T-790): with [onPhone] the same session goes to [PhoneEngine] on the phone instead: the same audio,
+ * the same events, nothing is sent to the Mac. The choice is taken when a session starts.
  */
 object MacLink {
     enum class Conn { OFF, CONNECTING, ONLINE, OFFLINE, BUSY }
@@ -89,6 +92,11 @@ object MacLink {
     /** Audio seconds thrown away while the Mac was unreachable, this session. */
     var droppedS by mutableStateOf(0.0); private set
     val lines = mutableStateListOf<Line>()
+    /** «На телефоне»: the next session is heard and translated here, not on the Mac. */
+    @Volatile var onPhone = false
+    /** The session that runs is on the phone. */
+    var phoneSession by mutableStateOf(false); private set
+    @Volatile private var phone: PhoneEngine? = null
     /** «Пауза» of a microphone session: the audio is read (and recorded) but not sent. */
     @Volatile var paused = false
     @Volatile private var sink: Sink? = null
@@ -121,9 +129,10 @@ object MacLink {
         val g = ++gen
         this.sink = sink
         running = true; source = src; droppedS = 0.0; partial = ""; partialRu = ""; detail = ""; paused = false; lines.clear()
-        heardGender = ""
-        Trace.event("mac_start", "source" to src.name, "url_set" to url(appContext).isNotBlank())
-        audioThread = Thread({ loop(g) }, "mac-audio").apply { start() }
+        heardGender = ""; phoneSession = onPhone
+        Trace.event("mac_start", "source" to src.name, "on" to if (onPhone) "phone" else "mac", "url_set" to url(appContext).isNotBlank())
+        val here = onPhone
+        audioThread = Thread({ if (here) phoneLoop(g) else loop(g) }, "mac-audio").apply { if (here) priority = Thread.MAX_PRIORITY; start() }
     }
 
     fun stop() {
@@ -132,7 +141,7 @@ object MacLink {
         running = false
         ws?.close(1000, "stop"); ws = null; online = false
         audioThread?.join(2000); audioThread = null
-        sink = null; paused = false
+        sink = null; paused = false; phone = null; phoneSession = false
         conn = Conn.OFF; input = null; partial = ""; partialRu = ""; rttMs = null
         Trace.event("mac_stop", "dropped_s" to droppedS)
     }
@@ -142,6 +151,7 @@ object MacLink {
         val v = g.takeIf { it == "f" || it == "m" } ?: ""
         if (v == otherGender) return
         otherGender = v
+        phone?.chosen = v
         ws?.send(JSONObject().put("t", "gender").put("other", v.ifEmpty { JSONObject.NULL }).toString())
     }
 
@@ -187,45 +197,21 @@ object MacLink {
                     "ready" -> { online = true; ui { conn = Conn.ONLINE; detail = "" }; Trace.event("mac_online", "mt" to d.optString("mt_device")) }
                     "loading" -> ui { detail = "Мак загружает модели" }
                     "pong" -> { val c = d.optLong("c"); ui { rttMs = System.currentTimeMillis() - c } }
-                    "partial" -> { val he = d.optString("he"); val ru = d.optString("ru"); ui { partial = he; partialRu = if (he.isBlank()) "" else ru } }
+                    "partial" -> heard(g, d.optString("he"), d.optString("ru"))
                     "card" -> {
                         // only a closed phrase waiting for its final pass: the open one is `partial`
                         val id = d.optInt("id")
-                        if (d.optBoolean("final")) ui {
-                            if (g != gen) return@ui
-                            val at = lines.indexOfFirst { it.id == id }
-                            if (at >= 0 && !lines[at].final) lines.removeAt(at)
-                            sink?.settled(id)
-                        } else if (d.optBoolean("closed")) {
-                            val line = Line(id, d.optString("he"), d.optString("ru"), null, final = false)
-                            ui {
-                                if (g != gen) return@ui
-                                val at = lines.indexOfFirst { it.id == line.id }
-                                if (at >= 0) { if (!lines[at].final) lines[at] = line } else insert(line)
-                                sink?.draft(line)
-                            }
-                        }
+                        if (d.optBoolean("final")) settled(g, id)
+                        else if (d.optBoolean("closed")) draft(g, Line(id, d.optString("he"), d.optString("ru"), null, final = false))
                     }
-                    "final" -> {
-                        val line = Line(d.optInt("id"), d.optString("he"), d.optString("ru"),
-                            if (d.has("t_ru") && d.has("t_voice_end")) d.optDouble("t_ru") - d.optDouble("t_voice_end") else null)
-                        ui {
-                            if (g != gen) return@ui
-                            val at = lines.indexOfFirst { it.id == line.id }
-                            if (at >= 0) lines[at] = line else insert(line)
-                            sink?.final(line)
-                        }
-                    }
+                    "final" -> final(g, Line(d.optInt("id"), d.optString("he"), d.optString("ru"),
+                        if (d.has("t_ru") && d.has("t_voice_end")) d.optDouble("t_ru") - d.optDouble("t_voice_end") else null))
                     "voice" -> {
                         val pcm = runCatching { android.util.Base64.decode(d.optString("pcm"), android.util.Base64.DEFAULT) }.getOrNull()
                         if (pcm == null || pcm.size < 2) sink?.voiceFailed(d.optInt("id"))
                         else sink?.voice(d.optInt("id"), pcm, d.optInt("sr", 16000))
                     }
-                    "gender" -> if (d.optBoolean("auto")) {
-                        val v = d.optString("other").takeIf { it == "f" || it == "m" } ?: ""
-                        Trace.event("other_gender_heard", "to" to v, "why" to d.optString("why"))
-                        ui { if (g == gen) heardGender = v }
-                    }
+                    "gender" -> if (d.optBoolean("auto")) gender(g, d.optString("other"), d.optString("why"))
                     "busy" -> { online = false; val m = d.optString("msg"); ui { conn = Conn.BUSY; detail = m }; Trace.event("mac_busy", "msg" to m) }
                     "err" -> { val m = d.optString("msg"); ui { detail = m }; Trace.event("mac_err", "msg" to m) }
                 }
@@ -240,6 +226,37 @@ object MacLink {
                     else -> "HTTP ${response.code}"
                 })
         })
+    }
+
+    // ---- what is heard, from the Mac or from the phone's engine
+
+    private fun heard(g: Int, he: String, ru: String) = ui { if (g == gen) { partial = he; partialRu = if (he.isBlank()) "" else ru } }
+
+    private fun settled(g: Int, id: Int) = ui {
+        if (g != gen) return@ui
+        val at = lines.indexOfFirst { it.id == id }
+        if (at >= 0 && !lines[at].final) lines.removeAt(at)
+        sink?.settled(id)
+    }
+
+    private fun draft(g: Int, line: Line) = ui {
+        if (g != gen) return@ui
+        val at = lines.indexOfFirst { it.id == line.id }
+        if (at >= 0) { if (!lines[at].final) lines[at] = line } else insert(line)
+        sink?.draft(line)
+    }
+
+    private fun final(g: Int, line: Line) = ui {
+        if (g != gen) return@ui
+        val at = lines.indexOfFirst { it.id == line.id }
+        if (at >= 0) lines[at] = line else insert(line)
+        sink?.final(line)
+    }
+
+    private fun gender(g: Int, other: String, why: String) {
+        val v = other.takeIf { it == "f" || it == "m" } ?: ""
+        Trace.event("other_gender_heard", "to" to v, "why" to why)
+        ui { if (g == gen) heardGender = v }
     }
 
     /** A new line in the order of the phrases (a final can come after a later phrase's draft). */
@@ -263,6 +280,48 @@ object MacLink {
         Source.MIC -> appContext.getSystemService(AudioManager::class.java).let { am ->
             if (SoundLab.active) SoundLab.open(appContext, am)
             else MicInput(am).takeIf { it.ok }
+        }
+    }
+
+    /** The session on the phone: the models, then the audio goes to [PhoneEngine]. */
+    private fun phoneLoop(g: Int) {
+        val session = g
+        var inp: AudioInput? = null
+        var engine: PhoneEngine? = null
+        try {
+            ui { if (g == gen) { conn = Conn.CONNECTING; detail = if (PhoneModels.isLoaded) "" else "Загружаю модели" } }
+            val models = PhoneModels.get(appContext)
+            if (models == null) { ui { if (g == gen) { conn = Conn.OFFLINE; detail = PhoneModels.error } }; return }
+            engine = PhoneEngine(models, source == Source.CALL, object : PhoneEngine.Out {
+                override fun partial(he: String, ru: String) { heard(g, he, ru) }
+                override fun draft(id: Int, he: String, ru: String) { this@MacLink.draft(g, Line(id, he, ru, null, final = false)) }
+                override fun settled(id: Int) { this@MacLink.settled(g, id) }
+                override fun final(id: Int, he: String, ru: String, latencyS: Double) { this@MacLink.final(g, Line(id, he, ru, latencyS)) }
+                override fun gender(g: String, why: String) { this@MacLink.gender(session, g, why) }
+            }).also { it.chosen = otherGender; phone = it }
+            ui { if (g == gen) { conn = Conn.ONLINE; detail = "" } }
+            val chunk = ShortArray(AudioInput.RATE / 10)
+            val gain = MicGain()
+            while (g == gen) {
+                if (inp == null) {
+                    inp = open()
+                    val label = inp?.label
+                    ui { if (g == gen) { input = label; sink?.input(label) } }
+                    if (inp == null) { Thread.sleep(1000); continue }
+                }
+                val n = inp.read(chunk)
+                if (n < 0) { inp.close(); inp = null; ui { if (g == gen) { input = null; sink?.input(null) } }; continue }
+                if (n == 0 || paused) continue
+                val x = FloatArray(n) { chunk[it] / 32768f }
+                if (source == Source.MIC && LiveSettings.micGain) gain.process(x, n)
+                engine.audio(x)
+            }
+        } catch (e: Throwable) {
+            Trace.error("phone_engine", e)
+            ui { if (g == gen) { conn = Conn.OFFLINE; detail = "Перевод на телефоне остановился: ${e.message}" } }
+        } finally {
+            inp?.close()
+            engine?.close()
         }
     }
 
