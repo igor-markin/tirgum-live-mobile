@@ -127,6 +127,14 @@ class CallAudioService() : ICallAudio.Stub() {
                 out.append("$op: error: $e; ")
             }
         }
+        // «Ответить с Тиргум» (0.53.0): TelecomManager.acceptRingingCall when Telecom has not bound CallWatch
+        try {
+            val p = Runtime.getRuntime().exec(arrayOf("/system/bin/pm", "grant", pkg, "android.permission.ANSWER_PHONE_CALLS"))
+            val text = (p.inputStream.bufferedReader().readText() + p.errorStream.bufferedReader().readText()).trim()
+            out.append("ANSWER_PHONE_CALLS: ${p.waitFor()} $text")
+        } catch (e: Throwable) {
+            out.append("ANSWER_PHONE_CALLS: error: $e")
+        }
         out.toString().trim()
     }
 
@@ -142,57 +150,13 @@ class CallAudioService() : ICallAudio.Stub() {
         }
     }
 
-    override fun captureProbe(ms: Int): String = withShellIdentity {
-        val out = StringBuilder()
-        if (first != null) return@withShellIdentity "занят: идёт запись звонка"
-        for ((source, name) in listOf(3 to "VOICE_DOWNLINK", 4 to "VOICE_CALL", 8 to "REMOTE_SUBMIX", 7 to "VOICE_COMMUNICATION", 1 to "MIC")) {
-            val opened = open(source)
-            if (opened == null) { out.append("$name: не открылся ($info)\n"); continue }
-            val (rec, rate) = opened
-            try {
-                rec.startRecording()
-                val buf = ShortArray(rate / 10)
-                var energy = 0.0; var n = 0L; var zeros = 0L; var peak = 0
-                val until = System.nanoTime() + ms * 1_000_000L
-                while (System.nanoTime() < until) {
-                    val got = rec.read(buf, 0, buf.size)
-                    if (got <= 0) break
-                    for (i in 0 until got) { val v = buf[i].toInt(); energy += v.toDouble() * v; if (v == 0) zeros++; peak = maxOf(peak, Math.abs(v)) }
-                    n += got
-                }
-                val silenced = rec.activeRecordingConfiguration?.isClientSilenced
-                val db = 10 * Math.log10(energy / maxOf(n, 1) / (32768.0 * 32768.0) + 1e-12)
-                out.append("$name: $rate Гц, ${n * 1000 / rate} мс, ${"%.1f".format(java.util.Locale.US, db)} dBFS, пик $peak, нулей ${zeros * 100 / maxOf(n, 1)} %, silenced $silenced\n")
-            } catch (e: Throwable) {
-                out.append("$name: ${describe(e)}\n")
-            } finally {
-                runCatching { rec.stop() }
-                rec.release()
-            }
-        }
-        runCatching {
-            val am = ShellContext.instance.getSystemService(android.media.AudioManager::class.java)
-            out.append("mode ${am.mode}\n")
-            for (c in am.activePlaybackConfigurations) out.append("play: ${c.audioAttributes}\n")
-            for (c in am.activeRecordingConfigurations) out.append("rec: source ${c.clientAudioSource} silenced ${c.isClientSilenced}\n")
-        }.onFailure { out.append("AudioManager: ${describe(it)}\n") }
-        runCatching {
-            val p = ProcessBuilder("/system/bin/dumpsys", "audio").redirectErrorStream(true).start()
-            val lines = p.inputStream.bufferedReader().readLines()
-            p.waitFor()
-            lines.filter { l -> listOf("whatsapp", "telegram", "VOICE_COMMUNICATION", "capture policy", "allowedCapturePolicy", "AudioPlaybackConfiguration").any { l.contains(it, ignoreCase = true) } }
-                .take(40).forEach { out.append("dumpsys: ").append(it.trim().take(300)).append('\n') }
-        }.onFailure { out.append("dumpsys: ${describe(it)}\n") }
-        out.toString().take(12_000)
-    }
-
     override fun destroy() {
         synchronized(relayLock) { stopRelayLocked("destroy") }
         stop()
         System.exit(0)
     }
 
-    // ---------- the call through the app (trial 16.12, T-737; from 0.24.5, removed in 0.32.0) ----------
+    // ---------- the call through the app (trial 16.12, T-737; back in 0.53.4: the other side at a volume of its own) ----------
 
     private val relayLock = Any()
     @Volatile private var relayOn = false
@@ -463,7 +427,9 @@ class CallAudioService() : ICallAudio.Stub() {
         private const val RATE = 16000
         private const val MODE_CALL_REDIRECT = 5
         private const val ALIVE_NS = 6_000_000_000L
-        private val HEADPHONES = listOf(AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+        /** Output 1: headphones first (Bluetooth too since 0.53.4: Igor listens with a headset), else the loudspeaker. */
+        private val HEADPHONES = listOf(AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET,
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
             AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_DEVICE)
         /** The error with its causes, so a reflection failure says what actually went wrong. */
         fun describe(e: Throwable): String {
