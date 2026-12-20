@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
@@ -148,20 +149,46 @@ class ScreensTest {
         val mic = com.markin.hebrewlive.MicCheck.Mic(3, com.markin.hebrewlive.MicCheck.Place.BACK, "№ 3 · адрес «back»")
         rule.setContent { Frame(false, 1f) { HebrewLiveApp(state, acts, "mics") } }
         rule.waitForIdle()
-        rule.onNodeWithText("● Начать проверку").assertExists()
         rule.onNodeWithText("Задний микрофон").assertDoesNotExist()
         rule.onNodeWithText("Слушать собеседника").performScrollTo().performClick()
         assertEquals(listOf("listen=away"), got)
         state.backWay = "dev:back"
         com.markin.hebrewlive.MicCheck.mics += mic
         com.markin.hebrewlive.MicCheck.takes += com.markin.hebrewlive.MicCheck.Take(mic, com.markin.hebrewlive.MicCheck.Mode.RAW, "UNPROCESSED",
-            false, "нижний, у зарядки", com.markin.hebrewlive.MicCheck.Level(-30.0, -52.0), File("x"))
+            false, "нижний, у зарядки", com.markin.hebrewlive.MicCheck.Level(-30.0, -52.0), File("x"), seconds = 12.4)
         rule.waitForIdle()
         rule.onNodeWithText("Задний микрофон").assertExists()
         rule.onNodeWithText("⚠ Android не дал выбрать этот микрофон. Писал: нижний, у зарядки").assertExists()
-        rule.onNodeWithText("Речь над фоном: 22 дБ").assertExists()
+        rule.onNodeWithText("Длина 0:12 · речь над фоном 22 дБ").assertExists()
+        rule.onAllNodesWithText("⏺ Записать").assertCountEquals(2)          // a line for each mode, one of them recorded
+        rule.onAllNodesWithText("▶ Прослушать").assertCountEquals(1)
         save("mics")
         com.markin.hebrewlive.MicCheck.mics.clear(); com.markin.hebrewlive.MicCheck.takes.clear()
+    }
+    /** 0.56.1: a recording is found again by its log line; deleting asks first and takes the files and the log. */
+    @Test fun micRecordings() {
+        val check = com.markin.hebrewlive.MicCheck
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val dir = File(app.getExternalFilesDir(null), "mic_check").apply { mkdirs() }
+        val mic = com.markin.hebrewlive.MicCheck.Mic(3, com.markin.hebrewlive.MicCheck.Place.BACK, "№ 3")
+        val f = File(dir, "a.wav").apply { writeBytes(com.markin.hebrewlive.MicCheck.header(0)) }
+        val t = com.markin.hebrewlive.MicCheck.Take(mic, com.markin.hebrewlive.MicCheck.Mode.USUAL, "VOICE_RECOGNITION", true, "канал 3 из 3",
+            com.markin.hebrewlive.MicCheck.Level(-30.5, -52.0), f, seconds = 7.5)
+        val line = check.write(t, java.util.Date(), 48000)
+        assertEquals(t, check.read(line, dir))
+        assertEquals(null, check.read(check.write(t.copy(file = File(dir, "gone.wav")), java.util.Date(), 48000), dir))
+        assertEquals(null, check.read(check.write(t.copy(level = null), java.util.Date(), 48000), dir)!!.level)
+        File(dir, "log.jsonl").writeText(line + "\n")
+        rule.setContent { Frame(false, 1f) { HebrewLiveApp(ready(), actions, "mics") } }
+        rule.waitForIdle()
+        assertEquals(listOf(t), check.takes.toList())
+        rule.onNodeWithText("Удалить записи (1)").performScrollTo().performClick()
+        rule.onNodeWithText("Оставить").performClick()
+        assertEquals(true, f.exists())
+        rule.onNodeWithText("Удалить записи (1)").performScrollTo().performClick()
+        rule.onNodeWithText("Удалить").performClick()
+        rule.waitForIdle()
+        assertEquals(false, dir.exists()); assertEquals(0, check.takes.size)
     }
     /** 16.12: scrolling up by hand stops following the last phrase; «К последней фразе» brings it back and follows again. */
     @Test fun liveScrollByHand() {

@@ -23,10 +23,11 @@ class MicCheckTest {
     @Test fun speechOverTheBackground() {
         // 5 s: a quiet tone with a 20 dB louder second in every two
         val x = ShortArray(16000 * 5) { i -> ((if (i / 16000 % 2 == 0) 3000 else 300) * sin(2 * PI * 200 * i / 16000)).toInt().toShort() }
-        val l = MicCheck.level(x)!!
+        fun db(x: ShortArray) = x.toList().chunked(1600).map { MicCheck.loud(it.toShortArray()) }
+        val l = MicCheck.level(db(x))!!
         assertEquals(20.0, l.over, .3); assertEquals(-23.8, l.speech, .3)
-        assertNull(MicCheck.level(ShortArray(1600 * 9)))
-        assertEquals(0.0, MicCheck.level(ShortArray(16000))!!.over, 1e-9)
+        assertNull(MicCheck.level(db(ShortArray(1600 * 9))))
+        assertEquals(0.0, MicCheck.level(db(ShortArray(16000)))!!.over, 1e-9)
     }
 
     @Test fun oneChannel() {
@@ -39,6 +40,14 @@ class MicCheckTest {
         assertEquals(1f, MicCheck.boost(ShortArray(10)), 0f)
         assertEquals(1f, MicCheck.boost(shortArrayOf(32767)), 0f)
         assertEquals(9f, MicCheck.boost(shortArrayOf(0, -3277)), .01f)
+    }
+
+    @Test fun fileNameAndHeader() {
+        val at = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).parse("2026-12-20 19:05:12")!!
+        assertEquals("mic23_back_raw_2026-12-20_19-05-12.wav", MicCheck.name(MicCheck.Mic(23, Place.BACK, ""), MicCheck.Mode.RAW, at))
+        val h = java.nio.ByteBuffer.wrap(MicCheck.header(32000)).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        assertEquals(44, h.capacity()); assertEquals(32036, h.getInt(4)); assertEquals(1, h.getShort(22).toInt())
+        assertEquals(16000, h.getInt(24)); assertEquals(32000, h.getInt(28)); assertEquals(16, h.getShort(34).toInt()); assertEquals(32000, h.getInt(40))
     }
 
     @Test fun savedWay() {
