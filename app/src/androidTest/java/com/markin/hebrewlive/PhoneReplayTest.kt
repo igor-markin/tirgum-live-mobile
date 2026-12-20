@@ -40,6 +40,7 @@ class PhoneReplayTest {
     }
 
     private fun run(models: PhoneModels, wav: File, call: Boolean, fast: Boolean): JSONObject {
+        Thread.currentThread().priority = Thread.MAX_PRIORITY   // as MacLink's audio thread
         val b = wav.readBytes()
         val n = (b.size - 44) / 2
         val finals = CopyOnWriteArrayList<JSONObject>()
