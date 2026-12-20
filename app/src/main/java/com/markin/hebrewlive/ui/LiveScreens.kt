@@ -146,9 +146,16 @@ fun LiveCard(card: CardUi, partial: String?, showHebrew: Boolean, now: Boolean, 
         }
         val waiting = !card.final && card.lang == "he" && card.russian.isBlank()
         val ru = card.russian.ifBlank { if (open || waiting) "…" else "" }
-        val (size, line) = when (look) { CardLook.LAST -> 28 to 36; CardLook.EARLIER -> 17 to 24; CardLook.FULL -> 20 to 28 }
-        if (ru.isNotEmpty()) T(ru, (size * scale).sp, if (open && card.lang == "he") p.muted else p.text,
-            if (look == CardLook.LAST) FontWeight.Medium else FontWeight.Normal, line = (line * scale).sp)
+        // a draft is as big as the other phrases and half as bright (17.12, Igor: «не делай для черновика гигантский шрифт»);
+        // the «✎ черновик» word above it says which it is, not the colour alone
+        val draft = !card.final && card.lang == "he"
+        val (size, line) = when {
+            look == CardLook.LAST && !draft -> 28 to 36
+            look == CardLook.FULL -> 20 to 28
+            else -> 17 to 24
+        }
+        if (ru.isNotEmpty()) T(ru, (size * scale).sp, if (draft || open) p.text.copy(alpha = .5f) else p.text,
+            if (look == CardLook.LAST && !draft) FontWeight.Medium else FontWeight.Normal, line = (line * scale).sp)
         if (card.lang == "en") {
             // the English as heard, under its translation
             T(card.speech.joinToString(" ") { it.text }, (15 * scale).sp, p.muted, line = (22 * scale).sp)
@@ -242,26 +249,15 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
         Header(if (call) "$title · ${duration(state.elapsed)}" else title, subtitle, back = back, maxLines = if (call) 1 else 2) {
             IconBtn(Icons.Gear, "Настройки") { go("settings") }
         }
-        // recording and transcription always go in a call (10.12): a dot and words, not a colour alone
         val live = s?.kind == "call"
-        // a call in progress: the recording, the Mac, the other side and the menu in one row of signs and words (16.12)
+        // a call in progress: the Mac, the other side and the menu in one row of signs and words (16.12)
         if (live) CallStatusRow(state, actions) { go("menu") }
         if (call && !live) Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).semantics(mergeDescendants = true) {},
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (!ended && s?.recording == true) Box(Modifier.size(9.dp).clip(CircleShape).background(p.text))
-            T(when {
-                ended -> "звонок закончен · запись и расшифровка в истории"
-                s?.recording == true -> "запись и расшифровка"
-                else -> "расшифровка"
-            }, 12.sp, p.muted)
+            T(if (ended) "звонок закончен · расшифровка в истории" else "расшифровка", 12.sp, p.muted)
         }
         if (s != null && s.kind != "call") FlowRow(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (s.recording) Row(Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(8.dp)).background(p.warn).padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(p.onWarn))
-                T("Запись идёт", 14.sp, p.onWarn, FontWeight.Medium)
-            }
             Row(Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, p.outlineSoft, RoundedCornerShape(8.dp))
                 .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Ico(Icons.Mic, p.muted, 18.dp)
@@ -322,9 +318,14 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
                 val big = bigFont()
                 FlowRow(Modifier.fillMaxWidth().background(p.bar).navigationBarsPadding().heightIn(min = 80.dp).padding(horizontal = 16.dp, vertical = 8.dp),
                     itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = if (big) 1 else 2) {
+                    verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = if (big) 1 else 3) {
                     if (s == null) Btn("Готово", Modifier.weight(1f), minHeight = 56.dp) { back() }
                     else {
+                        // the Russian voice into headphones (17.12); the sign and the word say which
+                        Btn(if (state.speakRu) "🔊 Озвучка" else "🔈 Без озвучки", Modifier.weight(1f), container = p.secondaryBox,
+                            content = p.onSecondaryBox, shape = RoundedCornerShape(24.dp), minHeight = 48.dp, size = 14.sp) {
+                            actions.setPref("speak_ru", (!state.speakRu).toString())
+                        }
                         Btn(if (s.paused) "Продолжить" else "Пауза", Modifier.weight(1f), icon = if (s.paused) Icons.Play else Icons.Pause,
                             container = p.secondaryBox, content = p.onSecondaryBox, shape = RoundedCornerShape(24.dp), minHeight = 48.dp, size = 14.sp) { actions.togglePause() }
                         Btn("Закончить", Modifier.weight(1.4f), icon = Icons.Stop, container = p.primaryBox, content = p.onPrimaryBox, size = 15.sp) { actions.stopSession() }
@@ -336,15 +337,16 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
 }
 
 /**
- * The call's buttons (10.12, Igor's mockup «дизайн ок»): the other side's gender 👩/👨/❔ for the Mac (0.39.0,
- * [OtherGenderPicker]), my microphone 🎙️ (on, framed with ✓; off: 🔇; a long press says what it does) and «🔢 Звонилка».
- * The other side's language went with the phone's own translator (0.38.0): the Mac does not take it.
+ * The call's buttons: my microphone 🎙️ (on, framed with ✓; off: 🔇; a long press says what it does), «🔢 Клавиши» (the
+ * app's own keypad: the tones go straight into the call, no jump to the dialer, 17.12) and «📞 Завершить» (ends the call
+ * here, 17.12). Each is a sign and a word, never a colour alone.
  */
 @Composable
 fun CallControls(state: AppState, actions: AppActions) {
     val p = LocalPalette.current
     state.tick   // drawn again after a tap
     var tip by remember { mutableStateOf<String?>(null) }
+    var keypad by remember { mutableStateOf(false) }
     LaunchedEffect(tip) { if (tip != null) { kotlinx.coroutines.delay(1800); tip = null } }
     Column(Modifier.fillMaxWidth().background(p.bar).navigationBarsPadding().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -354,22 +356,49 @@ fun CallControls(state: AppState, actions: AppActions) {
                     .padding(horizontal = 12.dp, vertical = 6.dp))
             }
         }
+        state.note?.let { T(it, 14.sp, p.text, line = 20.sp) }
+        if (keypad) Keypad { actions.press(it, fromApp = true) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val off = state.micOff
-            Box(Modifier.width(88.dp).height(68.dp).clip(RoundedCornerShape(22.dp)).border(1.5.dp, p.outline, RoundedCornerShape(22.dp))) {
+            Box(Modifier.width(76.dp).height(64.dp).clip(RoundedCornerShape(22.dp)).border(1.5.dp, p.outline, RoundedCornerShape(22.dp))) {
                 Cell(if (off) "🔇" else "🎙️", !off, if (off) "Включить микрофон" else "Выключить микрофон", { tip = it }, role = Role.Switch,
                     said = if (off) "Микрофон выключен" else "Микрофон включён") { actions.micToggle() }
             }
-            // a sim call has no dialer and no other side to hang up: it ends here (10.12, Igor: «невозможно остановить
-            // пробный звонок» — the new screen had lost the sim's «Закончить»)
-            val sim = state.session?.sim == true
-            Row(Modifier.weight(1f).height(68.dp).clip(RoundedCornerShape(22.dp)).background(p.secondaryBox)
-                .clickable(role = Role.Button, onClickLabel = if (sim) "Закончить пробный звонок" else "Открыть звонилку") {
-                    if (sim) actions.stopSession() else actions.toDialer()
-                },
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-                T(if (sim) "⏹️" else "🔢", 22.sp)
-                T(if (sim) "Закончить" else "Звонилка", 17.sp, p.onSecondaryBox, FontWeight.SemiBold, maxLines = 1)
+            Row(Modifier.weight(1f).height(64.dp).clip(RoundedCornerShape(22.dp)).background(if (keypad) p.primaryBox else p.secondaryBox)
+                .then(if (keypad) Modifier.border(2.dp, p.primary, RoundedCornerShape(22.dp)) else Modifier)
+                .clickable(role = Role.Switch, onClickLabel = if (keypad) "Скрыть клавиши" else "Показать клавиши") { keypad = !keypad },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+                T(if (keypad) "✕" else "🔢", 20.sp, if (keypad) p.onPrimaryBox else p.onSecondaryBox)
+                T(if (keypad) "Скрыть" else "Клавиши", 16.sp, if (keypad) p.onPrimaryBox else p.onSecondaryBox, FontWeight.SemiBold, maxLines = 1)
+            }
+            Row(Modifier.weight(1f).height(64.dp).clip(RoundedCornerShape(22.dp)).background(END_CALL)
+                .clickable(role = Role.Button, onClickLabel = "Завершить звонок") { actions.hangUp() },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+                T("📞", 20.sp)
+                T("Завершить", 16.sp, Color.White, FontWeight.SemiBold, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** Dark red, white words: «Завершить» says itself; the colour only repeats it. */
+private val END_CALL = Color(0xFFB3261E)
+
+/** The app's own keypad, as a phone's: 1–9, *, 0, #, each with its letters. */
+@Composable
+private fun Keypad(press: (Char) -> Unit) {
+    val p = LocalPalette.current
+    val rows = listOf(listOf('1' to "", '2' to "ABC", '3' to "DEF"), listOf('4' to "GHI", '5' to "JKL", '6' to "MNO"),
+        listOf('7' to "PQRS", '8' to "TUV", '9' to "WXYZ"), listOf('*' to "", '0' to "+", '#' to ""))
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (row in rows) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((d, letters) in row) Column(Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(16.dp)).background(p.surface)
+                .border(1.dp, p.outlineSoft, RoundedCornerShape(16.dp))
+                .clickable(role = Role.Button, onClickLabel = "Нажать $d") { press(d) }
+                .semantics(mergeDescendants = true) { contentDescription = "Клавиша $d" },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                T(d.toString(), 24.sp, p.text, FontWeight.Medium, line = 26.sp)
+                if (letters.isNotEmpty()) T(letters, 10.sp, p.muted, line = 12.sp)
             }
         }
     }
@@ -396,20 +425,15 @@ private fun CellBox(modifier: Modifier, emoji: String, on: Boolean, hint: String
     }
 }
 
-/** After the call (10.12): «💾 Сохранить» keeps its recording past «Хранить записи», «📤 Отправить» the share sheet, «✅ Готово». */
+/** After a call with nothing heard: one «✅ Готово»; a call with words opens its transcript by itself (17.12). */
 @Composable
 private fun AfterCall(state: AppState, actions: AppActions, back: () -> Unit) {
     val p = LocalPalette.current
-    val id = state.lastCall ?: return
-    val kept = state.history.firstOrNull { it.id == id }?.kept == true
+    state.lastCall ?: return
     Column(Modifier.fillMaxWidth().background(p.bar).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         state.note?.let { T(it, 13.sp, p.muted, line = 18.sp) }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Wide(if (kept) "✓" else "💾", if (kept) "Сохранено" else "Сохранить", Modifier.weight(1f), p.secondaryBox, p.onSecondaryBox) { actions.keepCall(id) }
-            Wide("📤", "Отправить", Modifier.weight(1f), p.secondaryBox, p.onSecondaryBox) { actions.shareCall(id) }
-            Wide("✅", "Готово", Modifier.weight(1f), p.primaryBox, p.onPrimaryBox, framed = true) { state.lastCall = null; back() }
-        }
+        Wide("✅", "Готово", Modifier.fillMaxWidth(), p.primaryBox, p.onPrimaryBox, framed = true) { state.lastCall = null; back() }
     }
 }
 
@@ -432,7 +456,7 @@ private fun points(n: Int) = when {
 }
 
 /**
- * The call's state in one row (16.12, Igor: the screen was «когнитивный ад»): «● Запись», the Mac «✓ Мак 14 мс», the other
+ * The call's state in one row (16.12, Igor: the screen was «когнитивный ад»): the Mac «✓ Мак 14 мс», the other
  * side «👩 Женщина ▾» (a tap chooses) and «🔢 Меню 5» (a tap opens it). Each is a sign and a word, never a colour alone.
  */
 @Composable
@@ -446,7 +470,6 @@ private fun CallStatusRow(state: AppState, actions: AppActions, openMenu: () -> 
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         val cell = Modifier.weight(1f).fillMaxHeight()
-        Chip(if (s?.recording == true) "●" else "○", if (s?.recording == true) "Запись" else "Без записи", modifier = cell)
         val (sign, word) = when (MacLink.conn) {
             MacLink.Conn.ONLINE -> "✓" to ("Мак" + (MacLink.rttMs?.let { " $it мс" } ?: ""))
             MacLink.Conn.CONNECTING -> "…" to "Мак: подключаюсь"
@@ -503,7 +526,8 @@ private fun Chip(sign: String, word: String, said: String? = null, modifier: Mod
     }
 }
 
-/** The phrase being said on a call: its draft Russian big, «✎ черновик» in words, the Hebrew small under it (16.12). */
+/** The phrase being said on a call: its draft Russian at the phrases' size, half as bright (17.12), «✎ черновик» in words,
+ *  the Hebrew small under it. */
 @Composable
 private fun CallDraft() {
     val p = LocalPalette.current
@@ -514,7 +538,7 @@ private fun CallDraft() {
             Ico(Icons.Pencil, p.muted, 14.dp); Spacer(Modifier.width(4.dp))
             T("черновик", 12.sp, p.muted, FontWeight.Medium, spacing = .4.sp)
         }
-        T(MacLink.partialRu.ifBlank { "…" }, (28 * scale).sp, p.muted, FontWeight.Medium, line = (36 * scale).sp)
+        T(MacLink.partialRu.ifBlank { "…" }, (17 * scale).sp, p.text.copy(alpha = .5f), line = (24 * scale).sp)
         Text(MacLink.partial + " …", Modifier.fillMaxWidth(), color = p.muted, fontSize = (15 * scale).sp, lineHeight = (22 * scale).sp, style = HebrewStyle)
     }
 }
@@ -578,7 +602,7 @@ fun ReturnBubble(state: AppState, onOpenApp: () -> Unit, onDrag: (Int) -> Unit) 
             .border(2.dp, p.onPrimary, CircleShape)
             .pointerInput(Unit) { detectVerticalDragGestures { _, dy -> onDrag(dy.toInt()) } }
             .clickable(role = Role.Button, onClickLabel = "Вернуться к переводу", onClick = onOpenApp)
-            .semantics { contentDescription = "Hebrew Live: вернуться к переводу звонка" }, contentAlignment = Alignment.Center) {
+            .semantics { contentDescription = "Tirgum: вернуться к переводу звонка" }, contentAlignment = Alignment.Center) {
             Ico(Icons.Ears, p.onPrimary, 26.dp)
         }
     }
@@ -594,7 +618,6 @@ fun CallScreen(state: AppState, actions: AppActions, id: String, back: () -> Uni
     val p = LocalPalette.current
     @Suppress("UNUSED_VARIABLE") val version = state.historyVersion   // the lines of this call changed: show them
     val s = state.history.firstOrNull { it.id == id }
-    DisposableEffect(id) { onDispose { actions.leaveCall() } }
     if (s == null) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Header("Звонок удалён", back = back)
@@ -612,23 +635,11 @@ fun CallScreen(state: AppState, actions: AppActions, id: String, back: () -> Uni
                 DropdownMenu(menuOpen, { menuOpen = false }) {
                     DropdownMenuItem(text = { Text("Сохранить текст (.txt)", fontSize = 16.sp) }, onClick = { menuOpen = false; actions.exportCall(id, "txt") })
                     DropdownMenuItem(text = { Text("Сохранить субтитры (.srt)", fontSize = 16.sp) }, onClick = { menuOpen = false; actions.exportCall(id, "srt") })
-                    // 0.19.3 (Igor 01.12: «скачивание wav записи»): the recording as WAV, and the sound the recognizer heard
-                    val wavs = remember(id, menuOpen) { actions.wavKinds(id) }
-                    if ("call" in wavs) DropdownMenuItem(text = { Text(if ("mix" in wavs) "Сохранить запись, две дорожки (.wav)" else "Сохранить запись (.wav)", fontSize = 16.sp) },
-                        enabled = state.savingWav == null, onClick = { menuOpen = false; actions.saveWav(id, "call") })
-                    // 0.34.0 (Igor 13.12: «склеить финальную запись»): both sides in one track
-                    if ("mix" in wavs) DropdownMenuItem(text = { Text("Сохранить запись одной дорожкой (.wav)", fontSize = 16.sp) },
-                        enabled = state.savingWav == null, onClick = { menuOpen = false; actions.saveWav(id, "mix") })
-                    if ("asr" in wavs) DropdownMenuItem(text = { Text("Сохранить звук распознавания (.wav)", fontSize = 16.sp) },
-                        enabled = state.savingWav == null, onClick = { menuOpen = false; actions.saveWav(id, "asr") })
                     DropdownMenuItem(text = { Text("Удалить звонок", fontSize = 16.sp) }, onClick = { menuOpen = false; confirm = true })
                 }
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
-            if (s.recording != null) Player(state, actions, s) else
-                T(if (s.kind == "mic") "Без записи, только текст" else "Записи нет: её не было или срок хранения кончился. Текст остался.",
-                    14.sp, p.muted, line = 20.sp, modifier = Modifier.padding(16.dp))
             TranscriptPanel(s)
             state.note?.let { T(it, 14.sp, p.muted, line = 20.sp, modifier = Modifier.padding(horizontal = 16.dp)) }
             s.speed?.takeIf { !it.isEmpty }?.let { sp ->
@@ -639,7 +650,7 @@ fun CallScreen(state: AppState, actions: AppActions, id: String, back: () -> Uni
                 val events = (s.lines.map { it.at to it as Any } + s.presses.map { it.at to it as Any }).sortedBy { it.first }
                 if (events.isEmpty()) T("В этом звонке ничего не перевелось.", 16.sp, p.muted)
                 for ((_, e) in events) when (e) {
-                    is History.Line -> HistoryCard(e, CallText.translation(s, e), null, state.showHebrew, s.recording != null) { actions.play(id, e.at) }
+                    is History.Line -> HistoryCard(e, CallText.translation(s, e), null, state.showHebrew)
                     is History.Press -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.secondaryBox).padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         DigitBadge(e.digit, 28.dp, 14f, p.primary, p.onPrimary)
@@ -652,7 +663,7 @@ fun CallScreen(state: AppState, actions: AppActions, id: String, back: () -> Uni
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },
         title = { Text("Удалить звонок?") },
-        text = { Text("Удалятся перевод и запись этого звонка. Вернуть их будет нельзя.") },
+        text = { Text("Удалится перевод этого звонка на телефоне. Вернуть его будет нельзя.") },
         confirmButton = { TextButton({ confirm = false; actions.deleteCall(id); back() }) { Text("Удалить") } },
         dismissButton = { TextButton({ confirm = false }) { Text("Оставить") } })
 }
@@ -669,19 +680,12 @@ private fun TranscriptPanel(s: History.Session) {
 }
 
 @Composable
-private fun HistoryCard(l: History.Line, translation: String, draft: String?, showHebrew: Boolean, canPlay: Boolean, play: () -> Unit) {
+private fun HistoryCard(l: History.Line, translation: String, draft: String?, showHebrew: Boolean) {
     val p = LocalPalette.current
     val scale = LocalTextScale.current
     val me = l.side == "me"
     BoxCard(color = if (me) p.secondaryBox else p.surface) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Caps("${sideLabel(l.side)} · ${clock(l.at)}", if (me) p.onSecondaryBox else p.muted, Modifier.weight(1f))
-            if (canPlay) Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = play)
-                .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Ico(Icons.Speaker, p.primary, 16.dp)
-                T("слушать", 12.sp, p.primary, FontWeight.Medium)
-            }
-        }
+        Caps("${sideLabel(l.side)} · ${clock(l.at)}", if (me) p.onSecondaryBox else p.muted)
         if (l.lang != "he") Caps(langLabel(l.lang), if (me) p.onSecondaryBox else p.muted)
         val main = if (me) p.onSecondaryBox else p.text
         val second = if (me) p.onSecondaryBox else p.muted
@@ -700,57 +704,3 @@ private fun HistoryCard(l: History.Line, translation: String, draft: String?, sh
     }
 }
 
-@Composable
-private fun Player(state: AppState, actions: AppActions, s: History.Session) {
-    val p = LocalPalette.current
-    val total = s.seconds.toDouble().coerceAtLeast(1.0)
-    val pos = if (state.playing == s.id || state.playPosition > 0) state.playPosition else 0.0
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.surface).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Lane("Собеседник", s.peaksOther, pos / total) { actions.play(s.id, it * total) }
-        if (s.sides == "both") Lane("Я", s.peaksMe, pos / total) { actions.play(s.id, it * total) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            T(clock(pos), 13.sp, p.muted, modifier = Modifier.width(48.dp))
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = "Назад на 10 секунд") { actions.seek(s.id, -10.0) }, contentAlignment = Alignment.Center) {
-                    T("−10", 14.sp, p.text, FontWeight.Medium)
-                }
-                Spacer(Modifier.width(12.dp))
-                Box(Modifier.size(56.dp).clip(CircleShape).background(p.primary).clickable { actions.play(s.id, null) }
-                    .semantics { contentDescription = if (state.playing == s.id) "Пауза" else "Играть" }, contentAlignment = Alignment.Center) {
-                    Ico(if (state.playing == s.id) Icons.Pause else Icons.Play, p.onPrimary, 26.dp)
-                }
-                Spacer(Modifier.width(12.dp))
-                Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = "Вперёд на 10 секунд") { actions.seek(s.id, 10.0) }, contentAlignment = Alignment.Center) {
-                    T("+10", 14.sp, p.text, FontWeight.Medium)
-                }
-            }
-            T(clock(total), 13.sp, p.muted, modifier = Modifier.width(48.dp), align = androidx.compose.ui.text.style.TextAlign.Right)
-        }
-    }
-}
-
-/** One side's loudness as bars; the played part in the main colour, a line marks where playing is. Tap to listen from there. */
-@Composable
-private fun Lane(label: String, peaks: ByteArray, played: Double, seek: (Double) -> Unit) {
-    val p = LocalPalette.current
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Caps(label)
-        Canvas(Modifier.fillMaxWidth().height(36.dp).pointerInput(peaks.size) {
-            detectTapGestures { o -> seek((o.x / size.width).toDouble().coerceIn(0.0, 1.0)) }
-        }.semantics { contentDescription = "$label: дорожка записи, нажми, чтобы слушать с этого места" }) {
-            val bars = 60
-            val w = size.width / bars
-            for (i in 0 until bars) {
-                val from = i * peaks.size / bars
-                val to = maxOf(from + 1, (i + 1) * peaks.size / bars)
-                val v = if (peaks.isEmpty()) 4 else (from until minOf(to, peaks.size)).maxOfOrNull { peaks[it].toInt() } ?: 0
-                val h = maxOf(3f, size.height * v / 100f)
-                val color = if (i.toDouble() / bars < played) p.primary else p.outline
-                drawRoundRect(color, Offset(i * w + w * .2f, (size.height - h) / 2), Size(w * .6f, h), CornerRadius(w * .3f))
-            }
-            val x = (played * size.width).toFloat()
-            drawLine(p.text, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
-        }
-    }
-}
