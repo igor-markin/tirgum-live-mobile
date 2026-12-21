@@ -1,0 +1,178 @@
+package app.tirgumlive.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.tirgumlive.History
+
+/** One card of the live screen as the screen shows it: a snapshot, the engine's card keeps changing. */
+data class CardUi(
+    val id: Int,
+    val hebrew: List<String>,
+    val covered: Int,
+    val russian: String,
+    val open: Boolean = false,
+    /** Seconds from the session's start. */
+    val at: Double = 0.0,
+    /** "other", "me" or "mic". */
+    val side: String = "other",
+    /** The final pass is done (replaced, or the draft kept): «чистовик». */
+    val final: Boolean = false,
+    /** "he"; "ru" or "en": the card is Russian or English speech, `russian` is it (or its translation). */
+    val lang: String = "he",
+    /** English and Russian phrases heard in the card's time: all of it, or a part of a Hebrew card. */
+    val speech: List<SpeechUi> = emptyList(),
+    /** The owner chose the language. */
+    val langSet: Boolean = false,
+)
+
+/** One English or Russian phrase of a card: as heard, and in Russian (null while it is being translated). */
+data class SpeechUi(val lang: String, val text: String, val ru: String?)
+
+/** One button of the answering machine's menu. */
+data class MenuItemUi(val digit: Char, val label: String, val hebrew: String, val now: Boolean)
+
+/** A session going on now. */
+data class SessionUi(
+    val kind: String,              // "call" or "mic"
+    val title: String,
+    val startMs: Long,
+    /** What is heard now («звонок, голос собеседника», «микрофон»), null while nothing is open. */
+    val input: String? = null,
+    val paused: Boolean = false,
+)
+
+/** Call audio through Shizuku: not running, not allowed for the app, its process starting, ready. */
+enum class CallAccessUi { NO_SHIZUKU, NO_PERMISSION, STARTING, READY }
+
+/** Everything the screens show; written on the main thread only. */
+class AppState {
+    var tick by mutableIntStateOf(0)
+    /** A screen the app was asked to open (from the notification or the panel over the dialer). */
+    var route by mutableStateOf<String?>(null)
+
+    // readiness
+    var micAllowed by mutableStateOf(false)
+    var callAccess by mutableStateOf(CallAccessUi.NO_SHIZUKU)
+    /** Why the last start of the call-audio process failed, empty when it did not. */
+    var callAccessError by mutableStateOf("")
+    var callLogAllowed by mutableStateOf(false)
+    var overlayAllowed by mutableStateOf(false)
+    var notificationsAllowed by mutableStateOf(false)
+    /** Result of the test call: null before one, else whether the other side was heard. */
+    var testHeard by mutableStateOf<Boolean?>(null)
+    var testArmed by mutableStateOf(false)
+
+    // the session
+    var session by mutableStateOf<SessionUi?>(null)
+    val cards = mutableStateListOf<CardUi>()
+    val menu = mutableStateListOf<MenuItemUi>()
+    /** A short line after «Нажать» or another action: shown for a few seconds. */
+    var note by mutableStateOf<String?>(null)
+    var elapsed by mutableStateOf(0L)
+
+    /**
+     * The floating button over the dialer (0.53.0): [Offer.ANSWER] while a call rings, [Offer.START] during a call that is not translated.
+     */
+    var offer by mutableStateOf<Offer?>(null)
+
+    // the history
+    val history = mutableStateListOf<History.Session>()
+    /** Goes up when a call of the history changed inside (its lines): the screens read it to show the change. */
+    var historyVersion by mutableIntStateOf(0)
+
+    // settings mirrored from AppPrefs / LiveSettings
+    var overlayOn by mutableStateOf(true)
+    var showHebrew by mutableStateOf(true)
+    /** Where a session is heard and translated: «mac» or «phone» (0.55.0, T-790). */
+    var place by mutableStateOf("mac")
+    /** The translator of the phone mode: downloaded; the line about its download, null while none runs or failed. */
+    var phoneReady by mutableStateOf(false)
+    var phoneLoading by mutableStateOf(false)
+    var phoneLine by mutableStateOf<String?>(null)
+    /** The other side's translation read to me in Russian; the female and the male voice by name. */
+    var speakRu by mutableStateOf(false)
+    var voiceF by mutableStateOf("")
+    /** «google»: the phone's voice; «blue»: the voice from the Mac (Silero since 18.12), in a call too since 0.54.0. */
+    var voiceEngine by mutableStateOf("google")
+    var voiceM by mutableStateOf("")
+    var voiceRate by mutableStateOf("1.5")
+    var voiceVolume by mutableStateOf("1.0")
+    /** The other side through the app ("off", "0", "1", "2"; 16.12, back in 0.53.4) and its loudness. */
+    var relayOut by mutableStateOf("off")
+    var relayGain by mutableStateOf("1.0")
+    var textSize by mutableStateOf("large")
+    /** The microphone of a «Микрофон» session (0.56.0), and how the check got the back one ("": it did not). */
+    var listen by mutableStateOf(app.tirgumlive.Listen.USUAL)
+    var backMic by mutableStateOf(false)
+
+    // debug
+    var status by mutableStateOf("")
+    var metrics by mutableStateOf("")
+    /** «Память» in «Для отладки»: what runs now, and the memory of the app and of the phone. */
+    var memLine by mutableStateOf("")
+    var sharing by mutableStateOf(false)
+    /** The last journal save: where it went, or why not. */
+    var logLine by mutableStateOf("")
+    var version by mutableStateOf("")
+    /** My microphone is off in the call (0.24.5): the call's mute. */
+    var micOff by mutableStateOf(false)
+    /** The call that just ended, for «💾 Сохранить» and «📤 Отправить» on the live screen. */
+    var lastCall by mutableStateOf<String?>(null)
+    /** Its title: the other side's name or number, or «Звонок». */
+    var lastTitle by mutableStateOf("Звонок")
+    val ready: Boolean
+        get() = micAllowed && callAccess == CallAccessUi.READY && overlayAllowed
+}
+
+/** What the screens can ask for; the app's [app.tirgumlive.Core] does it. Defaults do nothing (tests). */
+interface AppActions {
+    fun startMic() {}
+    /** A call translated by hand: «Звонок» on «Перевод на Маке», «Перевести» over the dialer. */
+    fun startCall() {}
+    fun stopSession() {}
+    /** The other side's gender for the Mac: "f", "m" or "" (auto). */
+    fun setOtherGender(gender: String) {}
+    fun togglePause() {}
+    fun toDialer() {}
+    fun hangUp() {}
+    fun press(digit: Char, fromApp: Boolean) {}
+    fun requestMic() {}
+    /** Asks Shizuku for its permission if needed, then starts the call-audio process now. */
+    fun startCallAccess() {}
+    /** Opens Shizuku (to start it). */
+    fun openShizuku() {}
+    fun requestCallLog() {}
+    fun requestOverlay() {}
+    fun requestNotifications() {}
+    fun armTest() {}
+    /** «💾 Сохранить» after a call: marks it as kept. */
+    fun keepCall(id: String) {}
+    /** «Микрофон» on or off in the call (0.24.5). */
+    fun micToggle() {}
+    fun setPref(name: String, value: String) {}
+    /** Downloads the translator of the phone mode, or stops the download. */
+    fun phoneModels() {}
+    /** The phone's Russian voices without network (the settings' choice). */
+    fun ruVoices(): List<String> = emptyList()
+    /** ▶: a sample in the voice for "f" or "m". */
+    fun hearVoice(gender: String) {}
+    fun setKnob(name: String, value: String): Boolean = true
+    fun knob(name: String): String = ""
+    fun share() {}
+    /** Saves the journal to Downloads, no share sheet. */
+    fun saveLog() {}
+    /** «Очистить журнал»: the journals go, a new journal begins (asked first on the screen). */
+    fun clearLog() {}
+    fun nameOf(s: History.Session): String? = null
+    fun shareCall(id: String) {}
+    /** The call as a file to share: "txt" or "srt". */
+    fun exportCall(id: String, format: String) {}
+    fun deleteCall(id: String) {}
+    fun setupDone() {}
+}
+
+/** What the floating button over the dialer offers. */
+enum class Offer { ANSWER, START }

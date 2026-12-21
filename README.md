@@ -27,7 +27,7 @@ Since 0.56.0 «Микрофон» can ask Android to listen away from the owner 
 «Звуковая лаборатория» → «Проверить микрофоны» records each built-in microphone without processing and as the app records,
 from «Записать» to «Стоп», shows the length and the speech over the background in dB, and says which input Android opened
 (`MicCheck.kt`). «Записать все сразу» records the microphones as the channels of one 48 kHz record, for a fair comparison. Each recording is a WAV in `files/mic_check` with a line in its `log.jsonl`:
-`adb pull /sdcard/Android/data/com.markin.hebrewlive/files/mic_check`.
+`adb pull /sdcard/Android/data/app.tirgumlive/files/mic_check`.
 
 The app shows text only. It plays nothing into a call and speaks no translation aloud.
 
@@ -116,8 +116,18 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 `-Pvocabulary=<vocabulary.json>` builds the owner's names into the phone mode; the file is never in the repository. The
-release APK is about 93 MB, most of it the recognizer. It is signed with the local debug key, because it is a trial build
-for one phone, not for distribution.
+release APK is about 93 MB, most of it the recognizer.
+
+The release key is not in the repository. `signingConfig` reads it from `~/.gradle/gradle.properties`:
+
+```properties
+tirgumStoreFile=/path/outside/the/repository/tirgum.jks
+tirgumStorePassword=…
+tirgumKeyAlias=tirgum
+tirgumKeyPassword=…
+```
+
+Without these four lines the release APK is left unsigned. `-PdebugSigned` signs a trial build with the local debug key.
 
 ## Tests
 

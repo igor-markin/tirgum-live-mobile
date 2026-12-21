@@ -9,10 +9,15 @@ val bergamotSrc = rootProject.file("third_party/translations/inference").absolut
 // -Pvocabulary=/path/vocabulary.json: the desktop app's word list, built into the APK. It holds family names,
 // so it is never in the repository; without it the app runs with an empty list.
 val vocabularyFile = (project.findProperty("vocabulary") as String?)?.let { file(it) }
+// The release key is made and kept by the owner: its path and passwords come from ~/.gradle/gradle.properties and are
+// never in the repository. Without them the release APK is left unsigned; -PdebugSigned signs a trial build with the
+// debug key.
+val releaseKey = listOf("tirgumStoreFile", "tirgumStorePassword", "tirgumKeyAlias", "tirgumKeyPassword")
+    .map { project.findProperty(it) as String? }
 val vocabularyDir = layout.buildDirectory.dir("generated/vocabulary")
 
 android {
-    namespace = "com.markin.hebrewlive"
+    namespace = "app.tirgumlive"
     compileSdk = 36
     ndkVersion = "28.2.13676358"
 
@@ -23,14 +28,14 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.markin.hebrewlive"
-        minSdk = 33
+        applicationId = "app.tirgumlive"
+        minSdk = 31
         targetSdk = 36
-        versionCode = 166
-        versionName = "0.56.3-pixel"
+        versionCode = 167
+        versionName = "0.57.0"
         // the phone is arm64
         ndk { abiFilters += listOf("arm64-v8a") }
-        manifestPlaceholders["appLabel"] = "Tirgum" + ((project.findProperty("idSuffix") as String?) ?: "")
+        manifestPlaceholders["appLabel"] = (project.findProperty("idSuffix") as String?)?.let { "Tirgum$it" } ?: "@string/app_name"
         // -PidSuffix=.trial: a second app beside the owner's, for PhoneReplayTest on the phone
         (project.findProperty("idSuffix") as String?)?.let { applicationIdSuffix = it }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -45,13 +50,21 @@ android {
         }
     }
 
+    signingConfigs {
+        if (releaseKey.all { !it.isNullOrBlank() }) create("release") {
+            storeFile = file(releaseKey[0]!!)
+            storePassword = releaseKey[1]
+            keyAlias = releaseKey[2]
+            keyPassword = releaseKey[3]
+        }
+    }
+
     buildTypes {
         release {
             // R8 shrinking without renaming (0.19.1.6)
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Trial build for one phone: signed with the debug key so adb can install it.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName(if (project.hasProperty("debugSigned")) "debug" else "release")
         }
     }
 

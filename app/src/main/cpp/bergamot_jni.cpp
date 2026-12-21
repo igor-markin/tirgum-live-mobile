@@ -43,7 +43,7 @@ void throwJava(JNIEnv* env, const char* what) {
 }  // namespace
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_com_markin_hebrewlive_NativeBergamot_load(JNIEnv* env, jobject, jstring config) {
+Java_app_tirgumlive_NativeBergamot_load(JNIEnv* env, jobject, jstring config) {
     try {
         auto options = marian::bergamot::parseOptionsFromString(str(env, config), /*validate=*/false);
         auto* model = new std::shared_ptr<TranslationModel>(std::make_shared<TranslationModel>(options, 1));
@@ -57,7 +57,7 @@ Java_com_markin_hebrewlive_NativeBergamot_load(JNIEnv* env, jobject, jstring con
 
 // Translates `text` with one model, or through two (the first's target is the second's source: he→en→ru).
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_markin_hebrewlive_NativeBergamot_translate(JNIEnv* env, jobject, jlong first, jlong second, jstring text) {
+Java_app_tirgumlive_NativeBergamot_translate(JNIEnv* env, jobject, jlong first, jlong second, jstring text) {
     try {
         std::vector<std::string> sources{str(env, text)};
         ResponseOptions opts;
@@ -81,12 +81,12 @@ Java_com_markin_hebrewlive_NativeBergamot_translate(JNIEnv* env, jobject, jlong 
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_markin_hebrewlive_NativeBergamot_free(JNIEnv*, jobject, jlong model) {
+Java_app_tirgumlive_NativeBergamot_free(JNIEnv*, jobject, jlong model) {
     delete reinterpret_cast<std::shared_ptr<TranslationModel>*>(model);
 }
 
 // Cores of each matrix multiply (ruy; scripts/patches/ruy-threads.patch). 1 is the engine's own.
 extern "C" JNIEXPORT void JNICALL
-Java_com_markin_hebrewlive_NativeBergamot_setThreads(JNIEnv*, jobject, jint threads) {
+Java_app_tirgumlive_NativeBergamot_setThreads(JNIEnv*, jobject, jint threads) {
     marian::cpu::ruyThreads().store(threads < 1 ? 1 : threads);
 }
