@@ -91,11 +91,13 @@ class PhoneModels private constructor(val recognizer: OnlineRecognizer, val tran
 }
 
 /**
- * One session heard and translated on the phone, without the Mac: the server's phrases.py without Whisper and Gemma.
+ * One session heard and translated on the phone, without the Mac: the server's phrases.py without Whisper.
  * Audio → zipformer → [AppendLive] (phrases, drafts) → Bergamot he→en→ru. [audio] and [close] come from one thread;
- * [out] is called from that thread and the translator's.
+ * [out] is called from that thread, the translator's and the final pass's. While [exact], a settled phrase stays a draft until
+ * [Finals] has its last text.
  */
-class PhoneEngine(private val models: PhoneModels, private val call: Boolean, private val out: Out) {
+class PhoneEngine(private val models: PhoneModels, private val call: Boolean, private val exact: () -> Boolean = { false },
+                  private val out: Out) {
     /** The same events the Mac sends ([MacLink]). */
     interface Out {
         fun partial(he: String, ru: String)
@@ -133,8 +135,15 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         override fun lastCallInfo() = info
     }
 
+    private val mt = ClauseMt(model) { f -> trace(f["ev"] as String, f - "ev") }
+    /** The end of each phrase that waits for its final text, by the audio clock. */
+    private val waiting = java.util.concurrent.ConcurrentHashMap<Int, Pair<String, Double>>()
+    private val finals = Finals(GemmaMt, polish = { he, ru -> mt.polish(he, ru) }, trace = { f -> trace(f["ev"] as String, f - "ev") }) { id, ru ->
+        waiting.remove(id)?.let { (he, end) -> out.final(id, he, ru, (live.audioNow() - end).coerceAtLeast(0.0)) }
+    }
+
     private val live: AppendLive = AppendLive(
-        ClauseMt(model) { f -> trace(f["ev"] as String, f - "ev") }.also { mt ->
+        mt.also { mt ->
             mt.genders = { if (call) Genders(chosen.ifEmpty { heard }.ifEmpty { null }, LiveSettings.me, oneToOne = true) else Genders() }
             mt.onSpeaker = { g -> if (call && chosen.isEmpty() && g != heard) guess(g, "text") }
         },
@@ -188,6 +197,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
 
     /** The session ends: the open phrase is dropped, as when the link to the Mac closes. */
     fun close() {
+        finals.close()
         live.shutdown()
         stream.release()
     }
@@ -210,7 +220,11 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         } else if (done.add(c.id)) {
             if (c.id !in drafted) pitch(c)
             if (!LiveText.hasWords(he)) out.settled(c.id)
-            else out.final(c.id, he, c.russianText(), (live.audioNow() - c.span().second).coerceAtLeast(0.0))
+            else if (!c.notHebrew && exact()) {
+                out.draft(c.id, he, c.russianText())
+                waiting[c.id] = he to c.span().second
+                finals.submit(c.id, he, c.russianText())
+            } else out.final(c.id, he, c.russianText(), (live.audioNow() - c.span().second).coerceAtLeast(0.0))
             open()
         }
     }

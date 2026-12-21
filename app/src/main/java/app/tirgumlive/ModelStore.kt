@@ -54,6 +54,15 @@ object LangPacks {
         PackFile("enru", "vocab.spm", "fcd0f93e-defa-4990-9592-370fb368e81d.spm", 904_455L, "56ee63e14e8cb926c394242adc3ed7cc602644c3d33058cff2ce2959d52a6258", "enru30"),
     ))
 
+    /**
+     * Gemma 4 E4B for «Точный» ([GemmaMt]), Google's LiteRT-LM build, Apache-2.0, no sign-in; a fixed revision, its size and
+     * SHA-256 as Hugging Face lists them (read 21.12.2026). Not a Bergamot set, so it is not in [ALL].
+     */
+    val EXACT = LangPack("gemma", "Gemma 4 E4B", listOf(
+        PackFile("gemma", "model.litertlm", "gemma-4-E4B-it.litertlm", 3_486_040_064L, "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d",
+            base = "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/b36a48015f01c40eb6f973fc4dd3b7e67d1f734e/"),
+    ))
+
     val ALL = listOf(HE, RU)
 
     /** The directions as the screen «О моделях» names them (versions from the registries read 07.12.2026). */

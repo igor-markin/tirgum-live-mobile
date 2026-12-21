@@ -66,6 +66,10 @@ class ClauseMt(private val model: RawModel, private val trace: (Map<String, Any?
         return gendered(text, forced, result, why)
     }
 
+    /** A whole translation by another model ([FinalText]), with the greeting and the genders of this speech as [generate] gives them. */
+    fun polish(text: String, ru: String): String =
+        gendered(text, "", ClauseResult(LiveText.greetingWords(text, words(ru)), "end"), "final-mt").words.joinToString(" ")
+
     /** The new words with the genders of the Hebrew and of the call ([Gender]); the shown words stay. */
     private fun gendered(text: String, forced: String, result: ClauseResult, why: String): ClauseResult {
         if (!LiveSettings.gender || result.words.isEmpty()) return result

@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Tirgum</string>
+    <string name="mode_fast">Fast</string>
+    <string name="mode_exact">Accurate</string>
+    <string name="chosen">chosen</string>
+    <string name="mode_fast_hint">The translation comes at once. Accurate takes a few seconds more for each phrase and is closer to the meaning.</string>
+    <string name="mode_exact_hint">First a draft at once, then a more accurate text in its place, a few seconds later. Uses more battery.</string>
+    <string name="mode_exact_no_ram">Accurate needs a phone with 12 GB of memory. This one has less, so it works in Fast.</string>
+    <string name="mode_exact_no_model">Accurate needs the Full model pack. It is not downloaded yet.</string>
+    <string name="exact_failed">The accurate translator did not start, so the text stays as in Fast. %1$s</string>
+    <string name="stop">Stop</string>
+    <string name="download_fast">⬇ Download the translator (69 MB)</string>
 </resources>
