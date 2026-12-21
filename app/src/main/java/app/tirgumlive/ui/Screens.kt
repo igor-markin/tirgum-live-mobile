@@ -214,6 +214,7 @@ fun HistoryScreen(state: AppState, actions: AppActions, go: (String) -> Unit, ba
                 }
             }
         }
+        SwitchRow(tr(R.string.keep_talks), tr(if (state.keepTalks) R.string.keep_talks_on else R.string.keep_talks_off), state.keepTalks) { actions.setPref("keep_talks", it.toString()) }
         LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp)) {
             var lastDay = ""
             for (h in shown) {
@@ -378,6 +379,7 @@ private fun LogBlock(state: AppState, actions: AppActions) {
         text = { Text(tr(R.string.log_ask_text)) },
         confirmButton = { TextButton({ clearing = false; actions.clearLog() }) { Text(tr(R.string.clear)) } },
         dismissButton = { TextButton({ clearing = false }) { Text(tr(R.string.keep)) } })
+    SwitchRow(tr(R.string.journal_on), tr(R.string.journal_hint), state.journal) { actions.setPref("journal", it.toString()) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // three in one row
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

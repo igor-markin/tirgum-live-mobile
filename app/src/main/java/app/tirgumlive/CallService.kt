@@ -15,7 +15,7 @@ import android.os.Looper
 import android.provider.Settings
 
 /**
- * Waits for phone calls, and keeps the process alive during a session. A ringing call ([CallWatch]) gets the floating
+ * Keeps the process alive during a session or a download, and waits for phone calls once their sound is set up. A ringing call ([CallWatch]) gets the floating
  * «Ответить с Тиргум», a call answered as usual or dialed gets «Перевести» ([Overlay], 0.53.0); a call is translated only
  * through them. A call is seen by the audio mode (MODE_IN_CALL), which needs no permission; its audio comes through
  * the app's own shell process (shell/ShellLink), so the app itself does not record during a call.
@@ -55,6 +55,12 @@ class CallService : Service() {
         }
         mic = intent?.getBooleanExtra(EXTRA_MIC, false) == true
         foreground()
+        up = this
+        if (!needed(this)) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         onMode(audio.mode)
         refresh()
         return START_STICKY
@@ -140,6 +146,7 @@ class CallService : Service() {
     }
 
     override fun onDestroy() {
+        up = null
         audio.removeOnModeChangedListener(listener)
         core.listeners -= refresh
         overlay.hide()
@@ -156,8 +163,17 @@ class CallService : Service() {
         private const val ACTION_ANSWER = "answer"
         private const val ACTION_TRANSLATE = "translate"
 
-        /** Runs the service: it always waits for calls, for the floating buttons. */
+        private var up: CallService? = null
+
+        /** A session or a download runs, or the call sound was set up, so calls are waited for. */
+        private fun needed(context: Context) = App.core.state.let { it.session != null || it.download?.running == true } || app.tirgumlive.adb.Adb.isPaired(context)
+
+        /** Runs the service while something needs it; without that the app has no notification and no process of its own. */
         fun update(context: Context, mic: Boolean = false) {
+            if (!needed(context)) {
+                up?.let { it.stopForeground(STOP_FOREGROUND_REMOVE); it.stopSelf() }
+                return
+            }
             val intent = Intent(context, CallService::class.java).putExtra(EXTRA_MIC, mic)
             try {
                 context.startForegroundService(intent)

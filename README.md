@@ -152,8 +152,8 @@ Without these four lines the release APK is left unsigned. `-PdebugSigned` signs
 
 ## Journal
 
-Every launch writes `files/logs/<time>.jsonl`: one JSON line per event, with `t` (ms since launch) and `ev`. The events
-include:
+Off by default: the last 400 events are only held in memory. With «Вести журнал» on, every launch writes
+`files/logs/<time>.jsonl`: one JSON line per event, with `t` (ms since launch) and `ev`. The events include:
 
 - `app_start` and `settings`;
 - `session_begin` and `session_end`;
@@ -161,5 +161,6 @@ include:
 - the call audio: `shell_link`, `call_access`, `call_watch`, `uplink`, `dtmf`;
 - `system` (memory, heat, battery, CPU clocks), errors and crashes.
 
-«Сохранить журнал» saves the journals to `Downloads/Tirgum`, and «Отправить» opens the share sheet. These files
-hold call text: they stay on the phone until shared and must not be committed.
+«Сохранить журнал» saves the journals to `Downloads/Tirgum`, and «Отправить» opens the share sheet. In the
+released app, spoken words are replaced by their length (`Trace.words`). A Mac-mode build keeps the words: do not commit
+its journals.

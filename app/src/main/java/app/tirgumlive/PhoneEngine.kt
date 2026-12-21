@@ -156,7 +156,8 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
     ).also { it.hebrewScore = models.lexicon::hebrew }
 
     private fun trace(event: String, fields: Map<String, Any?>) =
-        Trace.event("phone_$event", *(fields + ("audio_s" to audioS)).map { it.key to it.value }.toTypedArray())
+        // the owner's own build tunes on the words; everybody else's journal has none
+        Trace.event("phone_$event", *(if (BuildConfig.MAC_MODE) fields else Trace.words(fields)).plus("audio_s" to audioS).toList().toTypedArray())
 
     /** 100 ms of 16 kHz mono audio. */
     fun audio(x: FloatArray) {

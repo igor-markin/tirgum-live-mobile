@@ -276,7 +276,6 @@
     <string name="srt_title">Субтитры звонка</string>
     <string name="txt_title">Текст разговора</string>
     <string name="file_failed">Файл не сохранился: %1$s</string>
-    <string name="text_kept">Сохранил текст</string>
     <string name="log_cleared">Журнал очищен: удалено файлов %1$d, %2$s МБ</string>
     <string name="log_not_cleared">Журнал не очистился: %1$s</string>
     <string name="log_collecting">Собираю журнал…</string>
@@ -324,4 +323,9 @@
     <string name="shell_switch">Android не даёт включить «Отладку по Wi‑Fi» из приложения. Включи её и нажми «Запустить». (%1$s)</string>
     <plurals name="setup_left"><item quantity="one">Остался %d шаг.</item><item quantity="few">Осталось %d шага.</item><item quantity="many">Осталось %d шагов.</item><item quantity="other">Осталось %d шага.</item></plurals>
     <plurals name="menu_said"><item quantity="one">Меню: %d пункт. Открыть</item><item quantity="few">Меню: %d пункта. Открыть</item><item quantity="many">Меню: %d пунктов. Открыть</item><item quantity="other">Меню: %d пункта. Открыть</item></plurals>
+    <string name="keep_talks">Сохранять разговоры на телефоне</string>
+    <string name="keep_talks_off">Выключено: текст виден, пока приложение не закрыто, потом исчезает</string>
+    <string name="keep_talks_on">Включено: текст каждого разговора сохраняется только на этом телефоне</string>
+    <string name="journal_on">Вести журнал</string>
+    <string name="journal_hint">Что делало приложение и какие были ошибки, без слов разговоров. Остаётся на телефоне</string>
 </resources>
