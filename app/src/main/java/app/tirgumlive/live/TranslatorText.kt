@@ -89,6 +89,8 @@ object TranslatorText {
                 i += 2
                 continue
             }
+            // «אנא הקישו-5» is «אנא הקישו 5»: without its «please» too
+            if (w.core in PRESS_LEAD && w.tail.isEmpty() && i + 1 < tokens.size && split(tokens[i + 1]).core.let { it.contains('-') && it.substringBefore('-') in PRESS }) { i++; continue }
             if (w.core in PRESS) { out += w.lead + "לחצו" + w.tail; i++; continue }
             val dash = w.core.indexOf('-')
             if (dash > 0 && w.core.substring(0, dash) in PRESS) {
@@ -231,11 +233,11 @@ object TranslatorText {
 
     /**
      * The name Maccabi Dent as the models turn it (a call): «Dant Maccabi», «Dennet Maccabi»,
-     * «Деннета Маккаби», «Maccabee Dent». The Russian keeps the Latin name, as the final pass writes «Maccabi Dent».
+     * «Деннета Маккаби», «Maccabee Dent». The Russian name is in Cyrillic, as the dictionary's other clinics.
      */
     private val DENT = listOf(
-        Regex("(?<![\\p{L}])(?:Dennett?|Dant|Dent|Деннет\\p{L}*|Дант\\p{L}*|Дент\\p{L}*)\\s+(?:Maccab(?:i|ee)|Маккаби)(?![\\p{L}])") to "Maccabi Dent",
-        Regex("(?<![\\p{L}])(?:Maccabee|Маккаби)\\s+(?:Dent|Dant|Дент)(?![\\p{L}])") to "Maccabi Dent",
+        Regex("(?<![\\p{L}])(?:Dennett?|Dant|Dent|Деннет\\p{L}*|Дант\\p{L}*|Дент\\p{L}*)\\s+(?:Maccab(?:i|ee)|Маккаби)(?![\\p{L}])") to "Маккаби Дент",
+        Regex("(?<![\\p{L}])(?:Maccab(?:ee|i)|Маккаби)\\s+(?:Dent|Dant|Дент)(?![\\p{L}])") to "Маккаби Дент",
     )
 
     /** The Russian a translator call gives back. */

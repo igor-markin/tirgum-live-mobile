@@ -142,11 +142,11 @@ class DraftSentenceTest {
     }
 
     @Test fun theClinicsName() {
-        assertEquals("Здравствуйте и добро пожаловать в Maccabi Dent, мы будем доступны.",
+        assertEquals("Здравствуйте и добро пожаловать в Маккаби Дент, мы будем доступны.",
             TranslatorText.russian("Здравствуйте и добро пожаловать в Dant Maccabi, мы будем доступны."))
-        assertEquals("в Maccabi Dent", TranslatorText.russian("в Dennet Maccabi"))
-        assertEquals("в приложении Maccabi Dent", TranslatorText.russian("в приложении Maccabee Dent"))
-        assertEquals("добро пожаловать для Maccabi Dent", TranslatorText.russian("добро пожаловать для Деннета Маккаби"))
+        assertEquals("в Маккаби Дент", TranslatorText.russian("в Dennet Maccabi"))
+        assertEquals("в приложении Маккаби Дент", TranslatorText.russian("в приложении Maccabee Dent"))
+        assertEquals("добро пожаловать для Маккаби Дент", TranslatorText.russian("добро пожаловать для Деннета Маккаби"))
         assertEquals("Maccabi Aesthetics", TranslatorText.russian("Maccabi Aesthetics"))
     }
 

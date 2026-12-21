@@ -23,7 +23,14 @@ object MenuWords {
     private val NEAR = setOf("הקישור", "הקיישור", "הקישוש", "קישוש", "הקשוש", "קישור", "כישור", "הקיש", "הקישום", "קישום",
         "קישוק", "הקישוק", "הקיששור")   // «אנא קישוק כוכבית אחת»: a phone menu
     /** «הקישו» and the number heard as one word. */
-    private val GLUED = mapOf("הקישוחת" to "אחת", "קישוחת" to "אחת", "הקישותיים" to "שתיים")
+    private val GLUED: Map<String, String> = buildMap {
+        // each number said right after the «ו» of «הקישו», whole or without its first letters: «אנא קישומש, ומעבר לחברת…» lost its 5,
+        // and the next item came in the same card (a health fund's menu, 21.12)
+        for ((number, tails) in mapOf(
+            "אפס" to "אפס פס", "אחת" to "אחת חת", "שתיים" to "שתיים שתים תיים תים", "שלוש" to "שלוש לוש",
+            "ארבע" to "ארבע רבע ארבעה", "חמש" to "חמש מש חמיש", "שבע" to "שבע", "שמונה" to "שמונה מונה", "תשע" to "תשע",
+        )) for (t in tails.split(" ")) for (press in listOf("הקישו", "קישו")) put(press + t, number)
+    }
     // «ההנאה הקישו 2» (the pleasure, press 2): a phone menu (0.25.1)
     private val PLEASE = setOf("אנה", "אנאה", "ענה", "הענה", "אמא", "אימא", "אנהג", "ההנאה",
         "מאנה", "נאנה")   // «מאנה הקיש ארבעה», «נאנה הקיש ארבעה»: a phone menu

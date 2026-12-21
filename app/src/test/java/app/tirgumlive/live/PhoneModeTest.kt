@@ -103,6 +103,13 @@ class PhoneModeTest {
         assertEquals(listOf(menu.trim(), longItem), Say().say(menu + longItem).end())
     }
 
+    /** «אנא קישומש» (press five in one word) did not end its item: 5 and 6 came as one card (a call, 21.12). */
+    @Test fun aGluedNumberEndsItsItem() {
+        val five = "לחברות בקבוצה אסותא, מכבי דנט, מכבי טבעי או בית בלב, אנא קישומש,"
+        val six = "ומעבר לחברת נטלי, לצורך הזמנת רופא לביקור בית, אנא קישור 6,"
+        assertEquals(listOf(menu.trim(), five, six), Say().say("$menu$five $six").end())
+    }
+
     private fun words(n: Int) = List(n) { "מילה" }.joinToString(" ")
 
     @Test fun aLongPhraseIsNotCutByTheClock() {
