@@ -78,17 +78,23 @@ audio ─► zipformer2 int8 (ivrit.ai, sherpa-onnx) ─► AppendLive: phrases,
                                   └─► pitch of the voice: the other side's gender
 ```
 
-- A phrase ends as on the Mac: at a sentence's end, or after a pause by loudness, 1 s in a call and 3 s with the microphone.
+- A phrase ends as on the Mac: at a sentence's end, or after 1 s of quiet. The last word does not wait for the next one: it is taken
+  as whole once the recognizer has heard 0.5 s past it, and every heard word is translated at once.
   A menu item waits for its «press N» (`live/AppendLive.kt`, `live/MenuWords.kt`: ports of the server's `append_live.py`
   and `menu_words.py`).
 - Speech that is not Hebrew shows «не иврит» and is not translated (`live/Lexicon.kt`): too few real Hebrew words for how
   unsure the recognizer was. There is no second recognizer for it. The numbers are in the code.
 - The recognizer is in the APK. The translator (69 MB) is downloaded on press from Mozilla's server (`ModelStore.kt`).
-- There is no Whisper and no Gemma here: the text and the translation are simpler than the Mac's. The Russian voice is the
-  phone's own.
+- In Accurate Gemma writes the last text of a phrase (`Finals.kt`, `GemmaMt.kt`). One phrase waits behind the one in work;
+  when a third comes, the older keeps its draft, so the texts never fall behind the talk. The model is in memory only while a
+  session in Accurate runs: the switch to Fast gives the waiting phrases the text they have and frees it.
+- The recognizer and the translator are freed after five minutes with the app closed, no session and no call.
+- There is no Whisper here. The Russian voice is the phone's own.
 - A running session stays where it began; the switch takes effect at the next one.
 
 `PhoneReplayTest` (androidTest) plays the owner's recordings through it on the phone, in a second app beside the first.
+`SessionBench` (androidTest) runs whole sessions, screen and all, on a recording in place of the microphone and writes down the
+delays, the processor by threads, the memory and the frames. How to run it is in its header.
 
 ## Phone calls
 

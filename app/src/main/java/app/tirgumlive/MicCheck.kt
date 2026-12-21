@@ -436,5 +436,8 @@ object MicCheck {
 object ListenInput {
     @Volatile var choice = Listen.USUAL
 
-    fun open(am: AudioManager): AudioInput? = MicInput(am, choice).takeIf { it.ok }
+    /** Set by the measurements on a phone (SessionBench) only: a recording in place of the microphone. */
+    @Volatile internal var replay: (() -> AudioInput)? = null
+
+    fun open(am: AudioManager): AudioInput? = replay?.invoke() ?: MicInput(am, choice).takeIf { it.ok }
 }

@@ -96,6 +96,7 @@ object MacLink {
     @Volatile var onPhone = false
     /** «Точный»: a phrase of the phone's session gets its last text from [GemmaMt], once that is loaded. */
     @Volatile var exact = false
+        set(on) { field = on; if (!on) phone?.fast() }
     /** The session that runs is on the phone. */
     var phoneSession by mutableStateOf(false); private set
     @Volatile private var phone: PhoneEngine? = null
@@ -103,7 +104,7 @@ object MacLink {
     @Volatile var paused = false
     @Volatile private var sink: Sink? = null
 
-    /** 100 ms each: longer than the pause that ends a phrase of a meeting ([PhoneEngine.MEETING_PAUSE]). */
+    /** 100 ms each: longer than the pause that ends a phrase of a meeting ([LiveSettings.meetingPause]). */
     private const val PAUSE_CHUNKS = 45
     private const val SILENT_MS = 3000L
     private const val RETRY_MS = 2000L
