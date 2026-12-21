@@ -49,10 +49,12 @@ import kotlin.math.roundToInt
 @Composable
 fun ListenPicker(state: AppState, actions: AppActions) {
     val p = LocalPalette.current
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { if (!state.backMic) state.backMic = MicCheck.back(context.getSystemService(android.media.AudioManager::class.java)) != null }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         T("Кого слушать в режиме «Микрофон»", 12.sp, p.muted, FontWeight.Medium)
-        // the back microphone only when the check has shown that Android gives it
-        for (c in Listen.entries) if (c != Listen.BACK || state.backWay.isNotEmpty() || state.listen == c) {
+        // the back microphone where Android lists one
+        for (c in Listen.entries) if (c != Listen.BACK || state.backMic || state.listen == c) {
             val on = state.listen == c
             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp)).background(if (on) p.primaryBox else p.surfaceHigh)
                 .border(if (on) 2.5.dp else 1.dp, if (on) p.primary else p.outline, RoundedCornerShape(14.dp))
@@ -100,14 +102,13 @@ fun MicScreen(state: AppState, actions: AppActions, back: () -> Unit) {
                 T("${m.place.sign} ${m.place.title}", 17.sp, weight = FontWeight.Bold)
                 T("Android: ${m.android}", 12.sp, p.muted, line = 17.sp)
                 for (mode in MicCheck.Mode.entries) ModeRow(m, mode, state.session == null && state.micAllowed) {
-                    MicCheck.start(context, m, mode) { actions.setPref("back_way", it) }
+                    MicCheck.start(context, m, mode)
                 }
             }
             if (MicCheck.files > 0) Btn("Удалить записи (${MicCheck.files})", Modifier.fillMaxWidth(), minHeight = 48.dp, container = p.secondaryBox,
                 content = p.onSecondaryBox, enabled = MicCheck.busy == null) { deleting = true }
             SectionTitle("Режим «Микрофон»")
             ListenPicker(state, actions)
-            if (state.backWay.isEmpty()) T("Задний микрофон появится здесь, если его запись в обычном режиме покажет, что Android даёт его выбрать.", 13.sp, p.muted, line = 18.sp)
             Box(Modifier.height(16.dp))
         }
     }

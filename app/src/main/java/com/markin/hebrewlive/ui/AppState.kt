@@ -107,7 +107,7 @@ class AppState {
     var textSize by mutableStateOf("large")
     /** The microphone of a «Микрофон» session (0.56.0), and how the check got the back one ("": it did not). */
     var listen by mutableStateOf(com.markin.hebrewlive.Listen.USUAL)
-    var backWay by mutableStateOf("")
+    var backMic by mutableStateOf(false)
 
     // debug
     var status by mutableStateOf("")

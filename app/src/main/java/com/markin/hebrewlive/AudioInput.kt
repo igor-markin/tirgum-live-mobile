@@ -24,7 +24,7 @@ interface AudioInput {
 }
 
 @SuppressLint("MissingPermission")
-class MicInput(private val audioManager: AudioManager, listen: Listen = Listen.USUAL, backAddress: String? = null) : AudioInput {
+class MicInput(private val audioManager: AudioManager, listen: Listen = Listen.USUAL) : AudioInput {
     private val record = AudioRecord(
         MediaRecorder.AudioSource.VOICE_RECOGNITION, AudioInput.RATE,
         AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
@@ -45,11 +45,12 @@ class MicInput(private val audioManager: AudioManager, listen: Listen = Listen.U
     init {
         if (ok) {
             audioManager.registerAudioRecordingCallback(watcher, null)
-            label = prefer(listen, backAddress)
+            val back = if (listen == Listen.BACK) MicCheck.back(audioManager) else null
+            label = prefer(listen, back)
             record.startRecording()
             if (listen == Listen.BACK && label != REFUSED) record.routedDevice?.address.let { got ->
                 Trace.event("listen", "choice" to listen.key, "routed" to got)
-                label = if (got == backAddress) "${listen.sign} задний микрофон" else REFUSED
+                label = if (got == back?.address) "${listen.sign} задний микрофон" else REFUSED
             }
             silenced = audioManager.activeRecordingConfigurations.firstOrNull { it.clientAudioSessionId == session }?.isClientSilenced == true
         } else {
@@ -58,11 +59,10 @@ class MicInput(private val audioManager: AudioManager, listen: Listen = Listen.U
     }
 
     /** Asks Android for the microphone of [listen]; what the screen says of it. A refusal leaves the usual microphone. */
-    private fun prefer(listen: Listen, backAddress: String?): String {
+    private fun prefer(listen: Listen, back: AudioDeviceInfo?): String {
         if (listen == Listen.USUAL) return "микрофон"
         val ok = runCatching {
-            if (listen == Listen.BACK) audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)
-                .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC && it.address == backAddress }?.let { record.setPreferredDevice(it) } == true
+            if (listen == Listen.BACK) back != null && record.setPreferredDevice(back)
             else record.setPreferredMicrophoneDirection(MicrophoneDirection.MIC_DIRECTION_AWAY_FROM_USER)
         }.getOrDefault(false)
         Trace.event("listen", "choice" to listen.key, "ok" to ok)

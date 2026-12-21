@@ -42,15 +42,6 @@ enum class Listen(val key: String, val sign: String, val title: String, val hint
     companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } ?: USUAL }
 }
 
-/** The back microphone as Android let the app have it: the address of its input. */
-data class MicWay(val address: String) {
-    fun save() = "dev:$address"
-
-    companion object {
-        fun read(s: String?): MicWay? = s?.takeIf { it.startsWith("dev:") }?.let { MicWay(it.removePrefix("dev:")) }
-    }
-}
-
 /**
  * «Проверить микрофоны» (0.56.0): the owner records each built-in microphone, without processing and as the app records,
  * starting and stopping by hand (0.56.1), and the screen says how far the speech rises over the background. Android may not
@@ -146,6 +137,10 @@ object MicCheck {
 
     private fun devices(am: AudioManager) =
         am.getDevices(AudioManager.GET_DEVICES_INPUTS).filter { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }
+
+    /** The input of the back microphone, null when Android lists none. */
+    fun back(am: AudioManager): AudioDeviceInfo? =
+        runCatching { devices(am) }.getOrDefault(emptyList()).firstOrNull { place(it.address, "", null, null) == Place.BACK }
 
     fun look(context: Context) {
         val am = context.getSystemService(AudioManager::class.java)
@@ -367,8 +362,8 @@ object MicCheck {
         }
     }
 
-    /** «⏺ Записать» of one line: records until [stop]. [onBack] gets the way to the back microphone, "" when Android refused it. */
-    fun start(context: Context, mic: Mic, mode: Mode, onBack: (String) -> Unit) {
+    /** «⏺ Записать» of one line: records until [stop]. */
+    fun start(context: Context, mic: Mic, mode: Mode) {
         if (busy != null) return
         val app = context.applicationContext; val am = app.getSystemService(AudioManager::class.java)
         stopPlaying(); line = ""; asked = false; busy = Busy(mic.id, mode)
@@ -387,7 +382,6 @@ object MicCheck {
                     val text = write(t, at, g.routed, g.active)
                     File(dir, LOG).appendText(text + "\n")
                     Trace.event("mic_check", "take" to JSONObject(text))
-                    if (mode == Mode.USUAL && mic.place == Place.BACK) ui { onBack(if (g.chosen) MicWay(m.address).save() else "") }
                 }
             } catch (e: Throwable) {
                 error = e.message ?: e.toString()
@@ -441,7 +435,6 @@ object MicCheck {
 /** The microphone of a «Микрофон» session for the owner's choice [Listen]; the usual one when Android refuses. */
 object ListenInput {
     @Volatile var choice = Listen.USUAL
-    @Volatile var backWay: MicWay? = null
 
-    fun open(am: AudioManager): AudioInput? = MicInput(am, choice, backWay?.address).takeIf { it.ok }
+    fun open(am: AudioManager): AudioInput? = MicInput(am, choice).takeIf { it.ok }
 }
