@@ -28,7 +28,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.tirgumlive"
+        applicationId = "io.github.igor_markin.tirgumlive"
         minSdk = 31
         targetSdk = 36
         versionCode = 167
