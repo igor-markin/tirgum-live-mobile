@@ -79,7 +79,7 @@ fun TirgumApp(state: AppState, actions: AppActions, start: String = "home") {
         fun back() {
             stack = if (stack.size > 1) stack.dropLast(1) else listOf("home")
         }
-        BackHandler(stack.size > 1 || top == "setup") { back() }
+        BackHandler(stack.size > 1 || top == "setup" || top == "packs") { back() }
         LaunchedEffect(state.route) {
             state.route?.let { go(it); state.route = null }
         }
@@ -104,6 +104,7 @@ fun TirgumApp(state: AppState, actions: AppActions, start: String = "home") {
                 top.startsWith("call:") -> CallScreen(state, actions, top.removePrefix("call:"), ::back)
                 top == "settings" -> SettingsScreen(state, actions, ::go)
                 top.startsWith("settings/") -> SettingsPage(state, actions, top.removePrefix("settings/"), ::go, ::back)
+                top == "packs" -> PacksScreen(state, actions, ::back)
                 top == "setup" -> SetupScreen(state, actions, ::back)
                 top == "debug" -> DebugScreen(state, actions, ::back)
             }
@@ -159,7 +160,7 @@ fun HomeScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
             }
             // the Mac recognizes and translates, or the phone itself (T-790)
             if (state.macMode) Btn(if (state.place == "phone") "📱 Перевод на телефоне" else "💻 Перевод на Маке", Modifier.fillMaxWidth(), minHeight = 48.dp) { go("mac") }
-            if (state.place == "phone") PhoneModeCard(state, actions)
+            if (state.place == "phone") PhoneModeCard(state, actions, go)
             if (s == null) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Btn("Переводить с микрофона", Modifier.fillMaxWidth(), icon = Icons.Mic) { if (state.micAllowed) actions.startMic() else actions.requestMic() }
@@ -317,6 +318,7 @@ fun SettingsScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             for ((route, icon, title) in SECTIONS) SectionRow(icon, title, sectionHint(state, route)) { go("settings/$route") }
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = p.outlineSoft)
+            SectionRow(Icons.Download, stringResource(R.string.packs_title), stringResource(if (state.exactReady) R.string.packs_hint_full else if (state.phoneReady) R.string.packs_hint_standard else R.string.packs_hint_none)) { go("packs") }
             SectionRow(Icons.Lock, "Проверить разрешения", "Микрофон, звук звонка, панель, уведомления") { go("setup") }
             if (state.macMode) SectionRow(Icons.Gear, "Для отладки", "Связь с Маком, память, меню звонка") { go("debug") }
             T("Версия ${state.version}", 12.sp, p.muted, modifier = Modifier.padding(16.dp))
