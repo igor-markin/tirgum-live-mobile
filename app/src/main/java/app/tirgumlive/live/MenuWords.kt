@@ -1,0 +1,224 @@
+package app.tirgumlive.live
+
+/**
+ * Phone menus: «… הקישו 2». Port of the desktop's menu_words.py.
+ *
+ * The telephone band makes the recognizer write «הקישו» (press) and the «אנא» (please) before it as
+ * other words; the translator then invents («ответьте на сообщение 2»). [fix] replaces them for the
+ * translator only and writes the button's number as a digit, word for word: the count of words stays,
+ * the shown Hebrew stays. [button] says that a menu phrase ends here: after the number.
+ */
+object MenuWords {
+    private const val EDGE = ".,?!…:;\""
+    private val DIGITS: Map<String, String> = buildMap {
+        listOf("אפס", "אחת אחד", "שתיים שתים שניים", "שלוש שלושה", "ארבע ארבעה", "חמש חמישה חמיש", "שש שישה",
+            "שבע שבעה", "שמונה", "תשע תשעה").forEachIndexed { digit, words ->
+            for (word in words.split(" ")) put(word, digit.toString())
+        }
+    }
+    private val NUMBERS = DIGITS.keys + setOf("כוכבית", "סולמית")
+    private val PRESS = setOf("קישו", "כישו", "קיישו", "כיישו", "הקיישו", "הקייסו", "הכישו", "הכיישו",
+        "הקישוב")   // «אנא הקישוב כוכב»: a phone menu
+    // «הקיש», «הקישום» («אנה הקיש ארבעה» → «Анна нажала четыре»).
+    private val NEAR = setOf("הקישור", "הקיישור", "הקישוש", "קישוש", "הקשוש", "קישור", "כישור", "הקיש", "הקישום", "קישום",
+        "קישוק", "הקישוק", "הקיששור")   // «אנא קישוק כוכבית אחת»: a phone menu
+    /** «הקישו» and the number heard as one word. */
+    private val GLUED = mapOf("הקישוחת" to "אחת", "קישוחת" to "אחת", "הקישותיים" to "שתיים")
+    // «ההנאה הקישו 2» (the pleasure, press 2): a phone menu (0.25.1)
+    private val PLEASE = setOf("אנה", "אנאה", "ענה", "הענה", "אמא", "אימא", "אנהג", "ההנאה",
+        "מאנה", "נאנה")   // «מאנה הקיש ארבעה», «נאנה הקיש ארבעה»: a phone menu
+    private val SPLIT = mapOf(
+        "שו" to setOf("כי", "קי", "הקי"),
+        // «ההנהג ישו אחת» (the driver Jesus one → «водитель Иисус»): a phone menu (0.25.1)
+        "ישו" to setOf("הענק", "ענק", "אנהג", "ההנהג", "הנהג"),
+        "ישוע" to setOf("הענק", "ענק", "אנהג"),
+        // a phone menu: «ה-K שהוא 0», «ענקי שהוא אחת», «אנארקי שהוא שמונה».
+        "שהוא" to setOf("ה-K", "ענקי", "הענקי", "אנארקי", "הנארקי", "הנרקי", "הענק", "ענק"),
+    )
+    /** «אנא הקישו» and the number heard as two words: «הענק ישועת» (a phone menu). */
+    private val SPLIT_GLUED = mapOf("ישועת" to "אחת", "ישוחת" to "אחת")
+    // «הקישו» and the other ways menus say it: «לחצו», «בחרו», and the singular («לחץ», «בחר»).
+    // Not «הקש»: it also dictates a phone number («הקש אפס חמש ארבע», desktop cases).
+    private val VERBS = setOf("הקישו", "להקיש", "הקישי", "לחצו", "לחץ", "לחצי", "בחרו", "בחר", "בחרי")
+    private val STAR = setOf("כוכבית", "סולמית")
+    /** The first word of «אנא הקישו N» as the recognizer writes it, not the short everyday pieces («כי», «ענק»). */
+    private val LEAD = PLEASE + setOf("אנא", "נא", "אנאקי", "אנארקי", "ענקי", "הענקי", "ה-Q", "ה-Q0") + PRESS + NEAR + VERBS +
+        GLUED.keys + SPLIT_GLUED.keys
+    private val SIX = Regex("ה?קישוש+י*ש+")
+    /**
+     * A menu's «ל» («for») heard as another prefix, only before the word that follows it in menus: «בשירות בשפה
+     * העברית» for «לשירות בשפה העברית», «כפעולות עצמאיות» for «לפעולות עצמאיות» (a phone menu).
+     */
+    private val FOR = mapOf(
+        "בשירות" to ("לשירות" to "בשפה"), "ושירות" to ("לשירות" to "בשפה"),
+        "כפעולות" to ("לפעולות" to "עצמאיות"),
+    )
+    private val JOINED = Regex("(\\S+?)-(\\S+)")
+    private val TWO_DIGITS = Regex("[0-9]{1,2}")
+
+    @Volatile var enabled = true
+
+    private val NUMBER_AHEAD = "(?=\\s+(?:[0-9]{1,2}|" + DIGITS.keys.joinToString("|") + ")(?![\\p{L}]))"
+    private val BUTTON_AHEAD = "(?=\\s+(?:[0-9]{1,2}|" + (DIGITS.keys + setOf("כוכבית", "סולמית")).sorted().joinToString("|") + ")(?![\\p{L}]))"
+    private const val WORD_START = "(?<![\\p{L}\\-])"
+    private const val WORD_END = "(?![\\p{L}0-9])"
+    /**
+     * Whole menu words heard as other words, which the word by word pass does not see (a phone menu;
+     * the log review, П1–П5). Only these exact forms; some change the count of words.
+     */
+    private val HEARD = listOf(
+        // «הענה כי שוש 2» → «есть ответ, что Shosh 2»
+        Regex(WORD_START + "הענה כי שוש" + NUMBER_AHEAD) to "אנא הקישו",
+        // «אנאקי שושיש» → «Анаки Шошиш»: «please press six»
+        Regex(WORD_START + "אנאקי שושיש" + WORD_END) to "אנא הקישו 6",
+        // «הקיש הוא אפס» → «0 0»
+        Regex(WORD_START + "הקיש הוא" + NUMBER_AHEAD) to "הקישו",
+        // «ה-Q0», «ה-Q שהוא 0» → «Q0»
+        Regex(WORD_START + "ה-Q0" + WORD_END) to "הקישו 0",
+        Regex(WORD_START + "ה-Q שהוא 0" + WORD_END) to "הקישו 0",
+        // «הכי שואפס» → «самое скачиваемую приложение»
+        Regex(WORD_START + "הכי שואפס" + WORD_END) to "הקישו 0",
+        // The server's forms since (menu_words.py): phone menus, only before a button
+        Regex(WORD_START + "אנא,? כי שהוא" + BUTTON_AHEAD) to "אנא הקישו",
+        Regex(WORD_START + "(?:אנא,?|פנה) כשהוא" + BUTTON_AHEAD) to "אנא הקישו",
+        Regex(WORD_START + "אנא להגישו" + BUTTON_AHEAD) to "אנא הקישו",
+        Regex(WORD_START + "אנא ה?גישו" + BUTTON_AHEAD) to "אנא הקישו",
+        Regex(WORD_START + "נענק איש" + BUTTON_AHEAD) to "אנא הקישו",
+        Regex(WORD_START + "ענק אישור" + BUTTON_AHEAD) to "אנא הקישו",
+        Regex(WORD_START + "אנא (?:תשעו|הרגישו|כשו)" + BUTTON_AHEAD) to "אנא הקישו",
+        Regex(WORD_START + "נע להקיש" + WORD_END) to "נא להקיש",
+        Regex(WORD_START + "ה?קיש ש?הוא" + BUTTON_AHEAD) to "הקישו",
+        Regex(WORD_START + "לה [קכ]יש" + BUTTON_AHEAD) to "להקיש",
+        Regex(WORD_START + "ה?קישוטי שעה" + WORD_END) to "הקישו 9",
+    )
+
+    private fun core(word: String) = word.trim { it in EDGE }
+    private fun tail(word: String) = word.substring(word.trimEnd { it in EDGE }.length)
+    private fun number(word: String) = core(word) in NUMBERS || TWO_DIGITS.matches(core(word))
+
+    fun fix(text: String): String {
+        val words = HEARD.fold(text) { t, (re, to) -> re.replace(t, to) }.split(" ")
+        val out = words.toMutableList()
+        for ((i, word) in words.withIndex()) {
+            val core = core(word)
+            val beforeNumber = i + 1 < words.size && number(words[i + 1])
+            val joined = JOINED.matchEntire(core)
+            var press = core == "הקישו"
+            if (core in PRESS || core in NEAR && beforeNumber) {
+                out[i] = "הקישו" + if (beforeNumber) "" else tail(word)
+                press = true
+            } else if (joined != null && joined.groupValues[1].let { it in PRESS || it in NEAR } && number(joined.groupValues[2])) {
+                out[i] = "הקישו-${joined.groupValues[2]}" + tail(word)
+                press = true
+            } else if (core in GLUED) {
+                out[i] = "הקישו-" + GLUED.getValue(core) + tail(word)
+                press = true
+            } else if (SIX.matches(core)) {
+                out[i] = "הקישו-שש" + tail(word)
+                press = true
+            } else if (core == "להקי" && beforeNumber) {
+                out[i] = "להקיש"
+            } else if (beforeNumber && i > 0 && core(words[i - 1]) in (SPLIT[core] ?: emptySet())) {
+                out[i - 1] = "אנא"
+                out[i] = "הקישו"
+            } else if (core in SPLIT_GLUED && i > 0 && core(words[i - 1]) in SPLIT.getValue("ישו")) {
+                out[i - 1] = "אנא"
+                out[i] = "הקישו-" + SPLIT_GLUED.getValue(core) + tail(word)
+            }
+            FOR[core]?.let { (to, next) ->
+                if (i + 1 < words.size && core(words[i + 1]) == next) out[i] = word.replace(core, to)
+            }
+            if (press && i > 0 && core(words[i - 1]) in PLEASE && out[i - 1] == words[i - 1]) {
+                out[i - 1] = "אנא" + tail(words[i - 1])
+            }
+        }
+        for (i in out.indices) {
+            val word = out[i]
+            val core = core(word)
+            if (i > 0 && core in DIGITS && core(out[i - 1]) in VERBS) {
+                out[i] = word.replace(core, DIGITS.getValue(core))
+            } else if (i > 1 && core in DIGITS && core(out[i - 1]) in STAR && core(out[i - 2]) in VERBS) {
+                out[i] = word.replace(core, DIGITS.getValue(core))   // «הקישו כוכבית אחת»: the button is *1
+            } else if (i > 0 && core == "כוכב" && core(out[i - 1]) in VERBS) {
+                out[i] = word.replace(core, "כוכבית")   // «אנא הקישוב כוכב»: a phone menu
+            } else if (core.startsWith("הקישו-") && core.substring(6) in DIGITS) {
+                out[i] = word.replace(core, "הקישו-" + DIGITS.getValue(core.substring(6)))
+            }
+        }
+        return out.joinToString(" ")
+    }
+
+    /** Whether the last of these words is the number of a menu button, with its subject before it. */
+    fun button(words: List<String>): Boolean {
+        var said = fix(words.joinToString(" ")).split(" ")
+        // «… הקישו כוכבית 1»: the star and its digit
+        if (said.size >= 4 && number(said.last()) && core(said[said.size - 2]) in STAR && core(said[said.size - 3]) in VERBS) said = said.dropLast(1)
+        if (said.size >= 3 && number(said.last()) && core(said[said.size - 2]) in VERBS) {
+            return said.subList(0, said.size - 2).any { core(it) !in setOf("אנא", "יש", "נא") }
+        }
+        val joined = Regex("הקישו-(\\S+)").matchEntire(core(said.last()))
+        return joined != null && number(joined.groupValues[1]) && said.size >= 2
+    }
+
+    /** These words end with «הקישו כוכבית» and nothing after it: its digit may still follow («הקישו כוכבית 1»). */
+    fun starOpen(words: List<String>): Boolean {
+        val said = fix(words.joinToString(" ")).split(" ")
+        return said.size >= 2 && core(said.last()) in STAR && tail(said.last()).isEmpty() && core(said[said.size - 2]) in VERBS
+    }
+
+    /** These words are only a button, «אנא הקישו 6,»: its subject was said before it, so it ends its card. */
+    fun buttonAlone(words: List<String>): Boolean {
+        val said = fix(words.joinToString(" ")).split(" ").filter { it.isNotEmpty() }.dropWhile { core(it) in setOf("אנא", "נא") }
+        if (said.isEmpty() || tail(said.last()).isEmpty() || !number(said.last())) return false
+        if (said.size == 1) return core(said[0]).startsWith("הקישו-")
+        return core(said[0]) in VERBS && said.drop(1).all(::number) && said.size <= 3
+    }
+
+    /** Whether a word may begin «אנא הקישו N»: «please» or «press», as heard. */
+    fun lead(word: String): Boolean {
+        val core = core(word)
+        if (core in LEAD || SIX.matches(core)) return true
+        val first = JOINED.matchEntire(core)?.groupValues?.get(1) ?: return false
+        return first in PRESS || first in NEAR || first in VERBS
+    }
+
+    /** Whether these words already say «press» (after [fix]). */
+    fun hasPress(words: List<String>): Boolean =
+        fix(words.joinToString(" ")).split(" ").any { core(it) in VERBS || core(it).startsWith("הקישו-") }
+
+    /** Whether a word is a button's number: a digit, «כוכבית» or «סולמית». */
+    fun isNumber(word: String): Boolean = number(word)
+
+    /** Whether a word is a digit as said or written («אחת», «1»). */
+    fun digitWord(word: String): Boolean = core(word).let { it in DIGITS || TWO_DIGITS.matches(it) }
+
+    /** Whether this word (after [fix]) says «press»: «הקישו», «לחצו», «בחרו»… */
+    fun isVerb(word: String): Boolean = core(word) in VERBS
+
+    /** The button of a number word after [fix]: '0'..'9', '*', '#', or null. */
+    fun digit(word: String): Char? {
+        val w = core(word).substringAfter("הקישו-")
+        if (TWO_DIGITS.matches(w)) return w.first()
+        return when (w) {
+            "כוכבית" -> '*'
+            "סולמית" -> '#'
+            else -> DIGITS[w]?.first()
+        }
+    }
+
+    /**
+     * The button said first, its subject after: «הקישו 1 למוקד המידע». The index of the number word after [fix],
+     * or -1. Only at the start (after «אנא»), with at least one word of subject after it.
+     */
+    fun buttonFirst(words: List<String>): Int {
+        val said = fix(words.joinToString(" ")).split(" ")
+        var i = 0
+        while (i < said.size && core(said[i]) in setOf("אנא", "נא", "ו", "או")) i++
+        if (i < said.size && core(said[i]).startsWith("הקישו-") && digit(said[i]) != null) return if (i + 1 < said.size) i else -1
+        if (i + 2 < said.size && core(said[i]) in VERBS && digit(said[i + 1]) != null) return i + 1
+        return -1
+    }
+
+    /** Whether this Hebrew ends right before a button number («…, אנא הקישו»). */
+    fun numberAwaited(text: String): Boolean = core(fix(text).split(" ").last()) in VERBS
+}
