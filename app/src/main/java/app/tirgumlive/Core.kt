@@ -134,6 +134,7 @@ class Core(private val app: Application) : AppActions {
         state.callAccessError = calls.startError
         if (s != lastCallAccess) {
             lastCallAccess = s
+            main.post { CallService.update(app) }          // paired: calls are waited for from now on
             Trace.event("call_access", "state" to s.name, "error" to calls.startError.ifEmpty { null })
         }
         // paired, but the shell process does not run (after a reboot, an update): start it when the phone lets us
@@ -178,6 +179,10 @@ class Core(private val app: Application) : AppActions {
     private fun readPrefs() {
         state.overlayOn = prefs.getBoolean("overlay", true)
         state.showHebrew = prefs.getBoolean("show_hebrew", true)
+        // nothing is written unless the user asked for it
+        state.keepTalks = prefs.getBoolean("keep_talks", false)
+        state.journal = prefs.getBoolean("journal", false)
+        Trace.writing = state.journal
         // the beta has no Mac: «На телефоне» is the only place, and the default of the owner's own build
         state.place = if (state.macMode) prefs.getString("place", "phone") ?: "phone" else "phone"
         state.phoneMode = prefs.getString("phone_mode", "fast") ?: "fast"
@@ -244,6 +249,7 @@ class Core(private val app: Application) : AppActions {
         state.download = DownloadUi(pack, pack.size - packs.left(pack), pack.size)
         Trace.event("pack_download", "pack" to pack.name, "left" to packs.left(pack), "mobile" to mobile)
         changed()
+        CallService.update(app)
         thread(name = "pack-download") {
             // the processor stays awake with the screen off; the call service keeps the process
             val lock = app.getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "tirgum:download")
@@ -266,6 +272,7 @@ class Core(private val app: Application) : AppActions {
                 if (problem == null && pack == Pack.FULL && GemmaMt.enoughRam(app)) setPref("phone_mode", "exact")
                 readyPhone()
                 changed()
+                CallService.update(app)
             }
         }
     }
@@ -304,6 +311,8 @@ class Core(private val app: Application) : AppActions {
             "phone_mode" -> { prefs.edit().putString(name, value).apply(); state.phoneMode = value; exactMode() }
             // from the next session on: a running one keeps its microphone
             "listen" -> { prefs.edit().putString(name, value).apply(); state.listen = Listen.of(value); ListenInput.choice = state.listen }
+            "keep_talks" -> { prefs.edit().putBoolean(name, value.toBoolean()).apply(); state.keepTalks = value.toBoolean() }
+            "journal" -> { prefs.edit().putBoolean(name, value.toBoolean()).apply(); state.journal = value.toBoolean(); Trace.writing = state.journal }
             "text_size" -> { prefs.edit().putString(name, value).apply(); state.textSize = value }
             "speak_ru" -> {
                 prefs.edit().putBoolean(name, value.toBoolean()).apply(); state.speakRu = value.toBoolean()
@@ -682,7 +691,6 @@ class Core(private val app: Application) : AppActions {
         if (state.relayOut != "off") thread { Trace.event("relay", "result" to calls.redirect(false, 0), "why" to "session end") }
         state.lastCall = if (s.kind == "call") s.id else null
         state.lastTitle = state.session?.title ?: tr(R.string.call)
-        lastSession = s
         state.session = null
         MacLink.stop()
         thread(name = "gemma-free") { if (session == null) GemmaMt.unload() }
@@ -705,7 +713,9 @@ class Core(private val app: Application) : AppActions {
 
     private fun keep(s: History.Session) {
         if (s.lines.isEmpty() && s.seconds < 3) return   // nothing was heard: no history line
-        thread(name = "history-save") { runCatching { history.save(s) }.onFailure { Trace.error("history_save", it) } }
+        // on the phone's storage only when the user asked for it; else until the app closes
+        history.hold(s)
+        if (state.keepTalks) thread(name = "history-save") { runCatching { history.save(s) }.onFailure { Trace.error("history_save", it) } }
         val at = state.history.indexOfFirst { it.id == s.id }
         if (at >= 0) state.history[at] = s else state.history.add(0, s)
         // the same object set again is no change to the list: the call's screen would keep the old lines
@@ -809,18 +819,6 @@ class Core(private val app: Application) : AppActions {
             Trace.error("call_export", e, "id" to id)
             state.note = tr(R.string.file_failed, e.message.orEmpty())
         }
-    }
-
-    /** The session just stopped: its history line may still be on its way (the recording closes first). */
-    @Volatile private var lastSession: History.Session? = null
-
-    override fun keepCall(id: String) {
-        val s = history.get(id) ?: lastSession?.takeIf { it.id == id } ?: return
-        s.kept = true
-        history.save(s)
-        state.historyVersion++
-        state.note = tr(R.string.text_kept)
-        Trace.event("call_kept", "id" to id)
     }
 
     override fun deleteCall(id: String) {

@@ -115,7 +115,6 @@ class History(private val dir: File) {
     private val sessions = mutableListOf<Session>()
 
     init {
-        dir.mkdirs()
         dir.listFiles { f -> f.name.endsWith(".json") }?.forEach { f ->
             runCatching { sessions += Session.fromJson(JSONObject(f.readText())) }
         }
@@ -125,13 +124,20 @@ class History(private val dir: File) {
     @Synchronized fun all(): List<Session> = sessions.toList()
     @Synchronized fun get(id: String): Session? = sessions.firstOrNull { it.id == id }
 
+    /** Keeps the session in memory alone, until the app's process ends. */
     @Synchronized
-    fun save(s: Session) {
+    fun hold(s: Session) {
         if (sessions.none { it === s }) {
             sessions.removeAll { it.id == s.id }
             sessions += s
             sessions.sortByDescending { it.startMs }
         }
+    }
+
+    @Synchronized
+    fun save(s: Session) {
+        hold(s)
+        dir.mkdirs()
         val tmp = File(dir, "${s.id}.json.tmp")
         tmp.writeText(s.toJson().toString())
         tmp.renameTo(File(dir, "${s.id}.json"))

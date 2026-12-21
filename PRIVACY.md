@@ -2,29 +2,28 @@
 
 ## What runs where
 
-Tirgum runs on the owner's own devices: the phone and the owner's Mac. There is no cloud recognition or
-translation, no account, no analytics and no crash reporting.
+Tirgum recognizes and translates speech on the phone itself. No audio and no text leave the phone. There is no
+account, no server of ours, no analytics and no crash reporting.
 
-- The phone captures the audio of a session (the other side of a call, or the microphone) and sends it, as 16 kHz
-  PCM, to the Tirgum core server on the owner's Mac over Tailscale (WebSocket over TLS, only inside the owner's
-  tailnet; the Mac lets in only the logins on its allow list).
-- The Mac recognizes and translates the speech and sends the Hebrew and the Russian text back. It keeps a recording and
-  a transcript of every session on the Mac.
-- With «На телефоне» (0.55.0) the phone recognizes and translates by itself: no audio and no text leave it, and no
-  recording is kept. The translation packs are downloaded once, from
-  Mozilla's server and from Hugging Face (the model of Accurate); over Wi-Fi only, unless you choose mobile data.
-- While the Mac is unreachable, the phone throws the audio away; nothing is queued or sent anywhere else.
-- The app only shows text: it plays nothing into a call and sends no voice anywhere but to the Mac.
+- The app uses the internet for one thing: to download the translation packs, once, from Mozilla's server and from
+  Hugging Face (the model of Accurate). Over Wi-Fi only, unless you allow mobile data for that download.
+- The app only shows text: it plays nothing into a call.
+- Builds made with `-PmacMode=true` can also use a Mac of the same owner. Only then the phone sends the session's audio
+  (16 kHz PCM) to the Tirgum core server on that Mac, over Tailscale (WebSocket over TLS, only inside the owner's
+  tailnet), and the Mac keeps a recording and a transcript. The released app has this switched off.
 
 ## What the app keeps on the phone
 
+By default, nothing of what was said. The text of a session is held in memory and is gone when the app closes.
+
 | What | Where | When |
 | --- | --- | --- |
-| The history: transcripts and translations of each call or microphone session | the app's private folder (`files/history`) | every session with text |
-| The journal (events, no audio) | the app's folder (`files/logs`) | always |
-| «Проверить микрофоны»: WAV recordings of each microphone and their levels | the app's folder (`files/mic_check`) | only while the owner records, from «Записать» to «Стоп», 10 minutes at most; kept until «Удалить записи» |
+| The settings, your own words and the downloaded packs | the app's private folder | always |
+| The history: Hebrew and translation of each session | the app's private folder (`files/history`) | only while «Save talks on the phone» is on; off by default |
+| The journal: what the app did and its errors, without the words that were said | the app's folder (`files/logs`) | only while «Keep a journal» is on; off by default |
 
-Since 0.46.0 the phone records no sound of a session: the Mac keeps the recordings.
+While the journal is off, the last 400 events, also without words, are held in memory for a problem report.
+Turning a switch off stops the writing; what was already written stays until you delete it.
 
 Nothing is backed up by Android (`allowBackup=false`).
 
@@ -35,7 +34,7 @@ the moment it shows the call; phone numbers are not stored by the app.
 
 ## Sharing
 
-Besides the audio to the Mac, the app sends nothing by itself. "Share text" and "Send journal" open Android's share
+The app sends nothing by itself. "Share text" and "Send journal" open Android's share
 sheet, and only what you pick there leaves the phone.
 
 ## Deleting
