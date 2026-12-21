@@ -37,6 +37,11 @@ the moment it shows the call; phone numbers are not stored by the app.
 The app sends nothing by itself. "Share text" and "Send journal" open Android's share
 sheet, and only what you pick there leaves the phone.
 
+"Report a problem" makes a letter on the phone and shows all of it before anything happens: your words, the app's version,
+the Android version, the phone's model, the mode, the pack, the length of the last session, the number of phrases, the
+errors and the memory. The phrases themselves are added unless you untick them. The button opens the letter in your own
+mail app, addressed to the author; you decide whether to send it.
+
 ## Deleting
 
 Delete a call from the history in the app, or clear the app's storage in Android settings. Uninstalling removes the

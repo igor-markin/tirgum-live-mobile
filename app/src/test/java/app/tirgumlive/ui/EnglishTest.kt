@@ -42,7 +42,7 @@ class EnglishTest {
             blank().apply { session = SessionUi("call", "Call", 0L); cards += CardUi(1, listOf("שלום"), 1, "Hi"); menu += MenuItemUi('1', "", "", true) },
             blank().apply { lastCall = talk.id },
         )
-        val routes = listOf("home", "live", "menu", "packs", "history", "call:${talk.id}", "settings", "settings/calls", "settings/translation", "settings/log", "setup")
+        val routes = listOf("home", "live", "menu", "packs", "history", "call:${talk.id}", "settings", "settings/calls", "settings/translation", "settings/log", "setup", "report")
         var now by mutableStateOf(states[0] to routes[0])
         rule.setContent { androidx.compose.runtime.key(now) { TirgumApp(now.first, object : AppActions { override fun ruVoices() = listOf("a", "b") }, now.second) } }
         val left = sortedSetOf<String>()
