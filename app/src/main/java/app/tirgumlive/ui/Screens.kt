@@ -1,5 +1,7 @@
 package app.tirgumlive.ui
 
+import app.tirgumlive.tr
+import app.tirgumlive.trn
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,17 +60,19 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The app's screens as in the mockups of 28.11: Главная, live translation (with the menu of the answering
- * machine), История and one call, Настройки, the first run, and the old control panel as «Для отладки».
+ * The app's screens: the cards of what is said nearby ([CardsScreen]), a call's live translation (with the
+ * menu of the answering machine), the history and one call, the settings, the packs, the call set-up and «Для отладки».
  */
 @Composable
 fun TirgumApp(state: AppState, actions: AppActions, start: String = "home") {
-    HebrewLiveTheme(state.textSize) {
+    TirgumTheme(state.textSize) {
         var stack by rememberSaveable { mutableStateOf(listOf(start)) }
         val top = stack.last()
         fun go(route: String) {
             stack = when (route) {
-                "home", "history", "settings" -> listOf(route)
+                "home" -> listOf(route)
+                // the live screen is a call's; what is said nearby is translated on the first page
+                "live" -> if (state.session?.kind == "call" || state.lastCall != null) stack.filter { it != "live" } + route else listOf("home")
                 // a call's transcript at its end takes the live screen's place: back goes where the call began
                 else -> if (route.startsWith("call:") && (stack.last() == "live" || stack.last() == "menu"))
                     stack.dropLastWhile { it == "live" || it == "menu" }.ifEmpty { listOf("home") } + route
@@ -88,21 +92,21 @@ fun TirgumApp(state: AppState, actions: AppActions, start: String = "home") {
         var seenStart by rememberSaveable { mutableStateOf(state.session?.startMs) }
         LaunchedEffect(state.session?.startMs) {
             val at = state.session?.startMs
-            if (at != null && at != seenStart && top != "live" && top != "menu" && top != "lab") go("live")   // the sound lab keeps its own screen
+            if (at != null && at != seenStart && state.session?.kind == "call" && top != "live" && top != "menu" && top != "lab") go("live")   // the sound lab keeps its own screen
             seenStart = at
         }
         val p = LocalPalette.current
         Box(Modifier.fillMaxSize().background(p.bg)) {
             when {
-                top == "home" -> HomeScreen(state, actions, ::go)
+                top == "home" -> CardsScreen(state, actions, ::go)
                 top == "live" -> LiveScreen(state, actions, ::go, ::back)
                 top == "menu" -> MenuScreen(state, actions, ::back)
                 top == "mac" -> MacScreen(state, actions, ::go, ::back)
                 top == "lab" -> LabScreen(state, actions, ::go, ::back)
                 top == "mics" -> MicScreen(state, actions, ::back)
-                top == "history" -> HistoryScreen(state, actions, ::go)
+                top == "history" -> HistoryScreen(state, actions, ::go, ::back)
                 top.startsWith("call:") -> CallScreen(state, actions, top.removePrefix("call:"), ::back)
-                top == "settings" -> SettingsScreen(state, actions, ::go)
+                top == "settings" -> SettingsScreen(state, actions, ::go, ::back)
                 top.startsWith("settings/") -> SettingsPage(state, actions, top.removePrefix("settings/"), ::go, ::back)
                 top == "packs" -> PacksScreen(state, actions, ::back)
                 top == "setup" -> SetupScreen(state, actions, ::back)
@@ -112,97 +116,24 @@ fun TirgumApp(state: AppState, actions: AppActions, start: String = "home") {
     }
 }
 
-// ---------------------------------------------------------------- Главная
-
-@Composable
-fun HomeScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
-    val p = LocalPalette.current
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Header("Tirgum")
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Spacer(Modifier.height(4.dp))
-            val s = state.session
-            if (s != null) {
-                BoxCard(color = p.primaryBox, shape = RoundedCornerShape(24.dp), padding = PaddingValues(18.dp), gap = 14.dp) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.size(40.dp).clip(CircleShape).background(p.primary), contentAlignment = Alignment.Center) {
-                            Ico(if (s.kind == "call") Icons.Ears else Icons.Mic, p.onPrimary, 22.dp)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            T(if (s.kind == "call") "Идёт перевод звонка" else "Идёт перевод с микрофона", 18.sp, p.onPrimaryBox, FontWeight.Medium, 24.sp)
-                            T(duration(state.elapsed), 14.sp, p.onPrimaryBox, line = 20.sp)
-                        }
-                    }
-                    Btn("Открыть перевод", Modifier.fillMaxWidth(), minHeight = 48.dp) { go("live") }
-                }
-            } else if (state.ready) {
-                // One line (the old card took half the screen). 0.53.0: no autostart; a call is
-                // translated when it is answered with the floating «Ответить с Тиргум» (or «Перевести» during a call)
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.primaryBox)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.size(28.dp).clip(CircleShape).background(p.primary), contentAlignment = Alignment.Center) {
-                        Ico(Icons.Check, p.onPrimary, 16.dp)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        T("Готов к звонку", 16.sp, p.onPrimaryBox, FontWeight.Medium, 22.sp)
-                        T("Перевод — если ответить кнопкой «Ответить с Тиргум»", 13.sp, p.onPrimaryBox, line = 18.sp)
-                    }
-                }
-            } else {
-                Notice("Не всё готово к звонку") {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        for (line in missing(state)) T("• $line", 14.sp, p.onWarn, line = 20.sp)
-                    }
-                    Pill("Проверить и настроить", filled = true, onWarn = true) { go("setup") }
-                }
-            }
-            // the Mac recognizes and translates, or the phone itself (T-790)
-            if (state.macMode) Btn(if (state.place == "phone") "📱 Перевод на телефоне" else "💻 Перевод на Маке", Modifier.fillMaxWidth(), minHeight = 48.dp) { go("mac") }
-            if (state.place == "phone") PhoneModeCard(state, actions, go)
-            if (s == null) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Btn("Переводить с микрофона", Modifier.fillMaxWidth(), icon = Icons.Mic) { if (state.micAllowed) actions.startMic() else actions.requestMic() }
-                    T("Для разговора рядом: врач, магазин, собрание", 13.sp, p.muted, line = 18.sp, align = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth())
-                }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    T("Последние звонки", 16.sp, weight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    if (state.history.isNotEmpty()) Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp))
-                        .clickable { go("history") }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                        T("Все", 14.sp, p.primary, FontWeight.Medium)
-                    }
-                }
-                if (state.history.isEmpty()) T("Пока пусто. Здесь будут звонки с переводом.", 14.sp, p.muted, line = 20.sp)
-                for (h in state.history.take(3)) HistoryRow(h, actions, short = true) { go("call:${h.id}") }
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-        BottomNav("home", go)
-    }
-}
-
 /** What stands between the app and a call, in words. */
 @Composable
 fun missing(state: AppState): List<String> = buildList {
-    if (!state.micAllowed) add("Нет доступа к микрофону")
+    if (!state.micAllowed) add(tr(R.string.no_mic))
     when (state.callAccess) {
         CallAccessUi.NOT_PAIRED -> add(stringResource(R.string.calls_missing_pair))
         CallAccessUi.OFF -> add(stringResource(R.string.calls_missing_start))
-        CallAccessUi.STARTING -> add("Звук звонка запускается")
+        CallAccessUi.STARTING -> add(tr(R.string.calls_starting_long))
         CallAccessUi.READY -> {}
     }
-    if (!state.overlayAllowed) add("Нет разрешения «Поверх других приложений»")
+    if (!state.overlayAllowed) add(tr(R.string.no_overlay))
 }
 
 fun duration(seconds: Long): String = "%02d:%02d".format(seconds / 60, seconds % 60)
 
 fun minutes(seconds: Long): String = when {
-    seconds < 60 -> "$seconds с"
-    else -> "${(seconds + 30) / 60} мин"
+    seconds < 60 -> tr(R.string.seconds_short, seconds)
+    else -> tr(R.string.minutes_short, (seconds + 30) / 60)
 }
 
 // ---------------------------------------------------------------- История
@@ -210,7 +141,7 @@ fun minutes(seconds: Long): String = when {
 @Composable
 fun HistoryRow(h: History.Session, actions: AppActions, short: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
-    val name = actions.nameOf(h) ?: if (h.kind == "call") "Звонок" else "Микрофон"
+    val name = actions.nameOf(h) ?: if (h.kind == "call") tr(R.string.call) else tr(R.string.microphone)
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)
         .padding(horizontal = 4.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -224,14 +155,13 @@ fun HistoryRow(h: History.Session, actions: AppActions, short: Boolean, onClick:
                     T("${time(h.startMs)} · ${minutes(h.seconds)}", 12.sp, p.muted)
                 }
             }
-            T(h.summary.ifEmpty { "Без перевода" }, 14.sp, p.muted, line = 20.sp, maxLines = 1)
+            T(h.summary.ifEmpty { tr(R.string.no_translation) }, 14.sp, p.muted, line = 20.sp, maxLines = 1)
         }
         if (short) T("${day(h.startMs, true)}\n${minutes(h.seconds)}", 12.sp, p.muted, align = TextAlign.Right)
     }
 }
 
-private val ru = Locale("ru")
-fun time(ms: Long): String = SimpleDateFormat("HH:mm", ru).format(Date(ms))
+fun time(ms: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ms))
 
 /** «Сегодня», «Вчера», «Пятница, 27 ноября»; `short`: «Пт». */
 fun day(ms: Long, short: Boolean = false): String {
@@ -240,16 +170,16 @@ fun day(ms: Long, short: Boolean = false): String {
     val days = ((today.apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis -
         Calendar.getInstance().apply { timeInMillis = ms; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis) / 86_400_000L)
     return when {
-        days <= 0L -> "Сегодня"
-        days == 1L -> "Вчера"
-        short && days < 7 -> SimpleDateFormat("EE", ru).format(c.time).replaceFirstChar { it.uppercase() }
-        short -> SimpleDateFormat("d MMM", ru).format(c.time)
-        else -> SimpleDateFormat("EEEE, d MMMM", ru).format(c.time).replaceFirstChar { it.uppercase() }
+        days <= 0L -> tr(R.string.today)
+        days == 1L -> tr(R.string.yesterday)
+        short && days < 7 -> SimpleDateFormat("EE", Locale.getDefault()).format(c.time).replaceFirstChar { it.uppercase() }
+        short -> SimpleDateFormat("d MMM", Locale.getDefault()).format(c.time)
+        else -> SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(c.time).replaceFirstChar { it.uppercase() }
     }
 }
 
 @Composable
-fun HistoryScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
+fun HistoryScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back: () -> Unit) {
     val p = LocalPalette.current
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("all") }
@@ -259,20 +189,20 @@ fun HistoryScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
             (actions.nameOf(h) ?: "").contains(query, true))
     }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Header("История")
+        Header(tr(R.string.history), back = back)
         Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp)).background(p.surfaceHigh)
             .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Ico(Icons.Search, p.muted, 20.dp)
             Box(Modifier.weight(1f)) {
-                if (query.isEmpty()) T("Поиск по словам из звонков", 16.sp, p.muted)
-                BasicTextField(query, { query = it }, Modifier.fillMaxWidth().semantics { contentDescription = "Поиск по словам из звонков" },
+                if (query.isEmpty()) T(tr(R.string.search_hint), 16.sp, p.muted)
+                BasicTextField(query, { query = it }, Modifier.fillMaxWidth().semantics { contentDescription = tr(R.string.search_hint) },
                     singleLine = true, textStyle = TextStyle(color = p.text, fontSize = 16.sp), cursorBrush = SolidColor(p.primary))
             }
-            if (query.isNotEmpty()) IconBtn(Icons.Close, "Очистить поиск") { query = "" }
+            if (query.isNotEmpty()) IconBtn(Icons.Close, tr(R.string.search_clear)) { query = "" }
         }
         FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((key, label) in listOf("all" to "Все", "call" to "Звонки", "mic" to "Микрофон")) {
+            for ((key, label) in listOf("all" to tr(R.string.all), "call" to tr(R.string.calls), "mic" to tr(R.string.microphone))) {
                 val on = filter == key
                 Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp))
                     .background(if (on) p.secondaryBox else androidx.compose.ui.graphics.Color.Transparent)
@@ -294,49 +224,49 @@ fun HistoryScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
                 }
                 item(key = h.id) { HistoryRow(h, actions, short = false) { go("call:${h.id}") } }
             }
-            item { Spacer(Modifier.height(16.dp)) }
+            item { Spacer(Modifier.navigationBarsPadding().height(16.dp)) }
         }
-        BottomNav("history", go)
     }
 }
 
 // ---------------------------------------------------------------- Настройки
 
 /** The sections of the settings (0.19.1.1): route, icon, name. */
-private val SECTIONS = listOf(
-    Triple("calls", Icons.Phone, "Звонки"),
-    Triple("translation", Icons.Translate, "Перевод"),
-    Triple("log", Icons.Doc, "Журнал"),
+private fun sections() = listOf(
+    Triple("calls", Icons.Phone, tr(R.string.calls)),
+    Triple("translation", Icons.Translate, tr(R.string.translation)),
+    Triple("log", Icons.Doc, tr(R.string.log)),
 )
 
 /** The first page: one row per section, with what is in it now. */
 @Composable
-fun SettingsScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
+fun SettingsScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back: () -> Unit) {
     val p = LocalPalette.current
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Header("Настройки")
+        Header(tr(R.string.settings), back = back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            for ((route, icon, title) in SECTIONS) SectionRow(icon, title, sectionHint(state, route)) { go("settings/$route") }
+            SectionRow(Icons.Clock, tr(R.string.history), tr(R.string.history_hint)) { go("history") }
+            for ((route, icon, title) in sections()) SectionRow(icon, title, sectionHint(state, route)) { go("settings/$route") }
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = p.outlineSoft)
             SectionRow(Icons.Download, stringResource(R.string.packs_title), stringResource(if (state.exactReady) R.string.packs_hint_full else if (state.phoneReady) R.string.packs_hint_standard else R.string.packs_hint_none)) { go("packs") }
-            SectionRow(Icons.Lock, "Проверить разрешения", "Микрофон, звук звонка, панель, уведомления") { go("setup") }
+            SectionRow(Icons.Lock, tr(R.string.setup_row), tr(R.string.setup_row_hint)) { go("setup") }
+            if (state.macMode) SectionRow(Icons.Translate, "Где переводить", if (state.place == "phone") "📱 На телефоне" else "💻 На Маке") { go("mac") }
             if (state.macMode) SectionRow(Icons.Gear, "Для отладки", "Связь с Маком, память, меню звонка") { go("debug") }
-            T("Версия ${state.version}", 12.sp, p.muted, modifier = Modifier.padding(16.dp))
+            T(tr(R.string.version_line, state.version), 12.sp, p.muted, modifier = Modifier.padding(16.dp))
         }
-        BottomNav("settings", go)
     }
 }
 
 @Composable
 private fun sectionHint(state: AppState, route: String): String = when (route) {
-    "calls" -> "Звук звонка: " + when (state.callAccess) {
-        CallAccessUi.READY -> "работает"
-        CallAccessUi.STARTING -> "запускается"
+    "calls" -> tr(R.string.calls_title) + ": " + when (state.callAccess) {
+        CallAccessUi.READY -> tr(R.string.works_low)
+        CallAccessUi.STARTING -> tr(R.string.starts_low)
         CallAccessUi.NOT_PAIRED -> stringResource(R.string.calls_pair_short)
         CallAccessUi.OFF -> stringResource(R.string.calls_start_short)
     }
-    "translation" -> "Иврит, размер текста, микрофон"
-    else -> "Сохранить, отправить или очистить журнал"
+    "translation" -> tr(R.string.translation_hint)
+    else -> tr(R.string.log_hint)
 }
 
 /** One section of the settings, on its own page. */
@@ -344,7 +274,7 @@ private fun sectionHint(state: AppState, route: String): String = when (route) {
 fun SettingsPage(state: AppState, actions: AppActions, route: String, go: (String) -> Unit, back: () -> Unit) {
     val p = LocalPalette.current
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Header(SECTIONS.firstOrNull { it.first == route }?.third ?: "Настройки", back = back)
+        Header(sections().firstOrNull { it.first == route }?.third ?: tr(R.string.settings), back = back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             when (route) {
                 "calls" -> CallsBlock(state, actions, go)
@@ -359,17 +289,16 @@ fun SettingsPage(state: AppState, actions: AppActions, route: String, go: (Strin
 @Composable
 private fun CallsBlock(state: AppState, actions: AppActions, go: (String) -> Unit) {
     val p = LocalPalette.current
-    T("Когда звонят, поверх звонилки появляется кнопка «Ответить с Тиргум»: ответишь ею — звонок переводится. " +
-        "Ответишь как обычно — без перевода; во время звонка перевод включает кнопка «Перевести».", 13.sp, p.muted, line = 18.sp,
+    T(tr(R.string.calls_about), 13.sp, p.muted, line = 18.sp,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-    SwitchRow("Кружок поверх звонилки", if (state.overlayAllowed) "Из звонилки назад к переводу одним нажатием"
-    else "Нужно разрешение «Поверх других приложений»", state.overlayOn && state.overlayAllowed) {
+    SwitchRow(tr(R.string.bubble), if (state.overlayAllowed) tr(R.string.bubble_hint)
+    else tr(R.string.bubble_need), state.overlayOn && state.overlayAllowed) {
         if (it && !state.overlayAllowed) actions.requestOverlay()
         actions.setPref("overlay", it.toString())
     }
-    SettingRow("Звук звонка", when (state.callAccess) {
-        CallAccessUi.READY -> "Работает"
-        CallAccessUi.STARTING -> "Запускается…"
+    SettingRow(tr(R.string.calls_title), when (state.callAccess) {
+        CallAccessUi.READY -> tr(R.string.calls_ready)
+        CallAccessUi.STARTING -> tr(R.string.calls_starting)
         CallAccessUi.NOT_PAIRED -> stringResource(R.string.calls_pair_short)
         CallAccessUi.OFF -> stringResource(R.string.calls_start_short)
     }, onClick = { go("setup") }) { Ico(Icons.Chevron, p.muted, 20.dp) }
@@ -378,46 +307,54 @@ private fun CallsBlock(state: AppState, actions: AppActions, go: (String) -> Uni
 @Composable
 private fun TranslationBlock(state: AppState, actions: AppActions) {
     watch(state)
-    SectionTitle("На экране")
-    SwitchRow("Показывать иврит", "Мелкой строкой под переводом", state.showHebrew) { actions.setPref("show_hebrew", it.toString()) }
-    ChoiceRow("Размер текста", "Перевода на экране звонка", state.textSize,
-        listOf("normal" to "Обычный", "large" to "Крупный", "huge" to "Очень крупный")) { actions.setPref("text_size", it) }
-    SectionTitle("Озвучка")
-    SwitchRow("Читать перевод вслух", "По-русски, слышишь только ты: в трубке или наушниках. Включается и на экране звонка",
+    if (state.place == "phone") Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ModeSwitch(state, actions)
+        T(tr(when {
+            state.exactOn -> R.string.mode_exact_hint
+            !state.exactRam -> R.string.mode_exact_no_ram
+            !state.exactReady -> R.string.mode_exact_no_model
+            else -> R.string.mode_fast_hint
+        }), 13.sp, LocalPalette.current.muted, line = 18.sp)
+    }
+    SectionTitle(tr(R.string.on_screen))
+    SwitchRow(tr(R.string.show_hebrew), tr(R.string.show_hebrew_hint), state.showHebrew) { actions.setPref("show_hebrew", it.toString()) }
+    ChoiceRow(tr(R.string.text_size), tr(R.string.text_size_hint), state.textSize,
+        listOf("normal" to tr(R.string.size_normal), "large" to tr(R.string.size_large), "huge" to tr(R.string.size_huge))) { actions.setPref("text_size", it) }
+    SectionTitle(tr(R.string.voice))
+    SwitchRow(tr(R.string.voice_on), tr(R.string.voice_on_hint),
         state.speakRu) { actions.setPref("speak_ru", it.toString()) }
     if (state.macMode) ChoiceRow("Чей голос", "Голос с Мака — в звонке и с микрофона; если он не пришёл, звонок дочитает голос телефона",
         state.voiceEngine, listOf("google" to "Голос телефона", "blue" to "Голос с Мака")) { actions.setPref("voice_engine", it) }
     val voices = remember(state.tick) { actions.ruVoices() }
-    if (voices.isEmpty()) T("Русских голосов без интернета на телефоне нет: Настройки Android → Синтез речи → Google → русский",
+    if (voices.isEmpty()) T(tr(R.string.voice_none),
         13.sp, LocalPalette.current.muted, line = 18.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-    else for ((g, title) in listOf("f" to "Голос для собеседницы 👩", "m" to "Голос для собеседника 👨")) {
+    else for ((g, title) in listOf("f" to tr(R.string.voice_f), "m" to tr(R.string.voice_m))) {
         val now = if (g == "f") state.voiceF else state.voiceM
         val shown = now.takeIf { it in voices } ?: if (g == "m") voices.last() else voices.first()
-        ChoiceRow(title, null, shown, voices.mapIndexed { i, v -> v to "Голос ${i + 1}" }) { actions.setPref("voice_$g", it) }
-        SettingRow("▶ Послушать", if (g == "f") "Голос для собеседницы" else "Голос для собеседника", onClick = { actions.hearVoice(g) }) {
+        ChoiceRow(title, null, shown, voices.mapIndexed { i, v -> v to tr(R.string.voice_n, i + 1) }) { actions.setPref("voice_$g", it) }
+        SettingRow(tr(R.string.voice_hear), title, onClick = { actions.hearVoice(g) }) {
             Ico(Icons.Play, LocalPalette.current.muted, 20.dp)
         }
     }
-    ChoiceRow("Скорость", "Отстал больше чем на 4 с — читает быстрее, на 10 с — пропускает старые фразы" +
+    ChoiceRow(tr(R.string.speed), tr(R.string.speed_hint) +
         if (state.macMode) ". Голос с Мака читает на 2×, а если отстал — на 2,5×" else "",
-        state.voiceRate, listOf("1.0" to "1× обычная", "1.25" to "1,25×", "1.5" to "1,5×", "1.75" to "1,75×", "2.0" to "2×")) {
+        state.voiceRate, listOf("1.0" to tr(R.string.speed_1), "1.25" to "1,25×", "1.5" to "1,5×", "1.75" to "1,75×", "2.0" to "2×")) {
         actions.setPref("voice_rate", it)
     }
-    ChoiceRow("Громкость озвучки", null, state.voiceVolume,
-        listOf("1.0" to "100 % громко", "0.7" to "70 %", "0.5" to "50 %", "0.3" to "30 % тихо")) { actions.setPref("voice_volume", it) }
-    SectionTitle("Проба: собеседник через приложение")
-    T("Приложение само играет собеседника, а твой микрофон само передаёт в звонок. Тогда у собеседника своя громкость, " +
-        "и пока читается перевод, он в пять раз тише. Включается сразу, и посреди звонка", 13.sp, LocalPalette.current.muted, line = 18.sp,
+    ChoiceRow(tr(R.string.voice_volume), null, state.voiceVolume,
+        listOf("1.0" to tr(R.string.vol_100), "0.7" to "70 %", "0.5" to "50 %", "0.3" to tr(R.string.vol_30))) { actions.setPref("voice_volume", it) }
+    SectionTitle(tr(R.string.relay_title))
+    T(tr(R.string.relay_about), 13.sp, LocalPalette.current.muted, line = 18.sp,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-    ChoiceRow("Собеседник через приложение", null, state.relayOut,
-        listOf("off" to "Выкл — звонок как обычно", "1" to "Наушники, без них динамик", "0" to "Как звонок",
-            "2" to "Трубка (как медиа)")) { actions.setPref("relay_out", it) }
-    ChoiceRow("Громкость собеседника", "Только когда он идёт через приложение", state.relayGain,
-        listOf("1.0" to "100 % громко", "0.7" to "70 %", "0.5" to "50 %", "0.3" to "30 %", "0.15" to "15 % тихо")) {
+    ChoiceRow(tr(R.string.relay), null, state.relayOut,
+        listOf("off" to tr(R.string.relay_off), "1" to tr(R.string.relay_1), "0" to tr(R.string.relay_0),
+            "2" to tr(R.string.relay_2))) { actions.setPref("relay_out", it) }
+    ChoiceRow(tr(R.string.relay_gain), tr(R.string.relay_gain_hint), state.relayGain,
+        listOf("1.0" to tr(R.string.vol_100), "0.7" to "70 %", "0.5" to "50 %", "0.3" to "30 %", "0.15" to tr(R.string.vol_15))) {
         actions.setPref("relay_gain", it)
     }
-    SectionTitle("Микрофон")
-    SwitchRow("Усиливать микрофон", "+20 дБ для тихого зала, громкое не искажается", actions.knob("mic_gain") == "true") {
+    SectionTitle(tr(R.string.microphone))
+    SwitchRow(tr(R.string.mic_gain), tr(R.string.mic_gain_hint), actions.knob("mic_gain") == "true") {
         actions.setKnob("mic_gain", it.toString())
     }
 }
@@ -437,22 +374,22 @@ private fun LogBlock(state: AppState, actions: AppActions) {
     val p = LocalPalette.current
     var clearing by remember { mutableStateOf(false) }
     if (clearing) AlertDialog(onDismissRequest = { clearing = false },
-        title = { Text("Очистить журнал?") },
-        text = { Text("Удалятся журналы прошлых запусков. Тексты звонков останутся.") },
-        confirmButton = { TextButton({ clearing = false; actions.clearLog() }) { Text("Очистить") } },
-        dismissButton = { TextButton({ clearing = false }) { Text("Оставить") } })
+        title = { Text(tr(R.string.log_ask)) },
+        text = { Text(tr(R.string.log_ask_text)) },
+        confirmButton = { TextButton({ clearing = false; actions.clearLog() }) { Text(tr(R.string.clear)) } },
+        dismissButton = { TextButton({ clearing = false }) { Text(tr(R.string.keep)) } })
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // three in one row
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val b = Modifier.weight(1f)
-            Btn(if (state.sharing) "Собираю…" else "Сохранить", b, minHeight = 48.dp, size = 15.sp, sidePadding = 6.dp,
+            Btn(if (state.sharing) tr(R.string.collecting) else tr(R.string.save), b, minHeight = 48.dp, size = 15.sp, sidePadding = 6.dp,
                 enabled = !state.sharing) { actions.saveLog() }
-            Btn("Отправить", b, minHeight = 48.dp, size = 15.sp, sidePadding = 6.dp, enabled = !state.sharing,
+            Btn(tr(R.string.send), b, minHeight = 48.dp, size = 15.sp, sidePadding = 6.dp, enabled = !state.sharing,
                 container = p.secondaryBox, content = p.onSecondaryBox) { actions.share() }
-            Btn("Очистить", b, minHeight = 48.dp, size = 15.sp, sidePadding = 6.dp, enabled = !state.sharing,
+            Btn(tr(R.string.clear), b, minHeight = 48.dp, size = 15.sp, sidePadding = 6.dp, enabled = !state.sharing,
                 container = p.secondaryBox, content = p.onSecondaryBox) { clearing = true }
         }
-        T(state.logLine.ifEmpty { "«Сохранить» кладёт файл в «Загрузки/Tirgum». Ещё быстрее: «Сохранить журнал» в уведомлении Tirgum." },
+        T(state.logLine.ifEmpty { tr(R.string.log_about) },
             13.sp, p.muted, line = 18.sp)
     }
 }
@@ -494,44 +431,38 @@ fun SetupScreen(state: AppState, actions: AppActions, back: () -> Unit) {
     val macSet = if (onPhone) state.phoneReady else MacLink.url(context).isNotBlank()
     val left = listOf(state.micAllowed, state.callAccess == CallAccessUi.READY, state.overlayAllowed, macSet).count { !it }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Row(Modifier.padding(start = 4.dp)) { IconBtn(Icons.Back, "Назад", p.text, back) }
+        Row(Modifier.padding(start = 4.dp)) { IconBtn(Icons.Back, tr(R.string.back), p.text, back) }
         Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            T("Настроим перевод звонков", 24.sp, line = 32.sp)
-            T((if (onPhone) "Телефон распознаёт и переводит сам. Никуда ничего не уходит."
+            T(tr(R.string.setup_title), 24.sp, line = 32.sp)
+            T((if (onPhone) tr(R.string.setup_about)
                 else "Телефон отправляет звук на твой Мак через Tailscale, Мак присылает перевод. В облако ничего не уходит.") +
-                if (left == 0) " Всё готово." else " ${steps(left)}.", 15.sp, p.muted, line = 22.sp)
+                " " + if (left == 0) tr(R.string.setup_ready) else trn(R.plurals.setup_left, left), 15.sp, p.muted, line = 22.sp)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp)) {
-            Step(if (macSet) StepState.DONE else StepState.TODO, if (onPhone) "Переводчик" else "Мак",
-                if (onPhone) (if (macSet) "Скачан" else "Скачай его на Главной")
+            Step(if (macSet) StepState.DONE else StepState.TODO, if (onPhone) tr(R.string.translator) else "Мак",
+                if (onPhone) (if (macSet) tr(R.string.downloaded) else tr(R.string.download_it))
                 else if (macSet) "Адрес задан: распознаёт и переводит твой Мак" else "Задай адрес Мака: Главная → «Перевод на Маке»")
-            Step(if (state.micAllowed) StepState.DONE else StepState.TODO, "Микрофон", if (state.micAllowed) "Разрешено" else "Нужно для перевода разговора рядом") {
-                if (!state.micAllowed) LinkBtn("Разрешить") { actions.requestMic() }
+            Step(if (state.micAllowed) StepState.DONE else StepState.TODO, tr(R.string.microphone), if (state.micAllowed) tr(R.string.allowed) else tr(R.string.mic_why)) {
+                if (!state.micAllowed) LinkBtn(tr(R.string.allow)) { actions.requestMic() }
             }
             CallAccessStep(state, actions)
-            Step(if (state.callLogAllowed) StepState.DONE else StepState.TODO, "Журнал звонков",
-                if (state.callLogAllowed) "Разрешено: в истории видно, кто звонил" else "Чтобы в истории было имя, а не «Звонок». Номера приложение не сохраняет") {
-                if (!state.callLogAllowed) LinkBtn("Разрешить") { actions.requestCallLog() }
+            Step(if (state.callLogAllowed) StepState.DONE else StepState.TODO, tr(R.string.call_log),
+                if (state.callLogAllowed) tr(R.string.call_log_on) else tr(R.string.call_log_why)) {
+                if (!state.callLogAllowed) LinkBtn(tr(R.string.allow)) { actions.requestCallLog() }
             }
-            Step(if (state.overlayAllowed) StepState.DONE else StepState.TODO, "Поверх других приложений", "Для кнопки «Ответить с Тиргум» и кружка над звонилкой") {
-                if (!state.overlayAllowed) LinkBtn("Разрешить") { actions.requestOverlay() }
+            Step(if (state.overlayAllowed) StepState.DONE else StepState.TODO, tr(R.string.overlay), tr(R.string.overlay_why)) {
+                if (!state.overlayAllowed) LinkBtn(tr(R.string.allow)) { actions.requestOverlay() }
             }
-            Step(if (state.notificationsAllowed) StepState.DONE else StepState.TODO, "Уведомления",
-                if (state.notificationsAllowed) "Разрешено" else "Чтобы было видно, что перевод ждёт звонка") {
-                if (!state.notificationsAllowed) LinkBtn("Разрешить") { actions.requestNotifications() }
+            Step(if (state.notificationsAllowed) StepState.DONE else StepState.TODO, tr(R.string.notifications),
+                if (state.notificationsAllowed) tr(R.string.allowed) else tr(R.string.notifications_why)) {
+                if (!state.notificationsAllowed) LinkBtn(tr(R.string.allow)) { actions.requestNotifications() }
             }
         }
         // 0.20.2: no test call; «Готово» leaves, as back does
         Column(Modifier.navigationBarsPadding().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp)) {
-            Btn("Готово", Modifier.fillMaxWidth()) { actions.setupDone(); back() }
+            Btn(tr(R.string.done), Modifier.fillMaxWidth()) { actions.setupDone(); back() }
         }
     }
-}
-
-private fun steps(n: Int) = when (n) {
-    1 -> "Остался один шаг"
-    2, 3, 4 -> "Осталось $n шага"
-    else -> "Осталось $n шагов"
 }
 
 enum class StepState { DONE, WARN, TODO, LOADING }
@@ -542,10 +473,10 @@ private fun Step(s: StepState, title: String, hint: String, extra: @Composable (
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         val mark = Modifier.size(32.dp).clip(CircleShape)
         when (s) {
-            StepState.DONE -> Box(mark.background(p.primary).semantics { contentDescription = "Готово" }, contentAlignment = Alignment.Center) { Ico(Icons.Check, p.onPrimary, 18.dp) }
-            StepState.WARN -> Box(mark.background(p.warn).semantics { contentDescription = "Внимание" }, contentAlignment = Alignment.Center) { T("!", 18.sp, p.onWarn, FontWeight.Bold) }
-            StepState.LOADING -> Box(mark.background(p.secondaryBox).semantics { contentDescription = "Идёт" }, contentAlignment = Alignment.Center) { Ico(Icons.Download, p.primary, 18.dp) }
-            StepState.TODO -> Box(mark.border(2.dp, p.outline, CircleShape).semantics { contentDescription = "Не сделано" })
+            StepState.DONE -> Box(mark.background(p.primary).semantics { contentDescription = tr(R.string.done) }, contentAlignment = Alignment.Center) { Ico(Icons.Check, p.onPrimary, 18.dp) }
+            StepState.WARN -> Box(mark.background(p.warn).semantics { contentDescription = tr(R.string.attention) }, contentAlignment = Alignment.Center) { T("!", 18.sp, p.onWarn, FontWeight.Bold) }
+            StepState.LOADING -> Box(mark.background(p.secondaryBox).semantics { contentDescription = tr(R.string.running) }, contentAlignment = Alignment.Center) { Ico(Icons.Download, p.primary, 18.dp) }
+            StepState.TODO -> Box(mark.border(2.dp, p.outline, CircleShape).semantics { contentDescription = tr(R.string.not_done) })
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             T(title, 16.sp, line = 22.sp)
@@ -584,7 +515,7 @@ fun DebugScreen(state: AppState, actions: AppActions, back: () -> Unit) {
                 actions.setKnob("menu", it.toString())
             }
             // 0.19.3: the journal is only in Настройки → Журнал
-            T("Версия ${state.version}", 12.sp, p.muted, modifier = Modifier.padding(16.dp))
+            T(tr(R.string.version_line, state.version), 12.sp, p.muted, modifier = Modifier.padding(16.dp))
             Spacer(Modifier.height(16.dp))
         }
     }

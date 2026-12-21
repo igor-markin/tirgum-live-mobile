@@ -413,7 +413,7 @@ class Core(private val app: Application) : AppActions {
         Trace.event("answer", "how" to how, "watch_bound" to CallWatch.bound)
         if (how == null) {
             wanted = false
-            state.note = "Не получилось ответить отсюда. Ответь на звонилке и нажми «Перевести»"
+            state.note = tr(R.string.answer_failed)
         }
         if (inCall(audio.mode)) callStarted()
         callsChanged()
@@ -476,7 +476,7 @@ class Core(private val app: Application) : AppActions {
 
     override fun startMic() {
         if (!state.micAllowed) {
-            state.note = "Нужен доступ к микрофону"
+            state.note = tr(R.string.need_mic)
             return
         }
         if (inCall(audio.mode)) {
@@ -497,7 +497,7 @@ class Core(private val app: Application) : AppActions {
         state.cards.clear()
         state.menu.clear()
         state.elapsed = 0
-        state.session = SessionUi(kind, if (kind == "call") "Звонок" else "Микрофон", s.startMs)
+        state.session = SessionUi(kind, if (kind == "call") tr(R.string.call) else tr(R.string.microphone), s.startMs)
         if (state.testArmed && kind == "call") Trace.event("test_call", "armed" to true)
         CallService.update(app, mic = kind == "mic")
         // 0.37.0: the Mac hears and translates every session; the phone's own
@@ -534,8 +534,8 @@ class Core(private val app: Application) : AppActions {
             if (!on || !r.startsWith("уже")) Trace.event("relay", "out" to out, "result" to r)
             if (!on) main.post {
                 // what happened, in words on the call's screen (the trial is otherwise silent when it fails)
-                state.note = if (r.startsWith("вкл")) "Собеседник через приложение: ${r.substringAfter("(").substringBefore(")")}"
-                    else "Через приложение не вышло: ${r.take(80)}"
+                state.note = if (r.startsWith("вкл")) tr(R.string.relay_on, r.substringAfter("(").substringBefore(")"))
+                    else tr(R.string.relay_failed, r.take(80))
             }
             if (r.startsWith("вкл") && !on) {
                 on = true
@@ -547,7 +547,7 @@ class Core(private val app: Application) : AppActions {
         }
         if (on) {
             Trace.event("relay", "out" to out, "result" to calls.redirect(false, out))
-            if (session === s) main.post { state.note = "Звонок снова как обычно" }
+            if (session === s) main.post { state.note = tr(R.string.relay_back) }
         }
     }
 
@@ -570,7 +570,7 @@ class Core(private val app: Application) : AppActions {
             // never the loudspeaker, which the same microphone would hear again
             if (state.speakRu && s.kind != "call" && !macReads) {
                 if (headphones()) ruVoice.say(line.id, line.ru, ruVoice.voiceFor(MacLink.gender, state.voiceF, state.voiceM), inCall = false)
-                else if (state.note == null) { state.note = "Озвучка играет только в наушники: подключи их"; changed() }
+                else if (state.note == null) { state.note = tr(R.string.voice_headphones); changed() }
             }
             if (menu.update(card.id, card.hebrew, card.russian, card.at, null)) {
                 state.menu.clear()
@@ -681,7 +681,7 @@ class Core(private val app: Application) : AppActions {
         ruVoice.stop(); macVoice.stop()
         if (state.relayOut != "off") thread { Trace.event("relay", "result" to calls.redirect(false, 0), "why" to "session end") }
         state.lastCall = if (s.kind == "call") s.id else null
-        state.lastTitle = state.session?.title ?: "Звонок"
+        state.lastTitle = state.session?.title ?: tr(R.string.call)
         lastSession = s
         state.session = null
         MacLink.stop()
@@ -711,7 +711,7 @@ class Core(private val app: Application) : AppActions {
         // the same object set again is no change to the list: the call's screen would keep the old lines
         state.historyVersion++
         // a call's transcript opens by itself when it ends
-        if (s.kind == "call" && state.lastCall == s.id) { state.lastCall = null; state.route = "call:${s.id}" }
+        if (s.kind == "call" && state.lastCall == s.id) { state.lastCall = null; state.cards.clear(); state.route = "call:${s.id}" }
     }
 
     override fun togglePause() {
@@ -737,7 +737,7 @@ class Core(private val app: Application) : AppActions {
         Trace.event("hang_up", "ok" to ok, "watch_bound" to CallWatch.bound, "audio_mode" to audio.mode)
         // no call left to end, only our session (the call ended already): end the session, no error
         if (!ok && session?.kind == "call" && !CallWatch.live) { stopSession(); return }
-        if (!ok) { state.note = "Не получилось завершить звонок отсюда. Заверши его на звонилке"; changed() }
+        if (!ok) { state.note = tr(R.string.hang_up_failed); changed() }
     }
 
     override fun press(digit: Char, fromApp: Boolean) {
@@ -752,7 +752,7 @@ class Core(private val app: Application) : AppActions {
             main.post {
                 val at = (SystemClock.elapsedRealtime() - startedAt) / 1000.0
                 if (ok) s.presses += History.Press(digit, item?.label ?: "", at)
-                state.note = if (ok) null else "Не получилось нажать $digit: нет доступа к звонку. Нажми $digit на звонилке"
+                state.note = if (ok) null else tr(R.string.press_failed, digit.toString())
                 if (ok && item != null) { menu.reset(); state.menu.clear() }
                 if (!ok) main.postDelayed({ if (state.note?.contains(digit) == true) state.note = null }, 6000)
                 changed()
@@ -766,7 +766,7 @@ class Core(private val app: Application) : AppActions {
 
     /** The other side's name from the phone's call log, looked up for the screen only (no number is stored). */
     override fun nameOf(s: History.Session): String? {
-        if (s.kind == "mic") return "Микрофон"
+        if (s.kind == "mic") return tr(R.string.microphone)
         names[s.id]?.let { return it }
         if (!state.callLogAllowed) return null
         val name = runCatching {
@@ -783,8 +783,8 @@ class Core(private val app: Application) : AppActions {
     /** The call's text, for Android's share sheet: the activity starts it. */
     fun transcript(id: String): String {
         val s = history.get(id) ?: return ""
-        val title = nameOf(s) ?: if (s.kind == "call") "Звонок" else "Микрофон"
-        val date = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("ru")).format(Date(s.startMs))
+        val title = nameOf(s) ?: if (s.kind == "call") tr(R.string.call) else tr(R.string.microphone)
+        val date = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(s.startMs))
         return CallText.txt(title, date, s)
     }
 
@@ -803,11 +803,11 @@ class Core(private val app: Application) : AppActions {
         try {
             val uri = Trace.download("tirgum-$stamp.$format", mime, text.toByteArray(Charsets.UTF_8))
             Trace.event("call_export", "id" to id, "format" to format, "bytes" to text.length)
-            state.note = "Файл tirgum-$stamp.$format в «Загрузках»"
-            shareFile?.invoke(uri, mime, if (format == "srt") "Субтитры звонка" else "Текст звонка")
+            state.note = tr(R.string.file_saved, "tirgum-$stamp.$format")
+            shareFile?.invoke(uri, mime, if (format == "srt") tr(R.string.srt_title) else tr(R.string.txt_title))
         } catch (e: Throwable) {
             Trace.error("call_export", e, "id" to id)
-            state.note = "Файл не сохранился: ${e.message}"
+            state.note = tr(R.string.file_failed, e.message.orEmpty())
         }
     }
 
@@ -819,7 +819,7 @@ class Core(private val app: Application) : AppActions {
         s.kept = true
         history.save(s)
         state.historyVersion++
-        state.note = "Сохранил текст звонка"
+        state.note = tr(R.string.text_kept)
         Trace.event("call_kept", "id" to id)
     }
 
@@ -847,8 +847,8 @@ class Core(private val app: Application) : AppActions {
             val r = runCatching { Trace.clear() }
             main.post {
                 state.sharing = false
-                state.logLine = r.fold({ (files, bytes) -> "Журнал очищен: удалено файлов $files, ${"%.1f".format(Locale.US, bytes / 1e6)} МБ" },
-                    { "Журнал не очистился: ${it.message}" })
+                state.logLine = r.fold({ (files, bytes) -> tr(R.string.log_cleared, files, "%.1f".format(Locale.US, bytes / 1e6)) },
+                    { tr(R.string.log_not_cleared, it.message.orEmpty()) })
             }
         }
     }
@@ -862,24 +862,24 @@ class Core(private val app: Application) : AppActions {
     private fun packLog(send: Boolean) {
         if (state.sharing) return
         state.sharing = true
-        state.logLine = "Собираю журнал…"
+        state.logLine = tr(R.string.log_collecting)
         thread(name = "share") {
             try {
                 val (saved, bytes) = Trace.pack()
                 main.post {
                     state.sharing = false
-                    state.logLine = "Сохранён: Загрузки/${Trace.LOG_FOLDER}/${saved.name}, ${"%.1f".format(Locale.US, bytes / 1e6)} МБ до сжатия"
-                    state.note = "Журнал сохранён в «Загрузки/${Trace.LOG_FOLDER}»"
+                    state.logLine = tr(R.string.log_saved, "${Trace.LOG_FOLDER}/${saved.name}")
+                    state.note = tr(R.string.log_saved, Trace.LOG_FOLDER)
                     // also when pressed in the notification, with no window of the app in front
-                    if (!send) android.widget.Toast.makeText(app, "Журнал Tirgum сохранён в «Загрузки/${Trace.LOG_FOLDER}»", android.widget.Toast.LENGTH_SHORT).show()
-                    if (send) shareFile?.invoke(saved.uri, "application/zip", "Журнал Tirgum")
+                    if (!send) android.widget.Toast.makeText(app, tr(R.string.log_saved, Trace.LOG_FOLDER), android.widget.Toast.LENGTH_SHORT).show()
+                    if (send) shareFile?.invoke(saved.uri, "application/zip", tr(R.string.log_title))
                 }
             } catch (e: Throwable) {
                 Trace.error("share_error", e)
                 main.post {
                     state.sharing = false
-                    state.logLine = "Журнал не собрался: ${e.message}"
-                    if (!send) android.widget.Toast.makeText(app, "Журнал не собрался: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+                    state.logLine = tr(R.string.log_failed, e.message.orEmpty())
+                    if (!send) android.widget.Toast.makeText(app, tr(R.string.log_failed, e.message.orEmpty()), android.widget.Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -892,7 +892,6 @@ class Core(private val app: Application) : AppActions {
         const val MAC_VOICE_MISSES = 2
         /** How loud the other side through the app is while the voice reads. */
         const val RELAY_DUCK = 0.2f   // 0.3 until 0.53.5
-        fun mb(bytes: Long) = String.format(Locale("ru"), "%.0f МБ", bytes / 1e6)
         fun clock(seconds: Double): String {
             val s = seconds.toLong().coerceAtLeast(0)
             return "${s / 60}:${(s % 60).toString().padStart(2, '0')}"

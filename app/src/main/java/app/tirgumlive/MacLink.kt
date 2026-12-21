@@ -281,7 +281,7 @@ object MacLink {
 
     @SuppressLint("MissingPermission")
     private fun open(): AudioInput? = when (source) {
-        Source.CALL -> App.core.calls.open().also { if (it == null) ui { detail = "Звук звонка не открылся: ${App.core.calls.lastError}" } }
+        Source.CALL -> App.core.calls.open().also { if (it == null) ui { detail = tr(R.string.call_sound_failed, App.core.calls.lastError) } }
         Source.MIC -> appContext.getSystemService(AudioManager::class.java).let { am ->
             if (SoundLab.active) SoundLab.open(appContext, am)
             else ListenInput.open(am)
@@ -294,7 +294,7 @@ object MacLink {
         var inp: AudioInput? = null
         var engine: PhoneEngine? = null
         try {
-            ui { if (g == gen) { conn = Conn.CONNECTING; detail = if (PhoneModels.isLoaded) "" else "Загружаю модели" } }
+            ui { if (g == gen) { conn = Conn.CONNECTING; detail = if (PhoneModels.isLoaded) "" else tr(R.string.loading_models) } }
             val models = PhoneModels.get(appContext)
             if (models == null) { ui { if (g == gen) { conn = Conn.OFFLINE; detail = PhoneModels.error } }; return }
             engine = PhoneEngine(models, source == Source.CALL, { exact && GemmaMt.loaded }, object : PhoneEngine.Out {
@@ -331,7 +331,7 @@ object MacLink {
             }
         } catch (e: Throwable) {
             Trace.error("phone_engine", e)
-            ui { if (g == gen) { conn = Conn.OFFLINE; detail = "Перевод на телефоне остановился: ${e.message}" } }
+            ui { if (g == gen) { conn = Conn.OFFLINE; detail = tr(R.string.engine_stopped, e.message.orEmpty()) } }
         } finally {
             inp?.close()
             engine?.close()
@@ -384,7 +384,7 @@ object MacLink {
             }
         } catch (e: Exception) {
             Trace.event("mac_audio_error", "error" to e.toString())
-            ui { detail = "Звук: ${e.message}" }
+            ui { detail = tr(R.string.sound_error, e.message.orEmpty()) }
         } finally {
             inp?.close()
         }

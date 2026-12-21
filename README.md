@@ -1,16 +1,12 @@
 # Tirgum Live for Android (trial build)
 
-The phone app of [Tirgum Live](https://github.com/igor-markin/tirgum-live): live Hebrew-to-Russian text for phone calls and conversations nearby. Everything runs on the owner's own devices, a phone and a Mac, with no cloud. The app was called Hebrew Live before 0.46.0.
+The phone app of [Tirgum Live](https://github.com/igor-markin/tirgum-live): live Hebrew-to-Russian text for conversations nearby and, for those who set it up, phone calls. Everything runs on the phone: no cloud, no account. The interface is in Russian and English; the translation is into Russian.
 
 <!-- DEMO: put the 60–90 s live call video here when it is recorded -->
 
-Up to 0.37.0 the phone recognized and translated by itself, with Mozilla's compact Bergamot as the translator: 0.13–0.46 s per phrase, and the final phrase on screen 0.7–2.1 s after the speaker stopped, measured on real calls. Bergamot got the meaning right in 65 of 100 Common Voice phrases. Since 0.37.0 the phone is only a client, and the Mac's larger models do the work (87 of 100 for the 1.8B model, see Tirgum Live):
-
-- it captures the audio (the other side of a phone call, or the microphone);
-- it sends the audio to the Tirgum core server on the owner's Mac over Tailscale;
-- it shows the Hebrew and the Russian the Mac sends back.
-
-The phone does it alone by default, in one of two modes (see [The phone mode](#the-phone-mode-phoneenginekt)):
+The first page is the translation itself (`ui/CardsScreen.kt`): the mode, one line about what the app does now, a card for
+each phrase (Hebrew small on top, Russian large; a draft in italics and marked «⋯ черновик», a done one «✓ готово»), and
+three buttons: ⚙ settings, ⏸ pause, ⚑ report a problem. Two modes (see [The phone mode](#the-phone-mode-phoneenginekt)):
 
 - ⚡ Fast: Mozilla's Bergamot gives the draft and the final text at once.
 - 🎯 Accurate: the same drafts, then Gemma 4 E4B (LiteRT-LM, on the CPU) writes the final text of each phrase a few seconds
@@ -20,7 +16,8 @@ The models come as two packs (`Packs.kt`): Standard (Bergamot, 69 MB) and Full (
 uses an unmetered network only, unless the user allows mobile data, checks the free space first, goes on from its place
 after a break, and checks each file's SHA-256.
 
-The Mac mode is hidden in the public build; `-PmacMode=true` builds the app with it.
+The Mac mode is hidden in the public build; `-PmacMode=true` builds the app with it. There the phone captures
+the audio and the Tirgum core server on the owner's Mac does the rest:
 
 ```text
 call audio (shell process) ─┐
@@ -149,7 +146,7 @@ Without these four lines the release APK is left unsigned. `-PdebugSigned` signs
 ## Tests
 
 - `./gradlew testDebugUnitTest` runs all unit tests, including the Compose screens under Robolectric (`ScreensTest`;
-  `-Pscreens.out=<dir>` saves them as PNG).
+  `-Pscreens.out=<dir>` saves them as PNG). `EnglishTest` checks that no Russian word is left in the English interface.
 - `testReleaseUnitTest` cannot run `ScreensTest`, because the test activity's manifest (`ui-test-manifest`) is a
   debug-only dependency.
 
