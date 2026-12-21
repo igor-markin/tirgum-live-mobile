@@ -1,5 +1,7 @@
 package app.tirgumlive.ui
 
+import app.tirgumlive.R
+import app.tirgumlive.tr
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -164,7 +166,7 @@ fun SettingRow(title: String, hint: String? = null, onClick: (() -> Unit)? = nul
 @Composable
 fun SwitchRow(title: String, hint: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     SettingRow(title, hint, onClick = { onChange(!checked) }) {
-        OnOff(checked, "$title: ${if (checked) "включено" else "выключено"}", onChange)
+        OnOff(checked, "$title: ${if (checked) tr(R.string.on_low) else tr(R.string.off_low)}", onChange)
     }
 }
 
@@ -267,7 +269,7 @@ fun Header(title: String, subtitle: String? = null, back: (() -> Unit)? = null, 
     val p = LocalPalette.current
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = if (back != null) 4.dp else 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (back != null) IconBtn(Icons.Back, "Назад", p.text, back)
+        if (back != null) IconBtn(Icons.Back, tr(R.string.back), p.text, back)
         Column(Modifier.weight(1f)) {
             T(title, if (subtitle != null) 20.sp else 22.sp, weight = if (subtitle != null) FontWeight.Medium else FontWeight.Normal, line = 28.sp, maxLines = maxLines)
             if (subtitle != null) T(subtitle, 13.sp, p.muted, line = 18.sp)

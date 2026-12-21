@@ -63,7 +63,7 @@ class CallAudio(private val context: Context) {
             }
             service
         } ?: run {
-            lastError = "звук звонка не подключён: ${ShellLink.lastError.ifEmpty { "процесс не запущен" }}"
+            lastError = tr(R.string.call_sound_off, ShellLink.lastError)
             return null
         }
         return try {
