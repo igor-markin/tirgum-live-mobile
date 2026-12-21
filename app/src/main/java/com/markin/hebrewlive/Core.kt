@@ -179,7 +179,7 @@ class Core(private val app: Application) : AppActions {
         MacLink.onPhone = state.place == "phone"
         readyPhone()
         state.listen = Listen.of(prefs.getString("listen", null)); ListenInput.choice = state.listen
-        state.backWay = prefs.getString("back_way", "") ?: ""; ListenInput.backWay = MicWay.read(state.backWay)
+        prefs.edit().remove("back_way").apply()                      // 0.56.0-0.56.2: the back microphone only after its recording
         state.speakRu = prefs.getBoolean("speak_ru", false)
         state.voiceF = prefs.getString("voice_f", "") ?: ""
         state.voiceEngine = prefs.getString("voice_engine", "google") ?: "google"
@@ -258,10 +258,6 @@ class Core(private val app: Application) : AppActions {
             }
             // from the next session on: a running one keeps its microphone
             "listen" -> { prefs.edit().putString(name, value).apply(); state.listen = Listen.of(value); ListenInput.choice = state.listen }
-            "back_way" -> {
-                prefs.edit().putString(name, value).apply(); state.backWay = value; ListenInput.backWay = MicWay.read(value)
-                if (value.isEmpty() && state.listen == Listen.BACK) setPref("listen", Listen.USUAL.key)
-            }
             "text_size" -> { prefs.edit().putString(name, value).apply(); state.textSize = value }
             "speak_ru" -> {
                 prefs.edit().putBoolean(name, value.toBoolean()).apply(); state.speakRu = value.toBoolean()

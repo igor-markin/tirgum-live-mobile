@@ -141,7 +141,7 @@ class ScreensTest {
         rule.onNodeWithText("черновик").assertExists()
         rule.onNodeWithText("перевожу").assertDoesNotExist()
     }
-    /** 0.56.0: the check of each microphone; the back one can be chosen only after the check got it. */
+    /** 0.56.0: the check of each microphone; the back one can be chosen where Android lists it. */
     @Test fun mics() {
         val got = mutableListOf<String>()
         val acts = object : AppActions by actions { override fun setPref(name: String, value: String) { got += "$name=$value" } }
@@ -152,7 +152,7 @@ class ScreensTest {
         rule.onNodeWithText("Задний микрофон").assertDoesNotExist()
         rule.onNodeWithText("Слушать собеседника").performScrollTo().performClick()
         assertEquals(listOf("listen=away"), got)
-        state.backWay = "dev:back"
+        state.backMic = true
         com.markin.hebrewlive.MicCheck.mics += mic
         com.markin.hebrewlive.MicCheck.takes += com.markin.hebrewlive.MicCheck.Take(mic, com.markin.hebrewlive.MicCheck.Mode.RAW, "UNPROCESSED",
             false, "нижний, у зарядки", com.markin.hebrewlive.MicCheck.Level(-30.0, -52.0), File("x"), seconds = 12.4)

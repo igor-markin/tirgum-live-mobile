@@ -58,9 +58,7 @@ class MicCheckTest {
         assertEquals(3, h.getShort(22).toInt()); assertEquals(288000, h.getInt(28)); assertEquals(6, h.getShort(32).toInt())
     }
 
-    @Test fun savedWay() {
-        for (w in listOf(MicWay("back"), MicWay(""))) assertEquals(w, MicWay.read(w.save()))
-        for (s in listOf(null, "", "ch:1/3", "other")) assertNull(MicWay.read(s))
+    @Test fun savedChoice() {
         assertEquals(Listen.USUAL, Listen.of(null)); assertEquals(Listen.AWAY, Listen.of("away"))
     }
 }
