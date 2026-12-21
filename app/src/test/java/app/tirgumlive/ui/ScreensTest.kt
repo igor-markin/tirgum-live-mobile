@@ -143,6 +143,33 @@ class ScreensTest {
         rule.onNodeWithText("черновик").assertExists()
         rule.onNodeWithText("перевожу").assertDoesNotExist()
     }
+    /** The packs: sizes in words, a phone without the memory, a download, and no Wi-Fi with its two ways out. */
+    @Test fun packs() {
+        val got = mutableListOf<String>()
+        val acts = object : AppActions by actions {
+            override fun downloadPack(pack: app.tirgumlive.Pack, mobile: Boolean) { got += "$pack $mobile" }
+            override fun stopDownload() { got += "stop" }
+        }
+        val state = AppState().apply { exactRam = true; freeBytes = 41_300_000_000L }
+        rule.setContent { Frame(false, 1f) { TirgumApp(state, acts, "packs") } }
+        rule.waitForIdle(); save("packs")
+        rule.onNodeWithText("⚡ Стандартный · 69 МБ").assertExists()
+        rule.onNodeWithText("🎯 Полный · 3,56 ГБ").assertExists()
+        rule.onNodeWithText("⬇ Скачать 69 МБ").performClick()
+        state.download = DownloadUi(app.tirgumlive.Pack.STANDARD, 20_000_000, app.tirgumlive.Pack.STANDARD.size)
+        rule.waitForIdle(); save("packs-loading")
+        rule.onNodeWithText("Скачано 20 МБ из 69 МБ · 28%").assertExists()
+        rule.onNodeWithText("Остановить").performClick()
+        state.download = state.download!!.copy(problem = app.tirgumlive.PackProblem.NoWifi())
+        state.standardLeft = 49_288_134
+        rule.waitForIdle(); save("packs-nowifi")
+        rule.onNodeWithText("Скачать через мобильный интернет (49 МБ)").performClick()
+        rule.onNodeWithText("⬇ Продолжить: осталось 49 МБ").performClick()
+        assertEquals(listOf("STANDARD false", "stop", "STANDARD true", "STANDARD false"), got)
+        state.exactRam = false
+        rule.waitForIdle()
+        rule.onNodeWithText("✕ Этому телефону не хватит памяти для «Точного»").assertExists()
+    }
     /** 0.56.0: the check of each microphone; the back one can be chosen where Android lists it. */
     @Test fun mics() {
         val got = mutableListOf<String>()

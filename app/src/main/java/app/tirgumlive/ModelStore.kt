@@ -4,7 +4,6 @@ import android.content.Context
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
-import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
@@ -88,9 +87,6 @@ object LangPacks {
 class ModelStore(context: Context) {
     val folder: File = File(context.getExternalFilesDir(null), "bergamot").apply { mkdirs() }
 
-    /** Download in progress, by language; set `true` in [cancelled] to stop it. */
-    val cancelled = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
-
     fun dir(folderName: String) = File(folder, folderName)
     fun file(f: PackFile) = File(dir(f.folder), f.name)
     private fun part(f: PackFile) = File(dir(f.folder), f.name + ".part")
@@ -115,9 +111,8 @@ class ModelStore(context: Context) {
         file(f).let { if (it.isFile && it.length() == f.size) f.size else 0L } + part(f).let { if (it.isFile) it.length() else 0L }
     }
 
-    /** Downloads the set's files (each resumable and checked) and marks it ready. Throws on failure. */
-    fun download(p: LangPack, progress: (Long, Long) -> Unit) {
-        cancelled[p.lang] = false
+    /** Downloads the set's files through `net` (each resumable and checked) and marks it ready. Throws on failure. */
+    fun download(p: LangPack, net: Net, stopped: () -> Boolean, checking: () -> Unit = {}, progress: (Long, Long) -> Unit) {
         mark(p).delete()
         var before = 0L
         for (f in p.files) {
@@ -125,7 +120,7 @@ class ModelStore(context: Context) {
             dest.parentFile!!.mkdirs()
             if (!(dest.isFile && dest.length() == f.size && Downloads.sha256(dest) { _, _ -> } == f.sha256)) {
                 val base = before
-                Downloads.fetch(f.url, f.size, f.sha256, dest, { cancelled[p.lang] == true }) { done, _ -> progress(base + done, p.size) }
+                Downloads.fetch(f.url, f.size, f.sha256, dest, net, stopped, checking) { done, _ -> progress(base + done, p.size) }
             }
             before += f.size
             progress(before, p.size)
@@ -152,7 +147,8 @@ class ModelStore(context: Context) {
 /** Resumable, checked downloads. */
 object Downloads {
     /** Resumable download into `dest` through `dest.part`, checked against `sha`. `progress(done, size)`. */
-    fun fetch(url: String, size: Long, sha: String, dest: File, cancelled: () -> Boolean, progress: (Long, Long) -> Unit) {
+    fun fetch(url: String, size: Long, sha: String, dest: File, net: Net, stopped: () -> Boolean, checking: () -> Unit = {},
+              progress: (Long, Long) -> Unit) {
         val part = File(dest.parentFile, dest.name + ".part")
         var have = if (part.isFile) part.length() else 0L
         if (have > size) {
@@ -160,22 +156,26 @@ object Downloads {
             have = 0
         }
         if (have < size) {
-            val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            val connection = net.open(URL(url)).apply {
                 connectTimeout = 30_000
                 readTimeout = 60_000
                 instanceFollowRedirects = true
                 if (have > 0) setRequestProperty("Range", "bytes=$have-")
             }
             val code = connection.responseCode
-            if (code != 200 && code != 206) throw IllegalStateException("Сервер ответил $code")
-            if (code == 200) have = 0  // no resume support: start over
+            if (code != 200 && code != 206) throw PackProblem.Server(code)
+            // no resume support, or not from where we are: start over
+            if (code == 200 || connection.getHeaderField("Content-Range")?.startsWith("bytes $have-") == false) {
+                if (code == 206) { connection.disconnect(); part.delete(); throw java.io.IOException("another range") }
+                have = 0
+            }
             progress(have, size)
             connection.inputStream.use { input ->
                 FileOutputStream(part, have > 0).use { output ->
                     val buffer = ByteArray(1 shl 16)
                     var last = 0L
                     while (true) {
-                        if (cancelled()) throw InterruptedException("Остановлено")
+                        if (stopped()) throw PackProblem.Stopped()
                         val read = input.read(buffer)
                         if (read < 0) break
                         output.write(buffer, 0, read)
@@ -189,13 +189,14 @@ object Downloads {
             }
             connection.disconnect()
         }
-        if (part.length() != size) throw IllegalStateException("Скачано ${part.length()} из $size байт")
+        if (part.length() < size) throw java.io.IOException("${part.length()} of $size bytes came")
+        checking()
         if (sha256(part) { _, _ -> } != sha) {
             part.delete()
-            throw IllegalStateException("Контрольная сумма не совпала, файл удалён")
+            throw PackProblem.Damaged()
         }
         dest.delete()
-        if (!part.renameTo(dest)) throw IllegalStateException("Не удалось переименовать файл")
+        if (!part.renameTo(dest)) throw java.io.IOException("cannot rename ${part.name}")
     }
 
     fun sha256(f: File, progress: (Long, Long) -> Unit): String {

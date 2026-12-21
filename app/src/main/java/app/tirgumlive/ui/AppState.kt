@@ -44,6 +44,12 @@ data class SessionUi(
     val paused: Boolean = false,
 )
 
+/** A pack's download: bytes come, the last file is being checked, or why it stopped. */
+data class DownloadUi(val pack: app.tirgumlive.Pack, val done: Long, val total: Long, val checking: Boolean = false,
+                      val problem: app.tirgumlive.PackProblem? = null) {
+    val running: Boolean get() = problem == null
+}
+
 /** Call audio through the app's own shell process: not paired with Wireless debugging, not running, starting, ready. */
 enum class CallAccessUi { NOT_PAIRED, OFF, STARTING, READY }
 
@@ -95,10 +101,14 @@ class AppState {
     /** The model of «exact» is downloaded; the phone has the memory for it. */
     var exactReady by mutableStateOf(false)
     var exactRam by mutableStateOf(false)
-    /** The translator of the phone mode: downloaded; the line about its download, null while none runs or failed. */
+    /** The translator of the phone mode is downloaded. */
     var phoneReady by mutableStateOf(false)
-    var phoneLoading by mutableStateOf(false)
-    var phoneLine by mutableStateOf<String?>(null)
+    /** The download that runs or stopped; null: none since the app began. */
+    var download by mutableStateOf<DownloadUi?>(null)
+    /** Bytes each pack still needs, and the free ones. */
+    var standardLeft by mutableStateOf(app.tirgumlive.Pack.STANDARD.size)
+    var fullLeft by mutableStateOf(app.tirgumlive.Pack.FULL.size)
+    var freeBytes by mutableStateOf(0L)
     /** The other side's translation read to me in Russian; the female and the male voice by name. */
     var speakRu by mutableStateOf(false)
     var voiceF by mutableStateOf("")
@@ -161,8 +171,11 @@ interface AppActions {
     /** «Микрофон» on or off in the call (0.24.5). */
     fun micToggle() {}
     fun setPref(name: String, value: String) {}
-    /** Downloads the translator of the phone mode, or stops the download. */
-    fun phoneModels() {}
+    /** Downloads a pack, or goes on where it stopped; over Wi-Fi alone unless `mobile`. */
+    fun downloadPack(pack: app.tirgumlive.Pack, mobile: Boolean = false) {}
+    fun stopDownload() {}
+    /** Deletes the model of «Точный» (asked first on the screen). */
+    fun deleteExact() {}
     /** The phone's Russian voices without network (the settings' choice). */
     fun ruVoices(): List<String> = emptyList()
     /** ▶: a sample in the voice for "f" or "m". */

@@ -114,6 +114,7 @@ class CallService : Service() {
             s?.kind == "mic" -> "Перевожу с микрофона"
             offer == app.tirgumlive.ui.Offer.ANSWER -> "Звонок: ответь с Тиргум, чтобы переводить"
             offer == app.tirgumlive.ui.Offer.START -> "Звонок без перевода"
+            core.state.download?.running == true -> core.state.download!!.let { getString(R.string.pack_notification, (it.done * 100 / it.total).toInt()) }
             else -> "Жду звонка: «Ответить с Тиргум» включит перевод"
         }
         fun action(what: String) = PendingIntent.getService(this, what.hashCode(), Intent(this, CallService::class.java).setAction(what),

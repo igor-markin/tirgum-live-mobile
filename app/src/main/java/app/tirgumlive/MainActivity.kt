@@ -114,6 +114,8 @@ class MainActivity : ComponentActivity() {
         core.listeners += keepScreen
         val start = when {
             intent?.getStringExtra(EXTRA_SCREEN) == "live" -> "live"
+            // the first run: nothing works before a pack is here
+            core.state.place == "phone" && !core.state.phoneReady -> "packs"
             !core.setupWasDone && !core.state.ready -> "setup"
             else -> "home"
         }
