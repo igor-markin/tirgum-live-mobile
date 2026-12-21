@@ -2,7 +2,7 @@
 
 ## What runs where
 
-Hebrew Live runs on the owner's own devices: the phone and the owner's Mac. There is no cloud recognition or
+Tirgum runs on the owner's own devices: the phone and the owner's Mac. There is no cloud recognition or
 translation, no account, no analytics and no crash reporting.
 
 - The phone captures the audio of a session (the other side of a call, or the microphone) and sends it, as 16 kHz
