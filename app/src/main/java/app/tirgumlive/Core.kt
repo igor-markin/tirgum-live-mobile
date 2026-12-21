@@ -22,7 +22,12 @@ import app.tirgumlive.ui.MenuItemUi
 import app.tirgumlive.ui.Offer
 import app.tirgumlive.ui.SessionUi
 import app.tirgumlive.ui.pressFromOverlay
+import app.tirgumlive.adb.Adb
+import app.tirgumlive.adb.PairingService
+import app.tirgumlive.adb.PhoneSettings
+import app.tirgumlive.shell.ShellLink
 import app.tirgumlive.ui.CallAccessUi
+import app.tirgumlive.ui.Pairing
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -132,8 +137,68 @@ class Core(private val app: Application) : AppActions {
         // Android 12 has no such permission: there a switch in the phone's settings decides
         state.notificationsAllowed = app.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()
         state.overlayAllowed = Settings.canDrawOverlays(app)
+        refreshPhone()
         refreshCallAccess()
     }
+
+    private fun refreshPhone() {
+        state.wifiOn = PhoneSettings.wifi(app)
+        state.developerHidden = PhoneSettings.developerHidden(app)
+        // a paired phone, or one whose Wireless debugging answers, has them on
+        state.developerOn = !state.developerHidden && PhoneSettings.developer(app) ||
+            state.developerHidden && (saidDeveloper || Adb.isPaired(app))
+    }
+    private var saidDeveloper: Boolean
+        get() = prefs.getBoolean("developer_on", false)
+        set(on) = prefs.edit().putBoolean("developer_on", on).apply()
+
+    override fun sayDeveloper(on: Boolean) {
+        saidDeveloper = on
+        Trace.event("pair_guide", "said_developer" to on)
+        refreshPhone()
+    }
+
+    /** From [app.tirgumlive.adb.PairingService], any thread. */
+    fun pairing(step: Pairing, error: String) = main.post {
+        state.pairing = step
+        state.pairingError = error
+        refreshCallAccess()
+    }
+
+    override fun retryPairing() { state.pairing = Pairing.IDLE; state.pairingError = "" }
+    override fun stopPairing() {
+        if (state.pairing != Pairing.IDLE) PairingService.stop(app)
+        retryPairing()
+    }
+
+    override fun guideStep(step: Int) = Trace.event("pair_guide", "step" to step, "wifi" to state.wifiOn, "developer" to state.developerOn,
+        "access" to state.callAccess.name, "pairing" to state.pairing.name).also {
+        if (step == 2 && state.developerHidden) thread(name = "developer-look") {
+            if (Adb.discover(app, Adb.CONNECT, 4_000) != null) main.post { sayDeveloper(true) }
+        }
+    }
+
+    /** The app came to the front: the user may have switched Wireless debugging on, which Android 17 does not let the app see. */
+    fun tryCallSound() { if (calls.state() == CallAudio.State.OFF && state.pairing == Pairing.IDLE) calls.bind(force = true) }
+
+    /**
+     * «Звук звонка выключен — включить»: after a restart of the phone, where the app may not switch Wireless debugging on
+     * by itself. Once; the user may swipe it away.
+     */
+    private fun tellCallSoundOff() {
+        val off = ShellLink.needsUser(app) && state.pairing == Pairing.IDLE
+        if (off == toldOff) return
+        toldOff = off
+        val nm = app.getSystemService(android.app.NotificationManager::class.java)
+        if (!off) return nm.cancel(OFF_ID)
+        nm.createNotificationChannel(android.app.NotificationChannel("call_sound", tr(R.string.calls_title), android.app.NotificationManager.IMPORTANCE_DEFAULT))
+        nm.notify(OFF_ID, android.app.Notification.Builder(app, "call_sound").setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle(tr(R.string.off_title)).setContentText(tr(R.string.off_text)).setAutoCancel(true)
+            .setContentIntent(MainActivity.open(app, "pair")).build())
+        Trace.event("call_access", "told_off" to true)
+    }
+    private var toldOff = false
+    private val OFF_ID = 7302
 
     private fun refreshCallAccess() {
         val s = calls.state()
@@ -172,8 +237,10 @@ class Core(private val app: Application) : AppActions {
     }
 
     private fun everySecond() {
+        if (activityVisible) refreshPhone()
         keepModels()
         refreshCallAccess()
+        tellCallSoundOff()
         callsChanged()
         state.overlayAllowed = Settings.canDrawOverlays(app)
         session?.let {

@@ -72,9 +72,17 @@ class LanguageTest {
             blank().apply { session = SessionUi("mic", tr(R.string.microphone), 0L); cards += CardUi(1, listOf("שלום"), 1, "Hi") },
             blank().apply { session = SessionUi("call", tr(R.string.call), 0L); cards += CardUi(1, listOf("שלום"), 1, "Hi"); menu += MenuItemUi('1', "", "", true) },
             blank().apply { lastCall = talk.id },
+            blank().apply { wifiOn = true; notificationsAllowed = true },
+            blank().apply { wifiOn = true; notificationsAllowed = true; developerHidden = true },
+            blank().apply { wifiOn = true; notificationsAllowed = true; developerHidden = true; developerOn = true },
+            blank().apply { wifiOn = true; notificationsAllowed = true; developerOn = true },
+            blank().apply { wifiOn = true; notificationsAllowed = true; developerOn = true; callAccess = CallAccessUi.OFF },
+            blank().apply { wifiOn = true; notificationsAllowed = true; developerOn = true; pairing = Pairing.ASK },
+            blank().apply { pairing = Pairing.CHECKING },
+            blank().apply { pairing = Pairing.FAILED; pairingError = tr(R.string.pair_closed) },
             blank().apply { record = true; recording = true; sounds[talk.id] = 2_100_000_000L; session = SessionUi("mic", tr(R.string.microphone), 0L) },
         )
-        val routes = listOf("home", "live", "menu", "packs", "history", "call:${talk.id}", "settings", "settings/calls", "settings/translation", "settings/log", "setup", "report", "about") - skip
+        val routes = listOf("home", "live", "menu", "packs", "history", "call:${talk.id}", "settings", "settings/calls", "settings/translation", "settings/log", "setup", "pair", "report", "about") - skip
         var now by mutableStateOf(states[0] to routes[0])
         val window = Robolectric.buildActivity(LanguageActivity::class.java).setup().get()
         window.setContent { androidx.compose.runtime.key(now) { TirgumApp(now.first, object : AppActions { override fun ruVoices() = listOf("a", "b") }, now.second) } }
