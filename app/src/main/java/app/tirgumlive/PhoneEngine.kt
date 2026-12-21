@@ -18,11 +18,13 @@ import app.tirgumlive.live.Genders
 import app.tirgumlive.live.Lexicon
 import app.tirgumlive.live.LiveSettings
 import app.tirgumlive.live.LiveText
+import app.tirgumlive.live.Loudness
+import app.tirgumlive.live.MadeUp
 import app.tirgumlive.live.RawModel
 import app.tirgumlive.live.SharedTerms
 import app.tirgumlive.live.Terms
-import app.tirgumlive.live.VoicePitch
 import app.tirgumlive.live.Vocabulary
+import app.tirgumlive.live.VoicePitch
 
 /**
  * The models of the phone mode (0.55.0, T-790), loaded once and kept while the mode is on: the Hebrew recognizer
@@ -125,6 +127,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
     private var samples = 0L
     private val audioS get() = samples.toDouble() / AudioInput.RATE
     private val recent = Recent(AudioInput.RATE * 30)
+    private val loudness = Loudness()
     private var last = "" to ""
     private val drafted = HashSet<Int>()
     private val done = HashSet<Int>()
@@ -168,6 +171,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
     fun audio(x: FloatArray) {
         samples += x.size
         recent.add(x)
+        loudness.add(x)
         live.setClock(audioS)
         stream.acceptWaveform(x, AudioInput.RATE)
         var decoded = decode()
@@ -213,7 +217,9 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
 
     /** The open phrase as heard, and its draft. */
     private fun open() {
-        val now = live.open()
+        var now = live.open()
+        // thanks from a quiet room are not even shown for a moment: the recognizer is up to 3 s behind the sound
+        if (MadeUp.onlyThanks(now.first) && MadeUp.thanks(now.first, loudness.of(audioS - 3, audioS))) now = "" to ""
         if (now == last) return
         last = now
         out.partial(now.first, now.second)
@@ -222,6 +228,17 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
     private fun show(c: Card) {
         if (!c.closed) return open()
         val he = c.hebrewText()
+        if (!c.notHebrew && MadeUp.onlyThanks(he)) {
+            val (a, b) = c.span()
+            val sound = loudness.of(a, b + .3)
+            if (MadeUp.thanks(he, sound, c.logProb())) {
+                if (done.add(c.id)) {
+                    trace("made_up", mapOf("card" to c.id, "he" to he, "over_db" to sound!!.over, "voiced_s" to sound.voiced, "log_prob" to c.logProb()))
+                    out.settled(c.id)
+                }
+                return open()
+            }
+        }
         if (!c.settled) {
             if (drafted.add(c.id)) pitch(c)
             out.draft(c.id, he, c.russianText())
