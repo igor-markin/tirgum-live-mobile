@@ -109,6 +109,7 @@ fun TirgumApp(state: AppState, actions: AppActions, start: String = "home") {
                 top == "settings" -> SettingsScreen(state, actions, ::go, ::back)
                 top.startsWith("settings/") -> SettingsPage(state, actions, top.removePrefix("settings/"), ::go, ::back)
                 top == "packs" -> PacksScreen(state, actions, ::back)
+                top == "report" -> ReportScreen(state, actions, ::back)
                 top == "setup" -> SetupScreen(state, actions, ::back)
                 top == "debug" -> DebugScreen(state, actions, ::back)
             }
@@ -248,6 +249,7 @@ fun SettingsScreen(state: AppState, actions: AppActions, go: (String) -> Unit, b
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             SectionRow(Icons.Clock, tr(R.string.history), tr(R.string.history_hint)) { go("history") }
             for ((route, icon, title) in sections()) SectionRow(icon, title, sectionHint(state, route)) { go("settings/$route") }
+            SectionRow(Icons.Flag, stringResource(R.string.report_title), stringResource(R.string.report_hint)) { go("report") }
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = p.outlineSoft)
             SectionRow(Icons.Download, stringResource(R.string.packs_title), stringResource(if (state.exactReady) R.string.packs_hint_full else if (state.phoneReady) R.string.packs_hint_standard else R.string.packs_hint_none)) { go("packs") }
             SectionRow(Icons.Lock, tr(R.string.setup_row), tr(R.string.setup_row_hint)) { go("setup") }
