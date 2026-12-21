@@ -1,0 +1,59 @@
+# section	covers	name	licence	project	licence text. The About page and THIRD_PARTY_NOTICES.md come from this file; LicensesTest checks it against the build.
+app	assets/asr ivrit-ai/zipformer2-66m-streaming-he	ivrit.ai zipformer2-66m (Hebrew recognizer)	CC BY 4.0	https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he	https://creativecommons.org/licenses/by/4.0/
+app	assets/lex	FrequencyWords (list of Hebrew words)	CC BY-SA 4.0	https://github.com/hermitdave/FrequencyWords	https://creativecommons.org/licenses/by-sa/4.0/
+download	https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/	Firefox Translations / Bergamot models he→en, en→ru	MPL 2.0	https://github.com/mozilla/firefox-translations-models	https://github.com/mozilla/firefox-translations-models/blob/main/LICENSE
+download	https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/	Gemma 4 E4B (Google)	Apache 2.0	https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm	https://www.apache.org/licenses/LICENSE-2.0
+library	com.google.ai.edge.litertlm	LiteRT-LM	Apache 2.0	https://github.com/google-ai-edge/LiteRT-LM	https://github.com/google-ai-edge/LiteRT-LM/blob/main/LICENSE
+library	com.google.ai.edge.litert	LiteRT	Apache 2.0	https://github.com/google-ai-edge/LiteRT	https://github.com/google-ai-edge/LiteRT/blob/main/LICENSE
+library	libs/sherpa-onnx	sherpa-onnx	Apache 2.0	https://github.com/k2-fsa/sherpa-onnx	https://github.com/k2-fsa/sherpa-onnx/blob/master/LICENSE
+library		ONNX Runtime	MIT	https://github.com/microsoft/onnxruntime	https://github.com/microsoft/onnxruntime/blob/main/LICENSE
+library		kaldi-native-fbank	Apache 2.0	https://github.com/csukuangfj/kaldi-native-fbank	https://github.com/csukuangfj/kaldi-native-fbank/blob/master/LICENSE
+library		kaldi_native_io	Apache 2.0	https://github.com/csukuangfj/kaldi_native_io	https://github.com/csukuangfj/kaldi_native_io/blob/master/LICENSE
+library		kaldi-hmm-gmm	Apache 2.0	https://github.com/csukuangfj/kaldi-hmm-gmm	https://github.com/csukuangfj/kaldi-hmm-gmm/blob/master/LICENSE
+library		kaldi-decoder	Apache 2.0	https://github.com/k2-fsa/kaldi-decoder	https://github.com/k2-fsa/kaldi-decoder/blob/master/LICENSE
+library		kaldifst with OpenFst	Apache 2.0	https://github.com/k2-fsa/kaldifst	https://github.com/k2-fsa/kaldifst/blob/master/LICENSE
+library		simple-sentencepiece	Apache 2.0	https://github.com/pkufool/simple-sentencepiece	https://www.apache.org/licenses/LICENSE-2.0
+library	commit 69c16b73f5e907466799d79e14b8df2241479c41	Bergamot translator (Mozilla)	MPL 2.0	https://github.com/mozilla/translations	https://github.com/mozilla/translations/blob/main/LICENSE
+library		Marian	MIT	https://github.com/marian-nmt/marian-dev	https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/LICENSE.md
+library		SentencePiece	Apache 2.0	https://github.com/google/sentencepiece	https://github.com/google/sentencepiece/blob/master/LICENSE
+library		esaxx	MIT	https://github.com/hillbig/esaxx	https://github.com/browsermt/sentencepiece/blob/ae41b7740d7006596bb9257e83340b2620db9d00/third_party/esaxx/LICENSE
+library		Darts-clone	BSD 2-Clause	https://github.com/s-yata/darts-clone	https://github.com/google/sentencepiece/blob/master/third_party/darts_clone/LICENSE
+library		Protocol Buffers (lite)	BSD 3-Clause	https://github.com/protocolbuffers/protobuf	https://github.com/protocolbuffers/protobuf/blob/main/LICENSE
+library		Abseil	Apache 2.0	https://github.com/abseil/abseil-cpp	https://github.com/abseil/abseil-cpp/blob/master/LICENSE
+library		ruy	Apache 2.0	https://github.com/google/ruy	https://github.com/google/ruy/blob/master/LICENSE
+library		cpuinfo	BSD 2-Clause	https://github.com/pytorch/cpuinfo	https://github.com/pytorch/cpuinfo/blob/main/LICENSE
+library		simd_utils	BSD 2-Clause	https://github.com/browsermt/simd_utils	https://github.com/browsermt/simd_utils/blob/master/LICENSE
+library		ssplit-cpp	Apache 2.0	https://github.com/browsermt/ssplit-cpp	https://github.com/browsermt/ssplit-cpp/blob/master/LICENSE.md
+library		PCRE2	BSD 3-Clause	https://github.com/PCRE2Project/pcre2	https://github.com/PCRE2Project/pcre2/blob/master/LICENCE.md
+library		yaml-cpp	MIT	https://github.com/jbeder/yaml-cpp	https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/yaml-cpp/LICENSE
+library		spdlog	MIT	https://github.com/gabime/spdlog	https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/spdlog/LICENSE
+library		CLI11	BSD 3-Clause	https://github.com/CLIUtils/CLI11	https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/CLI/LICENSE
+library		pathie-cpp	BSD 2-Clause	https://github.com/Quintus/pathie-cpp	https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/pathie-cpp/LICENSE
+library		zlib	zlib	https://zlib.net	https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/zlib/zlib.h
+library		zstr	MIT	https://github.com/mateidavid/zstr	https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/zstr/LICENSE
+library		mio	MIT	https://github.com/mandreyel/mio	https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/mio/LICENSE
+library		phf	MIT	https://github.com/wahern/phf	https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/phf/LICENSE
+library		cnpy	MIT	https://github.com/rogersce/cnpy	https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/cnpy/LICENSE
+library		Faiss	MIT	https://github.com/facebookresearch/faiss	https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/faiss/LICENSE
+library		ThreadPool	zlib	https://github.com/progschj/ThreadPool	https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/threadpool.h
+library		umHalf (HalfPrecisionFloat)	BSD 3-Clause	https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/half_float/umHalf.h	https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/half_float/umHalf.h
+library		ONNX	MIT	https://github.com/onnx/onnx	https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/onnx/protobuf/onnx-ml.proto
+library		ExceptionWithCallStack (Microsoft)	MIT	https://github.com/microsoft/CNTK	https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/ExceptionWithCallStack.h
+library		any_type.h (in Marian)	not stated in the file	https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/any_type.h	https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/any_type.h
+library	commit 7e3b365	Shizuku-Next, after Shizuku (pairing and adb client, changed)	Apache 2.0	https://github.com/rushiranpise/Shizuku-Next	https://github.com/rushiranpise/Shizuku-Next/blob/master/LICENSE
+library	org.conscrypt	Conscrypt	Apache 2.0	https://github.com/google/conscrypt	https://github.com/google/conscrypt/blob/master/LICENSE
+library	io.github.vvb2060.ndk	BoringSSL, built by vvb2060	OpenSSL and ISC	https://github.com/vvb2060/BoringSSL_Android	https://boringssl.googlesource.com/boringssl/+/refs/heads/main/LICENSE
+library	com.squareup.okhttp3	OkHttp	Apache 2.0	https://github.com/square/okhttp	https://github.com/square/okhttp/blob/master/LICENSE.txt
+library	com.squareup.okio	Okio	Apache 2.0	https://github.com/square/okio	https://github.com/square/okio/blob/master/LICENSE.txt
+library	androidx.	AndroidX and Jetpack Compose	Apache 2.0	https://developer.android.com/jetpack/androidx	https://github.com/androidx/androidx/blob/androidx-main/LICENSE.txt
+library	org.jetbrains.kotlin	Kotlin	Apache 2.0	https://github.com/JetBrains/kotlin	https://github.com/JetBrains/kotlin/blob/master/license/LICENSE.txt
+library	org.jetbrains.kotlinx	Kotlin coroutines and serialization	Apache 2.0	https://github.com/Kotlin/kotlinx.coroutines	https://github.com/Kotlin/kotlinx.coroutines/blob/master/LICENSE.txt
+library	org.jetbrains:annotations	JetBrains annotations	Apache 2.0	https://github.com/JetBrains/java-annotations	https://github.com/JetBrains/java-annotations/blob/master/LICENSE.txt
+library	com.google.guava	Guava	Apache 2.0	https://github.com/google/guava	https://github.com/google/guava/blob/master/LICENSE
+library	com.google.code.gson	Gson	Apache 2.0	https://github.com/google/gson	https://github.com/google/gson/blob/main/LICENSE
+library	com.google.errorprone	Error Prone annotations	Apache 2.0	https://github.com/google/error-prone	https://github.com/google/error-prone/blob/master/COPYING
+library	com.google.j2objc	J2ObjC annotations	Apache 2.0	https://github.com/google/j2objc	https://github.com/google/j2objc/blob/master/LICENSE
+library	org.jspecify	JSpecify	Apache 2.0	https://github.com/jspecify/jspecify	https://github.com/jspecify/jspecify/blob/main/LICENSE
+mac		Whisper large-v3-turbo (ivrit.ai)	Apache 2.0	https://huggingface.co/ivrit-ai/whisper-large-v3-turbo	https://www.apache.org/licenses/LICENSE-2.0
+mac		Silero v5_6_ru (Russian voice)	CC BY-NC 4.0 in its README, CC BY-NC-SA 4.0 in its LICENSE: non-commercial only	https://github.com/snakers4/silero-models	https://github.com/snakers4/silero-models/blob/master/LICENSE
+mac		Silero VAD	MIT	https://github.com/snakers4/silero-vad	https://github.com/snakers4/silero-vad/blob/master/LICENSE

@@ -1,3 +1,6 @@
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -132,6 +135,26 @@ val copyVocabulary = tasks.register<Copy>("copyVocabulary") {
     }
 }
 tasks.named("preBuild") { dependsOn(copyVocabulary) }
+
+// LicensesTest reads what the release build really takes in: a new dependency without a row in licenses.tsv fails it.
+val releaseModules = tasks.register("releaseModules") {
+    val root = configurations.named("releaseRuntimeClasspath").flatMap { it.incoming.resolutionResult.rootComponent }
+    val out = layout.buildDirectory.file("release-modules.txt")
+    inputs.property("modules", root.map { r ->
+        val seen = linkedSetOf<String>()
+        fun walk(c: ResolvedComponentResult) {
+            for (d in c.dependencies.filterIsInstance<ResolvedDependencyResult>()) d.selected.let { s ->
+                val m = s.moduleVersion
+                if (m != null && seen.add("${m.group}:${m.name}:${m.version}")) walk(s)
+            }
+        }
+        walk(r)
+        seen.sorted()
+    })
+    outputs.file(out)
+    doLast { out.get().asFile.writeText((inputs.properties["modules"] as List<*>).joinToString("\n")) }
+}
+tasks.withType<Test>().configureEach { dependsOn(releaseModules) }
 
 dependencies {
     // The phone mode's recognizer (scripts/fetch-deps.sh)
