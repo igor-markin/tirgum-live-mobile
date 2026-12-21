@@ -80,4 +80,25 @@
     <string name="packs_hint_none">✕ Не скачаны</string>
     <string name="packs_hint_standard">✓ Стандартный</string>
     <string name="packs_hint_full">✓ Полный</string>
+    <string name="settings">Настройки</string>
+    <string name="status_off">○ Не слушаю</string>
+    <string name="status_listening">● Слушаю</string>
+    <string name="status_paused">⏸ Пауза</string>
+    <string name="status_loading">⋯ Готовлюсь</string>
+    <string name="status_broken">✕ Перевод не идёт</string>
+    <string name="status_call">● Перевожу звонок</string>
+    <string name="status_phone">на телефоне · без интернета</string>
+    <string name="status_mac">на Маке</string>
+    <string name="cards_empty">Нажми «Слушать». Каждая фраза на иврите рядом станет карточкой с переводом.</string>
+    <string name="cards_waiting">Карточки появятся, как только кто-то заговорит.</string>
+    <string name="cards_need_pack">Сначала скачай пакет перевода.</string>
+    <string name="cards_call_open">Открыть звонок</string>
+    <string name="card_draft">⋯ черновик</string>
+    <string name="card_done">✓ готово</string>
+    <string name="to_last">К последней фразе</string>
+    <string name="listen_start">▶ Слушать</string>
+    <string name="listen_pause">⏸ Пауза</string>
+    <string name="listen_go_on">▶ Продолжить</string>
+    <string name="listen_end">⏹ Закончить</string>
+    <string name="report_title">Сообщить о проблеме</string>
 </resources>

@@ -206,7 +206,7 @@ fun LiveCard(card: CardUi, partial: String?, showHebrew: Boolean, now: Boolean, 
     }
 }
 
-// ---------------------------------------------------------------- live translation
+// ---------------------------------------------------------------- live translation of a call
 
 @Composable
 fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back: () -> Unit) {
@@ -242,8 +242,7 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
         val subtitle = when {
             ended -> null
             s == null -> "Перевод закончился. Он сохранён в истории"
-            call -> null
-            else -> "Слушаю микрофон · ${duration(state.elapsed)}"
+            else -> null
         }
         Header(if (call) "$title · ${duration(state.elapsed)}" else title, subtitle, back = back, maxLines = if (call) 1 else 2) {
             IconBtn(Icons.Gear, "Настройки") { go("settings") }
@@ -255,20 +254,6 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             T(if (ended) "звонок закончен · расшифровка в истории" else "расшифровка", 12.sp, p.muted)
         }
-        if (s != null && s.kind != "call") FlowRow(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, p.outlineSoft, RoundedCornerShape(8.dp))
-                .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Ico(Icons.Mic, p.muted, 18.dp)
-                T(when {
-                    s.paused -> "Перевод на паузе"
-                    s.input == null -> "Открываю микрофон…"
-                    else -> "Слушаю микрофон"
-                }, 14.sp, p.muted, FontWeight.Medium)
-            }
-        }
-        // 0.37.0: the Mac hears and translates; whether it is there is said first (a word and a sign, not a colour alone)
-        if (s != null && !live) MacStatus(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), compact = true)
         // on a call the Mac's plate is there only when something is wrong: big, a sign and words
         if (live && (MacLink.conn == MacLink.Conn.OFFLINE || MacLink.conn == MacLink.Conn.BUSY))
             MacStatus(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
@@ -279,14 +264,12 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
                 T(when {
                     s == null && !ended -> "В этот раз ничего не прозвучало."
                     s != null && MacLink.conn != MacLink.Conn.ONLINE -> if (MacLink.phoneSession) "Перевод появится, когда загрузятся модели." else "Перевод появится, когда Мак будет на связи."
-                    call -> "Перевод появится, как только собеседник заговорит."
-                    else -> "Перевод появится, как только кто-то заговорит."
+                    else -> "Перевод появится, как только собеседник заговорит."
                 }, 16.sp, p.muted, line = 24.sp, modifier = Modifier.padding(vertical = 24.dp))
             }
             val drafting = s != null && MacLink.partial.isNotBlank()
             itemsIndexed(cards, key = { _, e -> "c${e.id}" }) { i, e ->
                 val look = when {
-                    !call -> CardLook.FULL
                     i == cards.lastIndex && !drafting -> CardLook.LAST
                     else -> CardLook.EARLIER
                 }
@@ -294,7 +277,7 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
             }
             // the Hebrew the Mac hears now, before its phrase is translated
             if (s != null && MacLink.partial.isNotBlank()) item(key = "partial") {
-                if (call) CallDraft() else MacPartial(Modifier.fillMaxWidth().padding(horizontal = 4.dp), big = true)
+                CallDraft()
             }
         }
         // an arrow and words, not a colour alone
@@ -303,33 +286,11 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
             follow = true; scope.launch { list.animateScrollToItem(last) }
         }
         }
-        // the «Перевёл на русский» line under a call is gone; a microphone session keeps its notes
-        if (!call) state.note?.let { note ->
-            Row(Modifier.fillMaxWidth().background(p.warn).padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Ico(Icons.Warning, p.onWarn, 18.dp)
-                T(note, 14.sp, p.onWarn, line = 20.sp)
-            }
-        }
         when {
             ended -> AfterCall(state, actions, back)
             s?.kind == "call" -> CallControls(state, actions)
-            else -> {
-                val big = bigFont()
-                FlowRow(Modifier.fillMaxWidth().background(p.bar).navigationBarsPadding().heightIn(min = 80.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = if (big) 1 else 3) {
-                    if (s == null) Btn("Готово", Modifier.weight(1f), minHeight = 56.dp) { back() }
-                    else {
-                        // the Russian voice into headphones; the sign and the word say which
-                        Btn(if (state.speakRu) "🔊 Озвучка" else "🔈 Без озвучки", Modifier.weight(1f), container = p.secondaryBox,
-                            content = p.onSecondaryBox, shape = RoundedCornerShape(24.dp), minHeight = 48.dp, size = 14.sp) {
-                            actions.setPref("speak_ru", (!state.speakRu).toString())
-                        }
-                        Btn(if (s.paused) "Продолжить" else "Пауза", Modifier.weight(1f), icon = if (s.paused) Icons.Play else Icons.Pause,
-                            container = p.secondaryBox, content = p.onSecondaryBox, shape = RoundedCornerShape(24.dp), minHeight = 48.dp, size = 14.sp) { actions.togglePause() }
-                        Btn("Закончить", Modifier.weight(1.4f), icon = Icons.Stop, container = p.primaryBox, content = p.onPrimaryBox, size = 15.sp) { actions.stopSession() }
-                    }
-                }
+            else -> Column(Modifier.fillMaxWidth().background(p.bar).navigationBarsPadding().padding(16.dp)) {
+                Btn("Готово", Modifier.fillMaxWidth()) { back() }
             }
         }
     }
