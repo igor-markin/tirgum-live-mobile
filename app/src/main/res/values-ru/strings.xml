@@ -10,7 +10,8 @@
     <string name="mode_exact_hint">Сначала сразу черновик, потом на его месте точный текст, через несколько секунд. Экспериментальный: нужно 12 ГБ памяти, на слабых телефонах медленнее, сильнее тратит батарею.</string>
     <string name="mode_exact_no_ram">Для «Точного» нужен телефон с 12 ГБ памяти. Здесь меньше, поэтому работает «Быстрый».</string>
     <string name="mode_exact_no_model">Для «Точного» нужен пакет «Полный». Он ещё не скачан.</string>
-    <string name="exact_failed">Точный переводчик не запустился, текст остаётся как в «Быстром». %1$s</string>
+    <string name="exact_off">Телефон не успевает за точным режимом — переключил на «Быстрый». Вернуть можно в настройках.</string>
+    <string name="exact_off_load">Точный режим не запустился — переключил на «Быстрый». Вернуть можно в настройках.</string>
     <string name="stop">Остановить</string>
     <string name="calls_title">Звук звонка</string>
     <string name="calls_ready">✓ Работает</string>
@@ -477,5 +478,10 @@
     <string name="diag_frames">Самый долгий кадр: %1$d мс, рывков больше 100 мс: %2$d</string>
     <string name="diag_peak">Память: до %1$d МБ</string>
     <string name="diag_queue">Фраз в очереди «Точного»: до %1$d</string>
+    <string name="diag_exact_off">«Точный» сам переключён на «Быстрый» на %1$d-й секунде: %2$s</string>
+    <string name="diag_off_slow">не успел к %1$d из %2$d фраз</string>
+    <string name="diag_off_memory">телефону не хватает памяти</string>
+    <string name="diag_off_heat">телефон перегрелся, уровень %1$d</string>
+    <string name="diag_off_load">модель не загрузилась. %1$s</string>
     <string name="diag_loads">Загрузка моделей, мс: %1$s</string>
 </resources>

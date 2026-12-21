@@ -17,12 +17,14 @@ object SessionStats {
     var stalls = 0; private set
     var peakMb = 0L; private set
     var longestQueue = 0; private set
+    /** Each time the session left «Точный» by itself: its second and the reason. */
+    val exactOff = java.util.concurrent.CopyOnWriteArrayList<Pair<Long, ExactOff>>()
     /** The last load of each model, ms; from the app's start, not one session. */
     val loads = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     @Synchronized fun begin() {
         times.values.forEach { it.clear() }
-        slowestFrameMs = 0; stalls = 0; peakMb = 0; longestQueue = 0
+        slowestFrameMs = 0; stalls = 0; peakMb = 0; longestQueue = 0; exactOff.clear()
         if (going) return
         going = true
         thread(name = "session-stats", isDaemon = true) {

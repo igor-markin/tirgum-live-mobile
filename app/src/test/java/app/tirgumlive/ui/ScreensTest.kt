@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.onNodeWithText
@@ -25,6 +26,8 @@ import androidx.compose.ui.unit.Density
 import app.tirgumlive.History
 import app.tirgumlive.MacLink
 import app.tirgumlive.MicCheck
+import app.tirgumlive.R
+import app.tirgumlive.tr
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -122,6 +125,21 @@ class ScreensTest {
         cards += CardUi(1, "קחו מספר וחכו, יקראו לכם".split(' '), 5, "Возьмите талон и подождите, вас вызовут.", side = "mic", final = true)
         cards += CardUi(2, "הרופא יקבל אתכם בעוד רבע שעה".split(' '), 6, "Врач примет вас через пятнадцать минут.", side = "mic", final = true)
         cards += CardUi(3, "תביאו בבקשה את ההפניה".split(' '), 4, "Принесите, пожалуйста, направление", side = "mic")
+    }
+
+    /** The phone did not keep up with «Точный»: a card says so among the phrases, on the first page and in a call. */
+    @Test fun exactGivenUp() {
+        val state = nearby()
+        state.dropExact(tr(R.string.exact_off))
+        rule.setContent { Frame(false, 1f) { TirgumApp(state, actions, "home") } }
+        rule.waitForIdle(); save("cards-exact-off")
+        rule.onNodeWithText("✓ ⚡ Быстрый").assertExists()
+        rule.onNodeWithText("Телефон не успевает за точным режимом", substring = true).assertIsDisplayed()
+        rule.onAllNodesWithText("✓ готово").assertCountEquals(2)      // the card is no phrase
+    }
+    @Test fun exactGivenUpInACall() {
+        shot("live-exact-off", inCall().apply { dropExact(tr(R.string.exact_off)) }, "live")
+        rule.onNodeWithText("Телефон не успевает за точным режимом", substring = true).assertExists()
     }
 
     /** The first page: mode, status, cards with their words, three buttons. */

@@ -272,9 +272,11 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
                 }, 16.sp, p.muted, line = 24.sp, modifier = Modifier.padding(vertical = 24.dp))
             }
             val drafting = s != null && MacLink.partial.isNotBlank()
+            val lastPhrase = cards.indexOfLast { it.notice.isEmpty() }
             itemsIndexed(cards, key = { _, e -> "c${e.id}" }) { i, e ->
+                if (e.notice.isNotEmpty()) { NoticeCard(e); return@itemsIndexed }
                 val look = when {
-                    i == cards.lastIndex && !drafting -> CardLook.LAST
+                    i == lastPhrase && !drafting -> CardLook.LAST
                     else -> CardLook.EARLIER
                 }
                 LiveCard(e, null, state.showHebrew, now = false, other = other, look = look)

@@ -52,6 +52,12 @@ object Diagnostics {
             add(tr(R.string.diag_peak, SessionStats.peakMb))
             add(tr(R.string.diag_queue, SessionStats.longestQueue))
         }
+        for ((second, why) in SessionStats.exactOff) add(tr(R.string.diag_exact_off, second, when (why) {
+            is ExactOff.Slow -> tr(R.string.diag_off_slow, why.missed, why.of)
+            ExactOff.Memory -> tr(R.string.diag_off_memory)
+            is ExactOff.Heat -> tr(R.string.diag_off_heat, why.status)
+            is ExactOff.NotLoaded -> tr(R.string.diag_off_load, why.error.take(200))
+        }))
         if (SessionStats.loads.isNotEmpty()) add(tr(R.string.diag_loads, SessionStats.loads.toSortedMap().entries.joinToString { "${it.key} ${it.value}" }))
     }
 }

@@ -114,6 +114,8 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         /** `latencyS`: from the end of the phrase's speech to this translation. */
         fun final(id: Int, he: String, ru: String, latencyS: Double)
         fun gender(g: String, why: String)
+        /** How the final pass of a phrase ended ([Finals]): "" is taken, else why the draft stayed. */
+        fun exact(why: String) {}
     }
 
     /** The other side's gender: as the owner set it ("f", "m"), or "" and then as [heard]. */
@@ -147,7 +149,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
     private val mt = ClauseMt(model) { f -> trace(f["ev"] as String, f - "ev") }
     /** The end of each phrase that waits for its final text, by the audio clock. */
     private val waiting = java.util.concurrent.ConcurrentHashMap<Int, Pair<String, Double>>()
-    private val finals = Finals(GemmaMt, polish = { he, ru -> mt.polish(he, ru) }, trace = { f -> trace(f["ev"] as String, f - "ev") }) { id, ru ->
+    private val finals = Finals(GemmaMt, polish = { he, ru -> mt.polish(he, ru) }, trace = { f -> trace(f["ev"] as String, f - "ev"); out.exact(f["why"] as String) }) { id, ru ->
         waiting.remove(id)?.let { (he, end) -> final(id, he, ru, end) }
     }
 

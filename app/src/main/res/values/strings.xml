@@ -10,7 +10,8 @@
     <string name="mode_exact_hint">First a draft at once, then a more accurate text in its place, a few seconds later. Experimental: needs 12 GB of memory, slower on weaker phones, uses more battery.</string>
     <string name="mode_exact_no_ram">Accurate needs a phone with 12 GB of memory. This one has less, so it works in Fast.</string>
     <string name="mode_exact_no_model">Accurate needs the Full model pack. It is not downloaded yet.</string>
-    <string name="exact_failed">The accurate translator did not start, so the text stays as in Fast. %1$s</string>
+    <string name="exact_off">The phone cannot keep up with Accurate, so I switched to Fast. You can switch back in Settings.</string>
+    <string name="exact_off_load">Accurate did not start, so I switched to Fast. You can switch back in Settings.</string>
     <string name="stop">Stop</string>
     <string name="calls_title">Call sound</string>
     <string name="calls_ready">✓ Works</string>
@@ -477,5 +478,10 @@
     <string name="diag_frames">Slowest frame: %1$d ms, stalls over 100 ms: %2$d</string>
     <string name="diag_peak">Memory: up to %1$d MB</string>
     <string name="diag_queue">Phrases waiting for Accurate: up to %1$d</string>
+    <string name="diag_exact_off">Accurate switched to Fast by itself at second %1$d: %2$s</string>
+    <string name="diag_off_slow">late for %1$d of %2$d phrases</string>
+    <string name="diag_off_memory">the phone is short of memory</string>
+    <string name="diag_off_heat">the phone is too hot, level %1$d</string>
+    <string name="diag_off_load">the model did not load. %1$s</string>
     <string name="diag_loads">Loading the models, ms: %1$s</string>
 </resources>

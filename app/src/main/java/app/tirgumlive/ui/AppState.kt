@@ -26,6 +26,8 @@ data class CardUi(
     val speech: List<SpeechUi> = emptyList(),
     /** The owner chose the language. */
     val langSet: Boolean = false,
+    /** Not a phrase but a word from the app itself; its id is below 0, away from the phrases'. */
+    val notice: String = "",
 )
 
 /** One English or Russian phrase of a card: as heard, and in Russian (null while it is being translated). */
@@ -119,6 +121,8 @@ class AppState {
     /** The model of «exact» is downloaded; the phone has the memory for it. */
     var exactReady by mutableStateOf(false)
     var exactRam by mutableStateOf(false)
+    /** The phone did not keep up with «Точный»: this session goes on in «Быстрый», the choice itself stays. */
+    var exactDropped by mutableStateOf(false)
     /** The translator of the phone mode is downloaded. */
     var phoneReady by mutableStateOf(false)
     /** The download that runs or stopped; null: none since the app began. */

@@ -21,6 +21,8 @@ import app.tirgumlive.ui.DownloadUi
 import app.tirgumlive.ui.MenuItemUi
 import app.tirgumlive.ui.Offer
 import app.tirgumlive.ui.SessionUi
+import app.tirgumlive.ui.dropExact
+import app.tirgumlive.ui.exactOn
 import app.tirgumlive.ui.pressFromOverlay
 import app.tirgumlive.adb.Adb
 import app.tirgumlive.adb.PairingService
@@ -323,15 +325,35 @@ class Core(private val app: Application) : AppActions {
 
     /** «Точный» works where its model is here and the phone has the memory; else a session is «Быстрый». */
     private fun exactMode() {
-        MacLink.exact = state.phoneMode == "exact" && state.exactReady && state.exactRam
+        MacLink.exact = state.exactOn
         wantExact(MacLink.exact && MacLink.phoneSession)
     }
 
     /** 3.5 GB of memory, only while a session in «Точный» runs. */
     private fun wantExact(on: Boolean) = exactLoader.execute {
-        if (!GemmaMt.want(app, on)) main.post {
-            state.note = tr(R.string.exact_failed, GemmaMt.error)
-            changed()
+        if (!GemmaMt.want(app, on)) main.post { dropExact(ExactOff.NotLoaded(GemmaMt.error)) }
+    }
+
+    /** The phone does not keep up with «Точный»: the session goes on in «Быстрый», its memory is freed, a card says so. */
+    private fun dropExact(why: ExactOff) {
+        if (session == null || !MacLink.exact) return
+        val second = (SystemClock.elapsedRealtime() - startedAt) / 1000
+        SessionStats.exactOff += second to why
+        Trace.event("exact_off", "second" to second, "why" to why.toString())
+        state.dropExact(tr(if (why is ExactOff.NotLoaded) R.string.exact_off_load else R.string.exact_off))
+        exactMode()
+        changed()
+    }
+
+    private val exactWatch = ExactWatch()
+    private val exactCheck = object : Runnable {
+        override fun run() {
+            if (session == null) return
+            if (MacLink.exact && MacLink.phoneSession) {
+                val mem = android.app.ActivityManager.MemoryInfo().also { app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it) }
+                exactWatch.health(mem.lowMemory, app.getSystemService(android.os.PowerManager::class.java).currentThermalStatus)?.let(::dropExact)
+            }
+            main.postDelayed(this, ExactWatch.CHECK_MS)
         }
     }
 
@@ -405,7 +427,7 @@ class Core(private val app: Application) : AppActions {
                 if (value == "phone") readyPhone() else if (!MacLink.phoneSession) thread(name = "phone-unload") { PhoneModels.unload { !MacLink.phoneSession } }
             }
             // at once, also in a session: the next phrases get their last text from the other translator
-            "phone_mode" -> { prefs.edit().putString(name, value).apply(); state.phoneMode = value; exactMode() }
+            "phone_mode" -> { prefs.edit().putString(name, value).apply(); state.phoneMode = value; state.exactDropped = false; exactWatch.reset(); exactMode() }
             // from the next session on: a running one keeps its microphone
             "listen" -> { prefs.edit().putString(name, value).apply(); state.listen = Listen.of(value); ListenInput.choice = state.listen }
             "keep_talks" -> { prefs.edit().putBoolean(name, value.toBoolean()).apply(); state.keepTalks = value.toBoolean() }
@@ -606,6 +628,8 @@ class Core(private val app: Application) : AppActions {
         state.menu.clear()
         state.elapsed = 0
         SessionStats.begin()
+        exactWatch.reset(); state.exactDropped = false
+        main.removeCallbacks(exactCheck); main.postDelayed(exactCheck, ExactWatch.CHECK_MS)
         state.session = SessionUi(kind, if (kind == "call") tr(R.string.call) else tr(R.string.microphone), s.startMs)
         if (state.testArmed && kind == "call") Trace.event("test_call", "armed" to true)
         CallService.update(app, mic = kind == "mic")
@@ -769,6 +793,10 @@ class Core(private val app: Application) : AppActions {
             }
         }
 
+        override fun exact(why: String) {
+            if (session === s && MacLink.exact) exactWatch.phrase(why, SystemClock.elapsedRealtime())?.let(::dropExact)
+        }
+
         override fun voiceFailed(id: Int) { main.post { if (session === s) missMacVoice(s, id, "the Mac could not read it") } }
 
         override fun draft(line: MacLink.Line) {
@@ -850,6 +878,7 @@ class Core(private val app: Application) : AppActions {
         val s = session ?: return
         session = null
         SessionStats.end()
+        main.removeCallbacks(exactCheck); state.exactDropped = false
         ruVoice.stop(); macVoice.stop()
         if (state.relayOut != "off") thread { Trace.event("relay", "result" to calls.redirect(false, 0), "why" to "session end") }
         state.lastCall = if (s.kind == "call") s.id else null
