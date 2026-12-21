@@ -5,17 +5,17 @@ import java.util.Locale
 /** A call's transcript and translation as text: its labels, a .txt and an .srt file. */
 object CallText {
     fun langName(lang: String) = when (lang) {
-        "ru" -> "русский"
-        "en" -> "английский"
-        "he" -> "иврит"
-        else -> "авто"
+        "ru" -> tr(R.string.russian)
+        "en" -> tr(R.string.english)
+        "he" -> tr(R.string.hebrew)
+        else -> tr(R.string.auto_low)
     }
 
     /** «на русский», for the translation's label. */
     fun intoName(lang: String) = when (lang) {
-        "ru" -> "на русский"
-        "en" -> "на английский"
-        "he" -> "на иврит"
+        "ru" -> tr(R.string.into_russian)
+        "en" -> tr(R.string.into_english)
+        "he" -> tr(R.string.into_hebrew)
         else -> ""
     }
 
@@ -27,22 +27,22 @@ object CallText {
     fun labels(s: History.Session): Triple<String, String, String> {
         val found = languages(s)
         val lang = when {
-            s.lang != "auto" -> "Язык: ${langName(s.lang)} · выбран тобой"
-            found.size > 1 -> "Языки: ${found.joinToString(", ") { langName(it) }} · определены сами"
-            found.size == 1 -> "Язык: ${langName(found[0])} · определён сам"
-            else -> "Язык: не определён"
+            s.lang != "auto" -> tr(R.string.lang_chosen, langName(s.lang))
+            found.size > 1 -> tr(R.string.langs_found, found.joinToString(", ") { langName(it) })
+            found.size == 1 -> tr(R.string.lang_found, langName(found[0]))
+            else -> tr(R.string.lang_unknown)
         }
         val transcript = when {
-            s.lines.none { it.original.isNotBlank() } -> "Расшифровка: нет"
-            s.transcript == "recording" -> "Расшифровка: есть · по записи целиком"
-            else -> "Расшифровка: есть · во время звонка"
+            s.lines.none { it.original.isNotBlank() } -> tr(R.string.tr_none)
+            s.transcript == "recording" -> tr(R.string.tr_recording)
+            else -> tr(R.string.tr_live)
         }
-        val translation = if (s.lines.none { translation(s, it).isNotBlank() }) "Перевод: нет"
-            else "Перевод: есть · ${intoName(s.target)}"
+        val translation = if (s.lines.none { translation(s, it).isNotBlank() }) tr(R.string.mt_none)
+            else tr(R.string.mt_yes, intoName(s.target))
         return Triple(lang, transcript, translation)
     }
 
-    private fun side(l: History.Line) = if (l.side == "me") "Я" else "Собеседник"
+    private fun side(l: History.Line) = if (l.side == "me") tr(R.string.me) else tr(R.string.other_side)
 
     /** The translation worth showing under the original: none when the line is already in that language. */
     fun translation(s: History.Session, l: History.Line): String = when {
@@ -65,9 +65,9 @@ object CallText {
             is History.Line -> {
                 val head = "${side(e)} · ${clock(e.at)} · ${langName(e.lang)}"
                 val tr = translation(s, e)
-                out += listOfNotNull(head, e.original.ifBlank { null }, tr.ifBlank { null }?.let { "Перевод: $it" }).joinToString("\n")
+                out += listOfNotNull(head, e.original.ifBlank { null }, tr.ifBlank { null }?.let { tr(R.string.mt_line, it) }).joinToString("\n")
             }
-            is History.Press -> out += "Нажато ${e.digit}${if (e.label.isNotEmpty()) ": ${e.label}" else ""} · ${clock(e.at)}"
+            is History.Press -> out += "${tr(R.string.pressed)} ${e.digit}${if (e.label.isNotEmpty()) ": ${e.label}" else ""} · ${clock(e.at)}"
         }
         return out.joinToString("\n\n") + "\n"
     }
@@ -80,7 +80,7 @@ object CallText {
             val next = lines.getOrNull(i + 1)?.at ?: (l.at + 7)
             val end = (l.at + 7).coerceAtMost(next).coerceAtLeast(l.at + 1)
             out.append(i + 1).append('\n').append(stamp(l.at)).append(" --> ").append(stamp(end)).append('\n')
-            out.append(if (l.side == "me") "Я: " else "").append(l.original.ifBlank { l.ru }).append('\n')
+            out.append(if (l.side == "me") tr(R.string.me) + ": " else "").append(l.original.ifBlank { l.ru }).append('\n')
             translation(s, l).takeIf { it.isNotBlank() && l.original.isNotBlank() }?.let { out.append(it).append('\n') }
             out.append('\n')
         }

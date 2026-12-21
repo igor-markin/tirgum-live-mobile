@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
 
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         core.refreshAll()
-        if (granted) afterMic?.invoke() else core.state.note = "Нет доступа к микрофону"
+        if (granted) afterMic?.invoke() else core.state.note = tr(R.string.no_mic)
         afterMic = null
     }
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { core.refreshAll() }
@@ -102,7 +102,7 @@ class MainActivity : ComponentActivity() {
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_TEXT, text)
-            }, "Текст звонка"))
+            }, tr(R.string.txt_title)))
         }
         core.shareFile = { uri, mime, title ->
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {

@@ -73,6 +73,7 @@ class ScreensTest {
     }
 
     private fun inCall() = ready().apply {
+        macMode = true
         session = SessionUi("call", "Лотем Дент", now - 72_000, "звонок, голос собеседника")
         elapsed = 72
         cards += CardUi(1, "לוטם דנט שלום, המרפאות והמוקד סגורים כעת".split(' '), 7, "«Лотем Дент», здравствуйте. Клиники и центр сейчас закрыты.", at = 16.0, final = true)
@@ -428,7 +429,7 @@ class ScreensTest {
     @Test fun callDetail() {
         shot("call", ready(), "call:${call.id}")
         rule.onNodeWithText("Язык: иврит · определён сам").assertExists()
-        rule.onNodeWithText("Расшифровка: есть · во время звонка").assertExists()
+        rule.onNodeWithText("Расшифровка: есть · сразу во время разговора").assertExists()
         rule.onNodeWithText("Перевод: есть · на русский").assertExists()
     }
     /** After «Расшифровать» in Russian: the labels say so, the Russian is shown as said, with no translation. */

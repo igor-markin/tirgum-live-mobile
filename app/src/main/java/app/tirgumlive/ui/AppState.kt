@@ -139,7 +139,7 @@ class AppState {
     /** The call that just ended, for «💾 Сохранить» and «📤 Отправить» on the live screen. */
     var lastCall by mutableStateOf<String?>(null)
     /** Its title: the other side's name or number, or «Звонок». */
-    var lastTitle by mutableStateOf("Звонок")
+    var lastTitle by mutableStateOf("")
     val ready: Boolean
         get() = micAllowed && callAccess == CallAccessUi.READY && overlayAllowed
 }
