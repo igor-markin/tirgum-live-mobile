@@ -26,6 +26,7 @@ import app.tirgumlive.History
 import app.tirgumlive.MacLink
 import app.tirgumlive.MicCheck
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -90,9 +91,9 @@ class ScreensTest {
         micAllowed = true; callAccess = CallAccessUi.NOT_PAIRED
     }
 
-    private fun shot(name: String, state: AppState, start: String, dark: Boolean = false, font: Float = 1f) {
+    private fun shot(name: String, state: AppState, start: String, dark: Boolean = false, font: Float = 1f, with: AppActions = actions) {
         rule.setContent {
-            Frame(dark, font) { TirgumApp(state, actions, start) }
+            Frame(dark, font) { TirgumApp(state, with, start) }
         }
         rule.waitForIdle()
         save(name)
@@ -480,6 +481,21 @@ class ScreensTest {
         // three in one row
         val y = listOf("Сохранить", "Отправить", "Очистить").map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }
         assertEquals(1, y.distinct().size)
+    }
+    /** The letter is on the screen in full; without the phrases ticked they leave it, and the button hands over the same text. */
+    @Test fun report() {
+        var sent = ""
+        val with = object : AppActions by actions {
+            override fun report() = app.tirgumlive.Report("0.57.0 (167)", "16 (API 36)", "Google Pixel 10 Pro", "Точный", "✓ Полный", 134,
+                call.lines.map { it.original to it.ru }, "приложение 212 МБ, свободно 3,2 из 11,6 ГБ")
+            override fun openMail(text: String) { sent = text }
+        }
+        shot("report", ready(), "report", with = with)
+        rule.onNodeWithText("Клиники и центр", substring = true).assertExists()
+        rule.onNodeWithText("Приложить текст фраз").performClick()
+        rule.onNodeWithText("Клиники и центр", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("✉ Открыть письмо").performClick()
+        assertTrue("Сеанс: 2:14, фраз: 3" in sent && "Клиники" !in sent)
     }
     /** 0.19.3: «Очистить» asks first; the journal is no longer repeated in «Для отладки». */
     @Test fun clearJournalAsksFirst() {

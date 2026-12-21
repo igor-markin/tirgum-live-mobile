@@ -194,6 +194,10 @@ interface AppActions {
     fun exportCall(id: String, format: String) {}
     fun deleteCall(id: String) {}
     fun setupDone() {}
+    /** What a problem report would say about this phone and the last session. */
+    fun report() = app.tirgumlive.Report("", "", "", "", "")
+    /** Opens the letter in the user's mail app; nothing is sent by Tirgum. */
+    fun openMail(text: String) {}
 }
 
 /** What the floating button over the dialer offers. */

@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         core.sendToBack = { moveTaskToBack(true) }
+        core.mail = { startActivity(it) }
         core.shareText = { text ->
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
@@ -149,6 +150,7 @@ class MainActivity : ComponentActivity() {
         core.listeners -= keepScreen
         if (core.sendToBack != null) core.sendToBack = null
         core.shareText = null
+        core.mail = null
         core.shareFile = null
         super.onDestroy()
     }

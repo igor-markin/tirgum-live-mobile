@@ -828,6 +828,30 @@ class Core(private val app: Application) : AppActions {
         Trace.event("history_delete", "id" to id)
     }
 
+    override fun report(): Report {
+        val s = session ?: history.all().maxByOrNull { it.startMs }
+        val memory = android.app.ActivityManager.MemoryInfo().also { app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it) }
+        fun gb(bytes: Long) = "%.1f".format(Locale.getDefault(), bytes / 1e9)
+        return Report(
+            version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            android = "${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
+            phone = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
+            mode = tr(if (state.phoneMode == "exact") R.string.mode_exact else R.string.mode_fast),
+            pack = tr(if (state.exactReady) R.string.packs_hint_full else if (state.phoneReady) R.string.packs_hint_standard else R.string.packs_hint_none),
+            seconds = s?.let { if (it === session) (System.currentTimeMillis() - it.startMs) / 1000 else it.seconds },
+            phrases = s?.lines.orEmpty().toList().map { it.original to it.ru },
+            memory = tr(R.string.report_memory_values, android.os.Debug.getPss() / 1024, gb(memory.availMem), gb(memory.totalMem)),
+            errors = Trace.errors(),
+        )
+    }
+
+    var mail: ((android.content.Intent) -> Unit)? = null
+
+    override fun openMail(text: String) {
+        val letter = Report.mail(tr(R.string.report_subject, BuildConfig.VERSION_NAME), text)
+        runCatching { mail?.invoke(letter) }.onFailure { state.note = tr(R.string.report_no_mail, Report.TO) }
+    }
+
     override fun armTest() {
         state.testArmed = true
         state.testHeard = null
