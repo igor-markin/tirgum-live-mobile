@@ -96,8 +96,8 @@ class CallService : Service() {
 
     private fun channel() {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Перевод звонков", NotificationManager.IMPORTANCE_LOW).apply {
-            description = "Tirgum ждёт звонка или переводит"
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, tr(R.string.channel), NotificationManager.IMPORTANCE_LOW).apply {
+            description = tr(R.string.channel_hint)
             setShowBadge(false)
         })
     }
@@ -110,12 +110,12 @@ class CallService : Service() {
         val s = core.state.session
         val offer = core.state.offer
         val text = when {
-            s?.kind == "call" -> "Перевожу звонок"
-            s?.kind == "mic" -> "Перевожу с микрофона"
-            offer == app.tirgumlive.ui.Offer.ANSWER -> "Звонок: ответь с Тиргум, чтобы переводить"
-            offer == app.tirgumlive.ui.Offer.START -> "Звонок без перевода"
+            s?.kind == "call" -> tr(R.string.n_call)
+            s?.kind == "mic" -> tr(R.string.n_mic)
+            offer == app.tirgumlive.ui.Offer.ANSWER -> tr(R.string.n_answer)
+            offer == app.tirgumlive.ui.Offer.START -> tr(R.string.n_no_translation)
             core.state.download?.running == true -> core.state.download!!.let { getString(R.string.pack_notification, (it.done * 100 / it.total).toInt()) }
-            else -> "Жду звонка: «Ответить с Тиргум» включит перевод"
+            else -> tr(R.string.n_wait)
         }
         fun action(what: String) = PendingIntent.getService(this, what.hashCode(), Intent(this, CallService::class.java).setAction(what),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -128,10 +128,10 @@ class CallService : Service() {
             .setContentIntent(open)
             .apply {
                 when (offer) {
-                    app.tirgumlive.ui.Offer.ANSWER -> addAction(Notification.Action.Builder(null, "Ответить с Тиргум", action(ACTION_ANSWER)).build())
-                    app.tirgumlive.ui.Offer.START -> addAction(Notification.Action.Builder(null, "Перевести", action(ACTION_TRANSLATE)).build())
+                    app.tirgumlive.ui.Offer.ANSWER -> addAction(Notification.Action.Builder(null, tr(R.string.answer), action(ACTION_ANSWER)).build())
+                    app.tirgumlive.ui.Offer.START -> addAction(Notification.Action.Builder(null, tr(R.string.translate), action(ACTION_TRANSLATE)).build())
                     // not during a session
-                    null -> if (s == null) addAction(Notification.Action.Builder(null, "Сохранить журнал", saveLog).build())
+                    null -> if (s == null) addAction(Notification.Action.Builder(null, tr(R.string.n_save_log), saveLog).build())
                 }
             }
             .setOngoing(true)

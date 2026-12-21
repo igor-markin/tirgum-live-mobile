@@ -1,5 +1,7 @@
 package app.tirgumlive.adb
 
+import app.tirgumlive.R
+import app.tirgumlive.tr
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
@@ -96,7 +98,7 @@ object Adb {
 
     /** This phone's Wireless debugging, tried with a first command; an exception says why not (off: no port found). */
     fun open(context: Context, discoverMs: Long = 6_000): Session {
-        val (address, port) = discover(context, CONNECT, discoverMs) ?: throw AdbException("«Отладка по Wi-Fi» выключена: порт не найден")
+        val (address, port) = discover(context, CONNECT, discoverMs) ?: throw AdbException(tr(R.string.adb_off))
         val s = Session(listOf("127.0.0.1", address.hostAddress ?: "127.0.0.1").distinct(), port, key(context))
         try {
             s.shell("true", 6_000)
@@ -104,7 +106,7 @@ object Adb {
             // adbd does not know this key (any more): Android forgets a pairing that was not used for a week
             if (e.message?.contains("CERTIFICATE", true) != true) throw e
             setPaired(context, false)
-            throw AdbException("Телефон забыл сопряжение: свяжи заново", e)
+            throw AdbException(tr(R.string.adb_forgot), e)
         }
         setPaired(context, true)
         return s

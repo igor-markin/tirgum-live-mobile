@@ -5,7 +5,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.nio.file.Files
 
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [35], qualifiers = "ru-rRU", application = android.app.Application::class)
 class HistoryTest {
+    @org.junit.Before fun words() { Texts.context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>() }
+
+
     @Test fun roundTrip() {
         val s = History.Session("20261128-105200", "call", 1_000L, 135_000L)
         s.lines += History.Line(1, "other", 16.0, "לוטם דנט שלום", "«Лотем Дент», здравствуйте.", true)

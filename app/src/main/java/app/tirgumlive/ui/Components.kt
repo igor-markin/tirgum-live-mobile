@@ -1,5 +1,7 @@
 package app.tirgumlive.ui
 
+import app.tirgumlive.R
+import app.tirgumlive.tr
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -164,7 +166,7 @@ fun SettingRow(title: String, hint: String? = null, onClick: (() -> Unit)? = nul
 @Composable
 fun SwitchRow(title: String, hint: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     SettingRow(title, hint, onClick = { onChange(!checked) }) {
-        OnOff(checked, "$title: ${if (checked) "включено" else "выключено"}", onChange)
+        OnOff(checked, "$title: ${if (checked) tr(R.string.on_low) else tr(R.string.off_low)}", onChange)
     }
 }
 
@@ -261,35 +263,13 @@ fun Avatar(letter: String?, icon: ImageVector? = null) {
     }
 }
 
-/** The bottom bar: Главная, История, Настройки; with the gesture strip under it. */
-@Composable
-fun BottomNav(current: String, go: (String) -> Unit) {
-    val p = LocalPalette.current
-    Row(Modifier.fillMaxWidth().background(p.bar).navigationBarsPadding().heightIn(min = 80.dp),
-        horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-        for ((route, label, icon) in listOf(Triple("home", "Главная", Icons.Home), Triple("history", "История", Icons.Clock),
-            Triple("settings", "Настройки", Icons.Gear))) {
-            val on = current == route
-            Column(Modifier.sizeIn(minWidth = 72.dp, minHeight = 56.dp).clip(RoundedCornerShape(12.dp))
-                .clickable(role = Role.Tab, onClick = { go(route) }).padding(4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.size(64.dp, 32.dp).clip(RoundedCornerShape(16.dp)).background(if (on) p.secondaryBox else Color.Transparent),
-                    contentAlignment = Alignment.Center) {
-                    Ico(icon, if (on) p.text else p.muted, 22.dp)
-                }
-                T(label, 12.sp, if (on) p.text else p.muted, if (on) FontWeight.SemiBold else FontWeight.Medium)
-            }
-        }
-    }
-}
-
 /** A header: back arrow, title and subtitle, actions. */
 @Composable
 fun Header(title: String, subtitle: String? = null, back: (() -> Unit)? = null, maxLines: Int = 2, actions: @Composable RowScope.() -> Unit = {}) {
     val p = LocalPalette.current
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = if (back != null) 4.dp else 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (back != null) IconBtn(Icons.Back, "Назад", p.text, back)
+        if (back != null) IconBtn(Icons.Back, tr(R.string.back), p.text, back)
         Column(Modifier.weight(1f)) {
             T(title, if (subtitle != null) 20.sp else 22.sp, weight = if (subtitle != null) FontWeight.Medium else FontWeight.Normal, line = 28.sp, maxLines = maxLines)
             if (subtitle != null) T(subtitle, 13.sp, p.muted, line = 18.sp)

@@ -1,5 +1,7 @@
 package app.tirgumlive.shell
 
+import app.tirgumlive.R
+import app.tirgumlive.tr
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -170,14 +172,14 @@ object ShellLink {
                 Thread.sleep(150)
             }
             val ok = service?.asBinder()?.pingBinder() == true
-            lastError = if (ok) "" else "процесс не ответил ($out)"
+            lastError = if (ok) "" else tr(R.string.shell_silent, out)
             failures = if (ok) 0 else failures + 1
             Trace.event("shell_link", "event" to "start", "ok" to ok, "ms" to (SystemClock.elapsedRealtime() - t0),
                 "switched_on" to switchedOn, "grant" to grant.take(200), "launch" to out.take(200))
             return ok
         } catch (e: Throwable) {
             lastError = (e.message ?: e.toString()).let {
-                if (switchRefused && !wirelessOn(ctx)) "Android не даёт включить «Отладку по Wi-Fi» само. Включи её и нажми «Запустить». ($it)" else it
+                if (switchRefused && !wirelessOn(ctx)) tr(R.string.shell_switch, it) else it
             }
             failures++
             Log.w(TAG, "start", e)

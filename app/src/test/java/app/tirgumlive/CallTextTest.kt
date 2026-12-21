@@ -9,7 +9,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 0.14: a recorded call's labels, its .txt and .srt, and the language of a phrase of a recording. */
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [35], qualifiers = "ru-rRU", application = android.app.Application::class)
 class CallTextTest {
+    @org.junit.Before fun words() { Texts.context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>() }
+
+
     private fun session() = History.Session("20261128-134900", "call", 0L, 75_000L).apply {
         lines += History.Line(1, "other", 2.0, "שלום, מה שלומך?", "Здравствуйте, как дела?", true)
         lines += History.Line(2, "other", 9.5, "", "Вот и всё.", true, "ru", "Вот и всё.")
@@ -21,7 +26,7 @@ class CallTextTest {
         val s = session()
         val (lang, transcript, translation) = CallText.labels(s)
         assertEquals("Языки: иврит, русский, английский · определены сами", lang)
-        assertEquals("Расшифровка: есть · во время звонка", transcript)
+        assertEquals("Расшифровка: есть · сразу во время разговора", transcript)
         assertEquals("Перевод: есть · на русский", translation)
         s.lang = "ru"; s.transcript = "recording"; s.target = ""
         assertEquals(Triple("Язык: русский · выбран тобой", "Расшифровка: есть · по записи целиком", "Перевод: нет"), CallText.labels(s))

@@ -55,7 +55,7 @@ class PhoneModels private constructor(val recognizer: OnlineRecognizer, val tran
         fun get(context: Context): PhoneModels? {
             loaded?.let { return it }
             val store = ModelStore(context)
-            if (LangPacks.LIVE.any { !store.isReady(it) }) { error = "Переводчик на телефон не скачан"; return null }
+            if (LangPacks.LIVE.any { !store.isReady(it) }) { error = tr(R.string.no_pack); return null }
             val t0 = SystemClock.elapsedRealtime()
             return runCatching {
                 val assets = context.assets
@@ -68,7 +68,7 @@ class PhoneModels private constructor(val recognizer: OnlineRecognizer, val tran
                 Trace.event("phone_models", "ms" to SystemClock.elapsedRealtime() - t0, "terms" to SharedTerms.isLoaded(),
                     "vocabulary" to Terms.vocabulary.entries.size)
             }.onFailure {
-                error = "Модели на телефоне не загрузились: ${it.message}"
+                error = tr(R.string.models_failed, it.message.orEmpty())
                 Trace.error("phone_models", it)
             }.getOrNull()
         }

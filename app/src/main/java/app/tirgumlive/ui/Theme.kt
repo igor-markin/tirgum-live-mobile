@@ -74,7 +74,8 @@ fun textScale(size: String) = when (size) {
 }
 
 @Composable
-fun HebrewLiveTheme(textSize: String = "large", dark: Boolean = LocalForceDark.current ?: isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun TirgumTheme(textSize: String = "large", dark: Boolean = LocalForceDark.current ?: isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    app.tirgumlive.Texts.context = androidx.compose.ui.platform.LocalContext.current
     val p = if (dark) DarkPalette else LightPalette
     val scheme = if (dark) darkColorScheme(
         primary = p.primary, onPrimary = p.onPrimary, primaryContainer = p.primaryBox, onPrimaryContainer = p.onPrimaryBox,
