@@ -11,6 +11,9 @@ package app.tirgumlive.live
 object Terms {
     class Term(val he: Regex, val ru: String)
 
+    /** Where a sentence starts: the whole phrases of a menu are taken only there. */
+    private const val START = "(?<=^|[.!?]\\s)"
+
     val ENTRIES: List<Term> = listOf(
         // «בנושא אורתודונטיה» went as «по теме олтодонтия» (the journal's mt_he_check) (0.25.2).
         // Only in a menu's «בנושא …» and «ל…» (0.25.3): «מרפאת אורתודונטיה» is right without it
@@ -23,6 +26,21 @@ object Terms {
         // П20: «enter a medical file» → «ввести медицинский файл», «медицинскую сумку»; he→ru goes through English
         // inside one call of the translator, so the term is on the Hebrew of that English
         Term(Regex("(?<=(?:^|\\s))כניסה לתיק רפואי(?!\\p{L})"), "войти в медицинскую карту"),
+        // A health fund's menu, whole phrases at the start of a sentence: through English they came back as «Нет нон-стоп»,
+        // «На горячая линия развитие ребёнка», «дома в сердце», «врача в гости», «Для моего имени»
+        Term(Regex(START + "(?:בלי ללא|הללו|ללא) הפסקה(?!\\p{L})"), "Круглосуточно"),
+        Term(Regex(START + "למוקד זימון תורים, פריסת שירותים ושעות פעילות(?!\\p{L})"), "Запись на приём, перечень услуг и часы работы"),
+        Term(Regex(START + "למוקד התפתחות הילד(?!\\p{L})"), "По вопросам развития ребёнка"),
+        Term(Regex(START + "למוקדי ייעוץ רפואי ומרשמים(?!\\p{L})"), "Медицинские консультации и рецепты"),
+        Term(Regex(START + "להזמנת תרופות במשלוח(?!\\p{L})"), "Чтобы заказать доставку лекарств"),
+        Term(Regex(START + "לחברות בקבוצה אסותא, מכבי דנט, מכבי טבעי,? או בית בלב(?!\\p{L})"),
+            "Компании группы: Ассута, Maccabi Dent, Маккаби Тивъи или Бейт Балев"),
+        Term(Regex(START + "למעבר לחברת נטלי,? לצורך הזמנת רופא לביקור בית(?!\\p{L})"), "Чтобы вызвать врача на дом через компанию «Натали»"),
+        Term(Regex(START + "לחזרה לתפריט ה?קודם(?!\\p{L})"), "Чтобы вернуться в предыдущее меню"),
+        Term(Regex(START + "לשמיעה חוזרת(?!\\p{L})"), "Чтобы прослушать ещё раз"),
+        Term(Regex(START + "המערכת ממתינה לבחירתכם(?!\\p{L})"), "Система ждёт вашего выбора"),
+        Term(Regex("(?<=(?:^|\\s))בנושא פתיחת כרטיס(?!\\p{L})(?! אשראי)"), "по вопросам: открытие медицинской карты"),
+        Term(Regex("(?<=(?:^|\\s))חידוש מרשם קבוע(?!\\p{L})"), "продление постоянного рецепта"),
     )
 
     /** The translator keeps a number as it is: the journal's «mt_term_check» measures which marks survive he→en→ru. */

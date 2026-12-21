@@ -69,6 +69,14 @@ class PhoneModeTest {
             return this
         }
 
+        /** Time goes on with nothing new from the recognizer. */
+        fun wait(seconds: Double): Say {
+            t += seconds
+            live.setClock(t)
+            live.tick()
+            return this
+        }
+
         fun end(): List<String> {
             live.finish("test", 5_000)
             live.shutdown()
@@ -84,6 +92,42 @@ class PhoneModeTest {
     @Test fun aStarTakesItsDigit() {
         assertEquals(listOf("למשלוח תרופות הקישו כוכבית 3", "לשעות הפעילות הקישו 7"),
             Say().say("למשלוח תרופות הקישו כוכבית 3 לשעות הפעילות הקישו 7").end())
+    }
+
+    private val menu = "למזכירות הקישו 1 "
+    private val longItem = "לפעולות עצמאיות, ללא צורך בהמתנה לנציג בנושא פתיחת כרטיס, אישורי מחלה, חידוש מרשם קבוע, " +
+        "סטטוס התחייבות, קבלת טפסים, עדכון פרטים, הזמנת תרופות, אנא הקישו 8"
+
+    /** Over 9 s of speech with commas: it came as two cards, the button in the second. */
+    @Test fun aLongMenuItemIsNotCutBeforeItsButton() {
+        assertEquals(listOf(menu.trim(), longItem), Say().say(menu + longItem).end())
+    }
+
+    private fun words(n: Int) = List(n) { "מילה" }.joinToString(" ")
+
+    @Test fun aLongPhraseIsNotCutByTheClock() {
+        assertEquals("10 s without a comma", listOf(words(25)), Say().say(words(25)).end())
+        assertEquals("a comma at 6 s", listOf(words(14) + ", " + words(3)), Say().say(words(14) + ", " + words(3)).end())
+    }
+
+    @Test fun speechWithoutAPauseStillEndsItsCards() {
+        assertEquals("a comma after 8 s", listOf(words(22) + ",", words(3)), Say().say(words(22) + ", " + words(3)).end())
+        assertEquals("16 s without one", 2, Say().say(words(45)).end().size)
+    }
+
+    @Test fun aWordOrTwoGoOnInTheSameCard() {
+        assertEquals(listOf("כן. אני מגיע מחר."), Say().say("כן. אני מגיע מחר.").end())
+        assertEquals(listOf(menu.trim(), "חדש. להתפתחות הילד הקישו 3"), Say().say(menu + "חדש. להתפתחות הילד הקישו 3").end())
+    }
+
+    @Test fun aShortSentenceAloneEndsAfterAPause() {
+        assertEquals(listOf("כן.", "אני מגיע מחר."), Say().say("כן.").wait(4.0).say("אני מגיע מחר.").end())
+    }
+
+    /** «…ומרשמים.» closed 1.5 s after its last word while «נאנה» (please) of its button was being written. */
+    @Test fun aWordBeingWrittenHoldsTheCard() {
+        assertEquals(listOf(menu.trim(), "למוקדי ייעוץ רפואי ומרשמים. נאנה הקיש ארבעה,"),
+            Say().say(menu + "למוקדי ייעוץ רפואי ומרשמים. נאנה").wait(1.6).say("הקיש ארבעה,").end())
     }
 
     @Test fun outsideAMenuASentenceEndsItsCard() {
