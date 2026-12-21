@@ -39,7 +39,7 @@ class ReportTest {
         assertFalse("Звук сеанса" in with.text("", true))
         assertEquals(null, with.soundMinutes)
         assertTrue("Звук сеанса: приложен, 11,0 МБ" in with.text("", true, withSound = true))
-        assertFalse(Report.mail("s", "t").hasExtra(Intent.EXTRA_STREAM))
+        assertFalse(Report.mail("s", "t", mailApps = listOf("a.mail")).hasExtra(Intent.EXTRA_STREAM))
         val i = Report.mail("s", "t", android.net.Uri.parse("content://x/1"), "audio/ogg", listOf("mail.app"))
         assertEquals("audio/ogg", i.type)
         assertTrue(i.hasExtra(Intent.EXTRA_STREAM) && i.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
@@ -112,17 +112,19 @@ class ReportTest {
     }
 
     @Test fun onlyMailAppsAreAsked() {
-        val i = Report.mail("s", "t")
-        assertEquals(Intent.ACTION_SENDTO, i.action)
-        assertEquals("mailto:igor.markin.se@gmail.com", i.dataString)
-        assertNull(i.type)
+        val i = Report.mail("s", "t", mailApps = listOf("a.mail"))
+        assertEquals("a.mail", i.`package`)
+        assertEquals("text/plain", i.type)
         assertNull(i.selector)
+        assertArrayEquals(arrayOf("igor.markin.se@gmail.com"), i.getStringArrayExtra(Intent.EXTRA_EMAIL))
+        assertEquals("s", i.getStringExtra(Intent.EXTRA_SUBJECT))
         assertEquals("t", i.getStringExtra(Intent.EXTRA_TEXT))
+        assertThrows(android.content.ActivityNotFoundException::class.java) { Report.mail("s", "t", mailApps = emptyList()) }
     }
 
     @Test fun soundGoesToMailAppsOnly() {
         val uri = android.net.Uri.parse("content://x/1")
-        assertThrows(android.content.ActivityNotFoundException::class.java) { Report.mail("s", "t", uri, "audio/ogg") }
+        assertThrows(android.content.ActivityNotFoundException::class.java) { Report.mail("s", "t", uri, "audio/ogg", emptyList()) }
         assertEquals("a.mail", Report.mail("s", "t", uri, "audio/ogg", listOf("a.mail")).`package`)
         val two = Report.mail("s", "t", uri, "audio/ogg", listOf("a.mail", "b.mail"))
         assertEquals(Intent.ACTION_CHOOSER, two.action)

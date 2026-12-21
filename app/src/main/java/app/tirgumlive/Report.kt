@@ -85,45 +85,33 @@ data class Report(
         const val LOG_LINES = 80
 
         /**
-         * The letter for a mail app. Without the sound it is a mailto: letter, which only mail apps take. A file needs
-         * ACTION_SEND, which every messenger takes too, so it goes to one of [mailApps]: with none it cannot be sent.
-         * (ACTION_SEND with a mailto: selector finds no app on Android 17: the type of the letter joins the selector.)
+         * The letter for one of [mailApps]: ACTION_SEND, which every messenger takes too, so it names the app; with several the
+         * user picks. Not a mailto: letter: Gmail opens it without the subject and the text (Pixel, 21.12). Not ACTION_SEND with a
+         * mailto: selector: Android 17 finds no app for it.
          */
-        fun mail(subject: String, text: String, sound: Uri? = null, mime: String? = null, mailApps: List<String> = emptyList()): Intent {
-            fun Intent.letter() = apply {
-                putExtra(Intent.EXTRA_EMAIL, arrayOf(TO))
-                putExtra(Intent.EXTRA_SUBJECT, subject)
-                putExtra(Intent.EXTRA_TEXT, text)
-            }
-            if (sound == null) return Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$TO")).letter()
-                .let { if (mailApps.size > 1) Intent.createChooser(it, null) else it }
+        fun mail(subject: String, text: String, sound: Uri? = null, mime: String? = null, mailApps: List<String>): Intent {
             if (mailApps.isEmpty()) throw ActivityNotFoundException("no mail app")
-            val each = mailApps.map { app ->
-                Intent(Intent.ACTION_SEND).letter().apply {
-                    type = mime ?: "application/octet-stream"
-                    putExtra(Intent.EXTRA_STREAM, sound)
-                    clipData = ClipData.newRawUri(null, sound)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    setPackage(app)
-                }
-            }
+            val each = mailApps.map { letter(subject, text, sound, mime).setPackage(it) }
             if (each.size == 1) return each[0]
             return Intent.createChooser(each[0], null).putExtra(Intent.EXTRA_INITIAL_INTENTS, each.drop(1).toTypedArray())
         }
 
+        private fun letter(subject: String, text: String, sound: Uri?, mime: String?) = Intent(Intent.ACTION_SEND).apply {
+            type = if (sound == null) "text/plain" else mime ?: "application/octet-stream"
+            putExtra(Intent.EXTRA_EMAIL, arrayOf(TO))
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, text)
+            if (sound != null) { putExtra(Intent.EXTRA_STREAM, sound); clipData = ClipData.newRawUri(null, sound); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        }
+
         /** The same letter for any app, when the phone has no mail app. */
         fun share(subject: String, text: String, sound: Uri? = null, mime: String? = null): Intent =
-            Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                type = mime ?: "text/plain"
-                putExtra(Intent.EXTRA_EMAIL, arrayOf(TO))
-                putExtra(Intent.EXTRA_SUBJECT, subject)
-                putExtra(Intent.EXTRA_TEXT, text)
-                if (sound != null) { putExtra(Intent.EXTRA_STREAM, sound); clipData = ClipData.newRawUri(null, sound); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            }, null)
+            Intent.createChooser(letter(subject, text, sound, mime), null)
 
-        /** The apps that take a mailto: letter (the manifest's queries let the app see them). */
+        /** The apps that take a mailto: letter (the manifest's queries let the app see them) and text shared to them. */
         fun mailApps(context: Context): List<String> = context.packageManager
             .queryIntentActivities(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")), 0)
             .map { it.activityInfo.packageName }.distinct()
+            .filter { context.packageManager.resolveActivity(Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(it), 0) != null }
     }
 }
