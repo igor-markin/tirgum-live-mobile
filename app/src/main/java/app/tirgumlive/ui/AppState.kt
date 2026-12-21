@@ -66,6 +66,14 @@ class AppState {
     var callAccess by mutableStateOf(CallAccessUi.NOT_PAIRED)
     /** Why the last start of the call-audio process failed, empty when it did not. */
     var callAccessError by mutableStateOf("")
+    /** What the guide to the call sound reads off the phone ([guideStep]). */
+    var wifiOn by mutableStateOf(false)
+    var developerOn by mutableStateOf(false)
+    /** The phone does not say whether they are on (Android 17): the user does. */
+    var developerHidden by mutableStateOf(false)
+    var pairing by mutableStateOf(Pairing.IDLE)
+    /** What went wrong and what to do next, in words. */
+    var pairingError by mutableStateOf("")
     var callLogAllowed by mutableStateOf(false)
     var overlayAllowed by mutableStateOf(false)
     var notificationsAllowed by mutableStateOf(false)
@@ -169,9 +177,17 @@ interface AppActions {
     fun requestMic() {}
     /** Starts the call-audio process now. */
     fun startCallAccess() {}
-    /** Pairs with Wireless debugging: the code goes into a notification. */
+    /** Waits for the code of Wireless debugging (for its port alone on a paired phone) and opens its page. */
     fun pairCallAccess() {}
-    fun openWirelessDebugging() {}
+    /** After a failure: the guide goes back to the step the phone is on. */
+    fun retryPairing() {}
+    fun stopPairing() {}
+    /** The guide shows this step now. */
+    fun guideStep(step: Int) {}
+    /** The user's word for the developer options, where the phone hides them. */
+    fun sayDeveloper(on: Boolean) {}
+    fun openWifi() {}
+    fun openAboutPhone() {}
     fun requestCallLog() {}
     fun requestOverlay() {}
     fun requestNotifications() {}

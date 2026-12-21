@@ -83,7 +83,10 @@ fun TirgumApp(state: AppState, actions: AppActions, start: String = "home") {
         fun back() {
             stack = if (stack.size > 1) stack.dropLast(1) else listOf("home")
         }
-        BackHandler(stack.size > 1 || top == "setup" || top == "packs") { back() }
+        BackHandler(stack.size > 1 || top == "setup" || top == "packs" || top == "pair") {
+            if (top == "pair") actions.stopPairing()
+            back()
+        }
         LaunchedEffect(state.route) {
             state.route?.let { go(it); state.route = null }
         }
@@ -111,7 +114,8 @@ fun TirgumApp(state: AppState, actions: AppActions, start: String = "home") {
                 top == "packs" -> PacksScreen(state, actions, ::back)
                 top == "about" -> AboutScreen(state, ::back)
                 top == "report" -> ReportScreen(state, actions, ::back)
-                top == "setup" -> SetupScreen(state, actions, ::back)
+                top == "setup" -> SetupScreen(state, actions, ::go, ::back)
+                top == "pair" -> CallGuideScreen(state, actions, ::back)
                 top == "debug" -> DebugScreen(state, actions, ::back)
             }
         }
@@ -326,7 +330,7 @@ private fun CallsBlock(state: AppState, actions: AppActions, go: (String) -> Uni
         CallAccessUi.STARTING -> tr(R.string.calls_starting)
         CallAccessUi.NOT_PAIRED -> stringResource(R.string.calls_pair_short)
         CallAccessUi.OFF -> stringResource(R.string.calls_start_short)
-    }, onClick = { go("setup") }) { Ico(Icons.Chevron, p.muted, 20.dp) }
+    }, onClick = { go("pair") }) { Ico(Icons.Chevron, p.muted, 20.dp) }
 }
 
 @Composable
@@ -422,35 +426,20 @@ private fun LogBlock(state: AppState, actions: AppActions) {
 
 // ---------------------------------------------------------------- Первый запуск
 
-/** «Звук звонка»: the app's own access over Wireless debugging, one step at a time. */
+/** «Звук звонка»: one line and the way into the guide ([CallGuideScreen]). */
 @Composable
-fun CallAccessStep(state: AppState, actions: AppActions) {
-    val error = state.callAccessError.takeIf { it.isNotBlank() }?.let { "\n" + stringResource(R.string.last_error, it) }.orEmpty()
-    val title = stringResource(R.string.calls_title)
+fun CallAccessStep(state: AppState, go: (String) -> Unit) {
+    val title = tr(R.string.calls_title)
     when (state.callAccess) {
-        CallAccessUi.READY -> Step(StepState.DONE, title, stringResource(R.string.calls_ready))
-        CallAccessUi.STARTING -> Step(StepState.LOADING, title, stringResource(R.string.calls_starting))
-        CallAccessUi.NOT_PAIRED -> Step(StepState.WARN, title, stringResource(R.string.calls_pair_short)) {
-            Notice(stringResource(R.string.calls_pair_steps) + error) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill(stringResource(R.string.calls_pair), true, onWarn = true) { actions.pairCallAccess() }
-                }
-            }
-        }
-        CallAccessUi.OFF -> Step(StepState.WARN, title, stringResource(R.string.calls_start_short)) {
-            Notice(stringResource(R.string.calls_start_steps) + error) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill(stringResource(R.string.calls_start), true, onWarn = true) { actions.startCallAccess() }
-                    Pill(stringResource(R.string.calls_wireless), false, onWarn = true) { actions.openWirelessDebugging() }
-                    Pill(stringResource(R.string.calls_pair_again), false, onWarn = true) { actions.pairCallAccess() }
-                }
-            }
-        }
+        CallAccessUi.READY -> Step(StepState.DONE, title, tr(R.string.calls_ready))
+        CallAccessUi.STARTING -> Step(StepState.LOADING, title, tr(R.string.calls_starting))
+        CallAccessUi.NOT_PAIRED -> Step(StepState.WARN, title, tr(R.string.calls_pair_short)) { LinkBtn(tr(R.string.calls_pair)) { go("pair") } }
+        CallAccessUi.OFF -> Step(StepState.WARN, title, tr(R.string.calls_start_short)) { LinkBtn(tr(R.string.calls_start)) { go("pair") } }
     }
 }
 
 @Composable
-fun SetupScreen(state: AppState, actions: AppActions, back: () -> Unit) {
+fun SetupScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back: () -> Unit) {
     val p = LocalPalette.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val onPhone = state.place == "phone"
@@ -471,7 +460,7 @@ fun SetupScreen(state: AppState, actions: AppActions, back: () -> Unit) {
             Step(if (state.micAllowed) StepState.DONE else StepState.TODO, tr(R.string.microphone), if (state.micAllowed) tr(R.string.allowed) else tr(R.string.mic_why)) {
                 if (!state.micAllowed) LinkBtn(tr(R.string.allow)) { actions.requestMic() }
             }
-            CallAccessStep(state, actions)
+            CallAccessStep(state, go)
             Step(if (state.callLogAllowed) StepState.DONE else StepState.TODO, tr(R.string.call_log),
                 if (state.callLogAllowed) tr(R.string.call_log_on) else tr(R.string.call_log_why)) {
                 if (!state.callLogAllowed) LinkBtn(tr(R.string.allow)) { actions.requestCallLog() }

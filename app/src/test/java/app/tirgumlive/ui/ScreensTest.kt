@@ -561,6 +561,37 @@ class ScreensTest {
         assertEquals(listOf("done"), got)
         rule.onNodeWithText("Сначала скачай пакет перевода.").assertExists()
     }
+    private fun guide(f: AppState.() -> Unit) = firstRun().apply { wifiOn = true; notificationsAllowed = true; developerOn = true; f() }
+    private fun guide(name: String, step: Int, f: AppState.() -> Unit) { shot(name, guide(f), "pair"); rule.onNodeWithText("Шаг $step из 5").assertExists() }
+    @Test fun guide1() { guide("guide-1", 1) { wifiOn = false; notificationsAllowed = false }; rule.onNodeWithText("Открыть настройки Wi‑Fi").assertExists() }
+    @Test fun guide2() { guide("guide-2", 2) { developerOn = false }; rule.onNodeWithText("Не хочу включать").performClick(); rule.onNodeWithText("через микрофон", substring = true).assertExists() }
+    @Test fun guide3() = guide("guide-3", 3) { pairing = Pairing.SEARCHING }
+    @Test fun guide3Again() { guide("guide-3-again", 3) { callAccess = CallAccessUi.OFF }; rule.onNodeWithText("Код в этот раз не нужен", substring = true).assertExists() }
+    @Test fun guide4() = guide("guide-4", 4) { pairing = Pairing.ASK }
+    @Test fun guide5Wait() = guide("guide-5-wait", 5) { pairing = Pairing.CHECKING }
+    @Test fun guide5Failed() { guide("guide-5-failed", 5) { pairing = Pairing.FAILED; pairingError = "Окно с кодом закрылось. Открой его снова." }; rule.onNodeWithText("Попробовать ещё раз").assertExists() }
+    @Test fun guide5Ready() { guide("guide-5-ready", 5) { callAccess = CallAccessUi.READY }; rule.onNodeWithText("✓ Звук звонка работает").assertExists() }
+    @Test fun guideXl() = shot("guide-xl", guide { }, "pair", font = 2f)
+
+    /** Android 17 does not say whether the developer options are on: the user does, and can take it back. */
+    @Test fun guide2Hidden() {
+        val s = guide { developerOn = false; developerHidden = true }
+        shot("guide-2-hidden", s, "pair", with = object : AppActions { override fun sayDeveloper(on: Boolean) { s.developerOn = on } })
+        rule.onNodeWithText("Уже включён, дальше").performClick(); rule.onNodeWithText("Шаг 3 из 5").assertExists()
+        rule.onNodeWithText("Такой настройки нет").performClick(); rule.onNodeWithText("Шаг 2 из 5").assertExists()
+    }
+
+    /** The phone moves the guide on, not a button: whatever was done outside the app counts. */
+    @Test fun theGuideFollowsThePhone() {
+        val s = firstRun()
+        rule.setContent { Frame(false, 1f) { TirgumApp(s, actions, "pair") } }
+        fun at(step: Int) { rule.waitForIdle(); rule.onNodeWithText("Шаг $step из 5").assertExists() }
+        at(1); s.wifiOn = true; at(1); s.notificationsAllowed = true; at(2); s.developerOn = true; at(3)
+        s.pairing = Pairing.SEARCHING; at(3); s.pairing = Pairing.ASK; at(4); s.pairing = Pairing.SEARCHING; at(3); s.pairing = Pairing.ASK
+        s.pairing = Pairing.CHECKING; at(5); s.pairing = Pairing.FAILED; at(5); s.pairing = Pairing.IDLE; at(3)
+        s.callAccess = CallAccessUi.STARTING; at(5); s.callAccess = CallAccessUi.READY; s.wifiOn = false; at(5)
+    }
+
     @Test fun setupDark() = shot("setup-dark", firstRun(), "setup", dark = true)
     @Test fun debug() = shot("debug", ready().apply { metrics = "ввод выключен\nраспознавание 0.150 с на 1 с звука" }, "debug")
 
