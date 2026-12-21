@@ -58,8 +58,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The app's screens as in the mockups of 28.11: Главная, live translation (with the menu of the answering
- * machine), История and one call, Настройки, the first run, and the old control panel as «Для отладки».
+ * The app's screens: the cards of what is said nearby ([CardsScreen]), a call's live translation (with the
+ * menu of the answering machine), the history and one call, the settings, the packs, the call set-up and «Для отладки».
  */
 @Composable
 fun TirgumApp(state: AppState, actions: AppActions, start: String = "home") {
@@ -68,7 +68,9 @@ fun TirgumApp(state: AppState, actions: AppActions, start: String = "home") {
         val top = stack.last()
         fun go(route: String) {
             stack = when (route) {
-                "home", "history", "settings" -> listOf(route)
+                "home" -> listOf(route)
+                // the live screen is a call's; what is said nearby is translated on the first page
+                "live" -> if (state.session?.kind == "call" || state.lastCall != null) stack.filter { it != "live" } + route else listOf("home")
                 // a call's transcript at its end takes the live screen's place: back goes where the call began
                 else -> if (route.startsWith("call:") && (stack.last() == "live" || stack.last() == "menu"))
                     stack.dropLastWhile { it == "live" || it == "menu" }.ifEmpty { listOf("home") } + route
@@ -88,100 +90,27 @@ fun TirgumApp(state: AppState, actions: AppActions, start: String = "home") {
         var seenStart by rememberSaveable { mutableStateOf(state.session?.startMs) }
         LaunchedEffect(state.session?.startMs) {
             val at = state.session?.startMs
-            if (at != null && at != seenStart && top != "live" && top != "menu" && top != "lab") go("live")   // the sound lab keeps its own screen
+            if (at != null && at != seenStart && state.session?.kind == "call" && top != "live" && top != "menu" && top != "lab") go("live")   // the sound lab keeps its own screen
             seenStart = at
         }
         val p = LocalPalette.current
         Box(Modifier.fillMaxSize().background(p.bg)) {
             when {
-                top == "home" -> HomeScreen(state, actions, ::go)
+                top == "home" -> CardsScreen(state, actions, ::go)
                 top == "live" -> LiveScreen(state, actions, ::go, ::back)
                 top == "menu" -> MenuScreen(state, actions, ::back)
                 top == "mac" -> MacScreen(state, actions, ::go, ::back)
                 top == "lab" -> LabScreen(state, actions, ::go, ::back)
                 top == "mics" -> MicScreen(state, actions, ::back)
-                top == "history" -> HistoryScreen(state, actions, ::go)
+                top == "history" -> HistoryScreen(state, actions, ::go, ::back)
                 top.startsWith("call:") -> CallScreen(state, actions, top.removePrefix("call:"), ::back)
-                top == "settings" -> SettingsScreen(state, actions, ::go)
+                top == "settings" -> SettingsScreen(state, actions, ::go, ::back)
                 top.startsWith("settings/") -> SettingsPage(state, actions, top.removePrefix("settings/"), ::go, ::back)
                 top == "packs" -> PacksScreen(state, actions, ::back)
                 top == "setup" -> SetupScreen(state, actions, ::back)
                 top == "debug" -> DebugScreen(state, actions, ::back)
             }
         }
-    }
-}
-
-// ---------------------------------------------------------------- Главная
-
-@Composable
-fun HomeScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
-    val p = LocalPalette.current
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Header("Tirgum")
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Spacer(Modifier.height(4.dp))
-            val s = state.session
-            if (s != null) {
-                BoxCard(color = p.primaryBox, shape = RoundedCornerShape(24.dp), padding = PaddingValues(18.dp), gap = 14.dp) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.size(40.dp).clip(CircleShape).background(p.primary), contentAlignment = Alignment.Center) {
-                            Ico(if (s.kind == "call") Icons.Ears else Icons.Mic, p.onPrimary, 22.dp)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            T(if (s.kind == "call") "Идёт перевод звонка" else "Идёт перевод с микрофона", 18.sp, p.onPrimaryBox, FontWeight.Medium, 24.sp)
-                            T(duration(state.elapsed), 14.sp, p.onPrimaryBox, line = 20.sp)
-                        }
-                    }
-                    Btn("Открыть перевод", Modifier.fillMaxWidth(), minHeight = 48.dp) { go("live") }
-                }
-            } else if (state.ready) {
-                // One line (the old card took half the screen). 0.53.0: no autostart; a call is
-                // translated when it is answered with the floating «Ответить с Тиргум» (or «Перевести» during a call)
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.primaryBox)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.size(28.dp).clip(CircleShape).background(p.primary), contentAlignment = Alignment.Center) {
-                        Ico(Icons.Check, p.onPrimary, 16.dp)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        T("Готов к звонку", 16.sp, p.onPrimaryBox, FontWeight.Medium, 22.sp)
-                        T("Перевод — если ответить кнопкой «Ответить с Тиргум»", 13.sp, p.onPrimaryBox, line = 18.sp)
-                    }
-                }
-            } else {
-                Notice("Не всё готово к звонку") {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        for (line in missing(state)) T("• $line", 14.sp, p.onWarn, line = 20.sp)
-                    }
-                    Pill("Проверить и настроить", filled = true, onWarn = true) { go("setup") }
-                }
-            }
-            // the Mac recognizes and translates, or the phone itself (T-790)
-            if (state.macMode) Btn(if (state.place == "phone") "📱 Перевод на телефоне" else "💻 Перевод на Маке", Modifier.fillMaxWidth(), minHeight = 48.dp) { go("mac") }
-            if (state.place == "phone") PhoneModeCard(state, actions, go)
-            if (s == null) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Btn("Переводить с микрофона", Modifier.fillMaxWidth(), icon = Icons.Mic) { if (state.micAllowed) actions.startMic() else actions.requestMic() }
-                    T("Для разговора рядом: врач, магазин, собрание", 13.sp, p.muted, line = 18.sp, align = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth())
-                }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    T("Последние звонки", 16.sp, weight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    if (state.history.isNotEmpty()) Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp))
-                        .clickable { go("history") }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                        T("Все", 14.sp, p.primary, FontWeight.Medium)
-                    }
-                }
-                if (state.history.isEmpty()) T("Пока пусто. Здесь будут звонки с переводом.", 14.sp, p.muted, line = 20.sp)
-                for (h in state.history.take(3)) HistoryRow(h, actions, short = true) { go("call:${h.id}") }
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-        BottomNav("home", go)
     }
 }
 
@@ -249,7 +178,7 @@ fun day(ms: Long, short: Boolean = false): String {
 }
 
 @Composable
-fun HistoryScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
+fun HistoryScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back: () -> Unit) {
     val p = LocalPalette.current
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("all") }
@@ -259,7 +188,7 @@ fun HistoryScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
             (actions.nameOf(h) ?: "").contains(query, true))
     }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Header("История")
+        Header("История", back = back)
         Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp)).background(p.surfaceHigh)
             .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Ico(Icons.Search, p.muted, 20.dp)
@@ -294,9 +223,8 @@ fun HistoryScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
                 }
                 item(key = h.id) { HistoryRow(h, actions, short = false) { go("call:${h.id}") } }
             }
-            item { Spacer(Modifier.height(16.dp)) }
+            item { Spacer(Modifier.navigationBarsPadding().height(16.dp)) }
         }
-        BottomNav("history", go)
     }
 }
 
@@ -311,19 +239,20 @@ private val SECTIONS = listOf(
 
 /** The first page: one row per section, with what is in it now. */
 @Composable
-fun SettingsScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
+fun SettingsScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back: () -> Unit) {
     val p = LocalPalette.current
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Header("Настройки")
+        Header("Настройки", back = back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            SectionRow(Icons.Clock, "История", "Прошлые разговоры и звонки") { go("history") }
             for ((route, icon, title) in SECTIONS) SectionRow(icon, title, sectionHint(state, route)) { go("settings/$route") }
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = p.outlineSoft)
             SectionRow(Icons.Download, stringResource(R.string.packs_title), stringResource(if (state.exactReady) R.string.packs_hint_full else if (state.phoneReady) R.string.packs_hint_standard else R.string.packs_hint_none)) { go("packs") }
             SectionRow(Icons.Lock, "Проверить разрешения", "Микрофон, звук звонка, панель, уведомления") { go("setup") }
+            if (state.macMode) SectionRow(Icons.Translate, "Где переводить", if (state.place == "phone") "📱 На телефоне" else "💻 На Маке") { go("mac") }
             if (state.macMode) SectionRow(Icons.Gear, "Для отладки", "Связь с Маком, память, меню звонка") { go("debug") }
             T("Версия ${state.version}", 12.sp, p.muted, modifier = Modifier.padding(16.dp))
         }
-        BottomNav("settings", go)
     }
 }
 

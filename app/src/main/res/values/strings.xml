@@ -80,4 +80,25 @@
     <string name="packs_hint_none">✕ Not downloaded</string>
     <string name="packs_hint_standard">✓ Standard</string>
     <string name="packs_hint_full">✓ Full</string>
+    <string name="settings">Settings</string>
+    <string name="status_off">○ Not listening</string>
+    <string name="status_listening">● Listening</string>
+    <string name="status_paused">⏸ Paused</string>
+    <string name="status_loading">⋯ Getting ready</string>
+    <string name="status_broken">✕ Translation is not running</string>
+    <string name="status_call">● Translating a call</string>
+    <string name="status_phone">on the phone · no internet</string>
+    <string name="status_mac">on the Mac</string>
+    <string name="cards_empty">Tap Listen. Each Hebrew phrase nearby becomes a card with its Russian translation.</string>
+    <string name="cards_waiting">Cards will come as soon as somebody speaks.</string>
+    <string name="cards_need_pack">First download a translation pack.</string>
+    <string name="cards_call_open">Open the call</string>
+    <string name="card_draft">⋯ draft</string>
+    <string name="card_done">✓ done</string>
+    <string name="to_last">To the last phrase</string>
+    <string name="listen_start">▶ Listen</string>
+    <string name="listen_pause">⏸ Pause</string>
+    <string name="listen_go_on">▶ Continue</string>
+    <string name="listen_end">⏹ Finish</string>
+    <string name="report_title">Report a problem</string>
 </resources>

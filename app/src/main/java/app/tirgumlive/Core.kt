@@ -711,7 +711,7 @@ class Core(private val app: Application) : AppActions {
         // the same object set again is no change to the list: the call's screen would keep the old lines
         state.historyVersion++
         // a call's transcript opens by itself when it ends
-        if (s.kind == "call" && state.lastCall == s.id) { state.lastCall = null; state.route = "call:${s.id}" }
+        if (s.kind == "call" && state.lastCall == s.id) { state.lastCall = null; state.cards.clear(); state.route = "call:${s.id}" }
     }
 
     override fun togglePause() {

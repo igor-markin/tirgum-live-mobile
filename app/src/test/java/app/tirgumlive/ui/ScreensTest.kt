@@ -114,9 +114,57 @@ class ScreensTest {
         File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    @Test fun home() { shot("home", ready(), "home"); rule.onNodeWithText("Готов к звонку").assertExists() }
-    @Test fun homeDark() = shot("home-dark", ready(), "home", dark = true)
-    @Test fun homeNotReady() { shot("home-notready", firstRun(), "home"); rule.onNodeWithText("Не всё готово к звонку").assertExists() }
+    private fun nearby() = ready().apply {
+        phoneReady = true; exactReady = true; exactRam = true; phoneMode = "exact"
+        session = SessionUi("mic", "Микрофон", now - 40_000, "микрофон")
+        cards += CardUi(1, "קחו מספר וחכו, יקראו לכם".split(' '), 5, "Возьмите талон и подождите, вас вызовут.", side = "mic", final = true)
+        cards += CardUi(2, "הרופא יקבל אתכם בעוד רבע שעה".split(' '), 6, "Врач примет вас через пятнадцать минут.", side = "mic", final = true)
+        cards += CardUi(3, "תביאו בבקשה את ההפניה".split(' '), 4, "Принесите, пожалуйста, направление", side = "mic")
+    }
+
+    /** The first page: mode, status, cards with their words, three buttons. */
+    @Test fun cards() {
+        val got = mutableListOf<String>()
+        val acts = object : AppActions by actions {
+            override fun togglePause() { got += "pause" }
+            override fun stopSession() { got += "stop" }
+            override fun startMic() { got += "start" }
+        }
+        val state = nearby()
+        rule.setContent { Frame(false, 1f) { TirgumApp(state, acts, "home") } }
+        rule.waitForIdle(); save("cards")
+        rule.onNodeWithText("✓ 🎯 Точный").assertExists()
+        rule.onNodeWithText("⋯ черновик").assertExists()
+        rule.onAllNodesWithText("✓ готово").assertCountEquals(2)
+        rule.onNodeWithText("קחו מספר וחכו, יקראו לכם").assertExists()
+        rule.onNodeWithText("⏸ Пауза").performClick()
+        state.session = state.session!!.copy(paused = true)
+        rule.waitForIdle(); save("cards-paused")
+        rule.onNodeWithText("⏸ Пауза · на телефоне · без интернета").assertExists()
+        rule.onNodeWithText("▶ Продолжить").performClick()
+        rule.onNodeWithText("⏹ Закончить").performClick()
+        state.session = null
+        rule.waitForIdle()
+        rule.onNodeWithText("○ Не слушаю · на телефоне · без интернета").assertExists()
+        rule.onNodeWithText("▶ Слушать").performClick()
+        assertEquals(listOf("pause", "pause", "stop", "start"), got)
+    }
+    @Test fun cardsDark() = shot("cards-dark", nearby(), "home", dark = true)
+    @Test fun cardsXl() = shot("cards-xl", nearby(), "home", font = 2f)
+    @Test fun cardsEmpty() { shot("cards-empty", ready().apply { phoneReady = true }, "home"); rule.onNodeWithText("Нажми «Слушать»", substring = true).assertExists() }
+    @Test fun cardsWithoutPack() {
+        shot("cards-nopack", AppState(), "home")
+        rule.onNodeWithText("Открыть пакеты").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("⚡ Стандартный · 69 МБ").assertExists()
+    }
+    @Test fun aCallOpensFromTheFirstPage() {
+        shot("cards-call", inCall(), "home")
+        rule.onNodeWithText("Перевожу звонок", substring = true).assertExists()
+        rule.onAllNodesWithText("Открыть звонок")[0].performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Завершить").assertExists()
+    }
     /** 16.12: one row of signs and words (Mac, other side, menu); the last phrase big; two buttons below. */
     @Test fun live() {
         shot("live", inCall(), "live")
@@ -459,7 +507,7 @@ class ScreensTest {
         rule.setContent { Frame(false, 1f) { TirgumApp(firstRun(), acts, "setup") } }
         rule.onNodeWithContentDescription("Назад").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Не всё готово к звонку").assertExists()
+        rule.onNodeWithText("Сначала скачай пакет перевода.").assertExists()
     }
     @Test fun setupDoneGoesHome() {
         val got = mutableListOf<String>()
@@ -468,7 +516,7 @@ class ScreensTest {
         rule.onNodeWithText("Готово").performClick()
         rule.waitForIdle()
         assertEquals(listOf("done"), got)
-        rule.onNodeWithText("Не всё готово к звонку").assertExists()
+        rule.onNodeWithText("Сначала скачай пакет перевода.").assertExists()
     }
     @Test fun setupDark() = shot("setup-dark", firstRun(), "setup", dark = true)
     @Test fun debug() = shot("debug", ready().apply { metrics = "ввод выключен\nраспознавание 0.150 с на 1 с звука" }, "debug")
