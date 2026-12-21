@@ -39,7 +39,7 @@ android {
         versionName = "0.57.0"
         // the phone is arm64
         ndk { abiFilters += listOf("arm64-v8a") }
-        manifestPlaceholders["appLabel"] = (project.findProperty("idSuffix") as String?)?.let { "Tirgum$it" } ?: "@string/app_name"
+        manifestPlaceholders["appLabel"] = (project.findProperty("idSuffix") as String?)?.let { "Tirgum$it" } ?: "Тиргум"
         // -PidSuffix=.trial: a second app beside the owner's, for PhoneReplayTest on the phone
         (project.findProperty("idSuffix") as String?)?.let { applicationIdSuffix = it }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
