@@ -46,7 +46,7 @@ class ScreensTest {
     private val now = System.currentTimeMillis()
 
     private val call = History.Session("20261128-105200", "call", now - 3_600_000, now - 3_600_000 + 134_000).apply {
-        lines += History.Line(1, "other", 16.0, "מכבי דנט, שלום המרפאות והמוקד סגורים כעת", "«Маккаби Дент», здравствуйте. Клиники и центр сейчас закрыты.", true)
+        lines += History.Line(1, "other", 16.0, "לוטם דנט, שלום המרפאות והמוקד סגורים כעת", "«Лотем Дент», здравствуйте. Клиники и центр сейчас закрыты.", true)
         lines += History.Line(2, "other", 20.0, "מועדי פעילות המוקד הינם בימים א' עד ה'", "Центр работает с воскресенья по четверг с 8:00 до 20:00.", true)
         lines += History.Line(100_001, "me", 80.0, "שלום, אני רוצה לקבוע תור לרופא שיניים", "Здравствуйте, я хочу записаться к стоматологу.", true)
         presses += History.Press('5', "Получить ссылку на приложение", 58.0)
@@ -57,7 +57,7 @@ class ScreensTest {
     }
 
     private val actions = object : AppActions {
-        override fun nameOf(s: History.Session) = if (s.kind == "mic") "Микрофон" else "Маккаби Дент"
+        override fun nameOf(s: History.Session) = if (s.kind == "mic") "Микрофон" else "Лотем Дент"
         override fun knob(name: String) = mapOf("deadline" to "3.0", "pause" to "0.8", "weekdays" to "true", "lang" to "he",
             "other" to "f")[name] ?: "true"
     }
@@ -71,11 +71,11 @@ class ScreensTest {
     }
 
     private fun inCall() = ready().apply {
-        session = SessionUi("call", "Маккаби Дент", now - 72_000, "звонок, голос собеседника")
+        session = SessionUi("call", "Лотем Дент", now - 72_000, "звонок, голос собеседника")
         elapsed = 72
-        cards += CardUi(1, "מכבי דנט שלום, המרפאות והמוקד סגורים כעת".split(' '), 7, "«Маккаби Дент», здравствуйте. Клиники и центр сейчас закрыты.", at = 16.0, final = true)
+        cards += CardUi(1, "לוטם דנט שלום, המרפאות והמוקד סגורים כעת".split(' '), 7, "«Лотем Дент», здравствуйте. Клиники и центр сейчас закрыты.", at = 16.0, final = true)
         cards += CardUi(2, "מועדי פעילות המוקד הינם בימים א' עד ה'".split(' '), 8, "Центр работает с воскресенья по четверг с 8:00 до 20:00.", at = 20.0, final = true)
-        cards += CardUi(3, "לקבלת קישור להורדת אפליקציית מכבי דנט למכשיר".split(' '), 4, "Для получения ссылки на загрузку приложения…", open = true, at = 50.0)
+        cards += CardUi(3, "לקבלת קישור להורדת אפליקציית לוטם דנט למכשיר".split(' '), 4, "Для получения ссылки на загрузку приложения…", open = true, at = 50.0)
         menu += MenuItemUi('1', "Клиники Рамат-Ган", "למרפאת רמת גן", false)
         menu += MenuItemUi('2', "Клиники Хайфа", "למרפאת חיפה", false)
         menu += MenuItemUi('3', "Самостоятельные действия без необходимости…", "כפעולות עצמאיות ללא צורך בהמתנות נציג", false)
@@ -118,8 +118,8 @@ class ScreensTest {
     /** 16.12: one row of signs and words (Mac, other side, menu); the last phrase big; two buttons below. */
     @Test fun live() {
         shot("live", inCall(), "live")
-        rule.onNodeWithText("Маккаби Дент · ", substring = true).assertExists()
-        rule.onNodeWithText("МАККАБИ ДЕНТ · 0:16", substring = true).assertExists()
+        rule.onNodeWithText("Лотем Дент · ", substring = true).assertExists()
+        rule.onNodeWithText("ЛОТЕМ ДЕНТ · 0:16", substring = true).assertExists()
         rule.onNodeWithText("Запись").assertDoesNotExist()
         rule.onNodeWithText("Мак выкл.").assertExists()
         rule.onNodeWithText("Авто").assertExists()
@@ -227,7 +227,7 @@ class ScreensTest {
         rule.onNodeWithText("К последней фразе").assertDoesNotExist()   // back at the end by hand: following again
     }
     /**
-     * The other side's gender for the Mac, a sign and a word: a call starts on auto (16.12), the sign shows whom the Mac
+     * The other side's gender for the Mac, a sign and a word: a call starts on auto, the sign shows whom the Mac
      * hears, a tap goes to the actions.
      */
     @Test fun otherGender() {
@@ -285,7 +285,7 @@ class ScreensTest {
     /** After the call: 💾 Сохранить, 📤 Отправить, ✅ Готово. */
     /** 17.12: a call with nothing heard ends on one «Готово»; no «Сохранить · Отправить» (a call with words opens its transcript). */
     @Test fun afterCall() {
-        val st = inCall().apply { session = null; lastCall = call.id; lastTitle = "Маккаби Дент" }
+        val st = inCall().apply { session = null; lastCall = call.id; lastTitle = "Лотем Дент" }
         rule.setContent { Frame(false, 1f) { HebrewLiveApp(st, actions, "live") } }
         rule.waitForIdle()
         save("live-after")
@@ -327,8 +327,8 @@ class ScreensTest {
     @Test fun liveXl() = shot("live-xl", inCall(), "live", font = 2f)
     /** 0.13: a menu with Russian and English in it, and a card in Russian. */
     private fun languages() = ready().apply {
-        session = SessionUi("call", "Маккаби", System.currentTimeMillis() - 95_000, input = "звонок, голос собеседника")
-        cards += CardUi(1, "וברוכים הבאים למוקד מכבי ללא הפסקה.".split(' '), 6, "Добро пожаловать в центр «Маккаби» без перерыва.", at = 0.7, final = true)
+        session = SessionUi("call", "Лотем", System.currentTimeMillis() - 95_000, input = "звонок, голос собеседника")
+        cards += CardUi(1, "וברוכים הבאים למוקד לוטם ללא הפסקה.".split(' '), 6, "Добро пожаловать в центр «Лотем» без перерыва.", at = 0.7, final = true)
         cards += CardUi(2, "ללכד מאה בלורת אל-ערבייה".split(' '), 4, "Для обслуживания на русском языке, пожалуйста, нажмите три.", at = 6.2,
             final = true, lang = "ru", speech = listOf(SpeechUi("ru", "Для обслуживания на русском языке, пожалуйста, нажмите три.", null)))
         cards += CardUi(3, "פור סרוויס באנגלית פרספור".split(' '), 4, "Для обслуживания на английском нажмите 4.", at = 13.4,
@@ -336,7 +336,7 @@ class ScreensTest {
         cards += CardUi(4, "המערכת ממתינה לבחירתכם, בשירות בשפה העברית, אנא הקישו אחת".split(' '), 9, "Система ждёт вашего выбора. Для обслуживания на иврите нажмите 1.",
             at = 24.1, final = true, speech = listOf(SpeechUi("ru", "Пожалуйста, нажмите три.", null)))
     }
-    @Test fun liveLanguages() { shot("live-languages", languages(), "live"); rule.onNodeWithText("МАККАБИ · 0:13 · ПО-АНГЛИЙСКИ").assertExists() }
+    @Test fun liveLanguages() { shot("live-languages", languages(), "live"); rule.onNodeWithText("ЛОТЕМ · 0:13 · ПО-АНГЛИЙСКИ").assertExists() }
     /** 0.38.0: the phone has no models of its own: «Для отладки» has the memory, not the space and packs of models. */
     @Test fun debugHasMemoryNoModels() {
         shot("debug-memory", languages().apply { session = null }, "debug")
@@ -379,10 +379,10 @@ class ScreensTest {
     @Test fun settingsDark() = shot("settings-dark", ready(), "settings", dark = true)
     @Test fun settingsCalls() {
         shot("settings-calls", ready(), "settings/calls")
-        // 0.53.0 (Igor 18.12): no autostart; the floating «Ответить с Тиргум» decides
+        // 0.53.0: no autostart; the floating «Ответить с Тиргум» decides
         rule.onNodeWithText("Автозапуск на звонке").assertDoesNotExist()
         rule.onNodeWithText("Ответить с Тиргум", substring = true).assertExists()
-        // 10.12 (Igor): the app is text only: nothing about my voice in a call; how the translation speaks to me stays
+        // 10.12: the app is text only: nothing about my voice in a call; how the translation speaks to me stays
         for (t in listOf("Я говорю как", "Сказать себе")) rule.onNodeWithText(t).assertDoesNotExist()
         // 0.38.0: the Mac translates, the phone's gender of address went with the phone's translator
         rule.onNodeWithText("Ко мне обращаются как").assertDoesNotExist()
@@ -399,7 +399,7 @@ class ScreensTest {
     /** The journal: one tap to Downloads. */
     @Test fun settingsJournal() {
         shot("settings-journal", ready().apply { logLine = "" }, "settings/log")
-        // three in one row (Igor 06.12)
+        // three in one row
         val y = listOf("Сохранить", "Отправить", "Очистить").map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }
         assertEquals(1, y.distinct().size)
     }
@@ -423,7 +423,7 @@ class ScreensTest {
     }
     @Test fun settingsXl() = shot("settings-xl", ready(), "settings", font = 2f)
     @Test fun setup() { shot("setup", firstRun(), "setup"); rule.onNodeWithText("Ты говоришь как").assertDoesNotExist(); rule.onNodeWithText("Открыть Shizuku").assertExists(); rule.onNodeWithText("Пробный звонок", substring = true).assertDoesNotExist() }
-    /** 0.20.2 (Igor 06.12): the first run opens on setup alone; back and «Готово» go home instead of nowhere. */
+    /** 0.20.2: the first run opens on setup alone; back and «Готово» go home instead of nowhere. */
     @Test fun firstSetupGoesBack() {
         val got = mutableListOf<String>()
         val acts = object : AppActions by actions { override fun setupDone() { got += "done" } }

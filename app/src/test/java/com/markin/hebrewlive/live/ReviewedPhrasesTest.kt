@@ -5,10 +5,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The log review of 07.12 (log-review-2026-12-07.md), П1–П23 without П12, Igor's yes 07.12: each fix on the exact phrase
+ * The log review (the journals), П1–П23 without П12: each fix on the exact phrase
  * of the journal, and that the words around it stay.
  */
-class LogReview1207Test {
+class ReviewedPhrasesTest {
     private fun menu(he: String) = MenuWords.fix(he)
     private fun heard(he: String) = LiveText.heardFix(he)
 
@@ -67,8 +67,8 @@ class LogReview1207Test {
     @Test fun p11() = assertEquals("פנייה למרפאה, הצטרפות לרשימת המתנה, צפייה בתורים ועוד",
         heard("פנייה למרפאה, הצטרפות ענק, טורים ועוד"))
 
-    @Test fun p13() = assertEquals("רוצים לחסוך זמן בלי להמתין על הקו באפליקציית מכבי דנט",
-        heard("רוצים לחנות מענות לי להתנצל באפליקציית מכבי דנט"))
+    @Test fun p13() = assertEquals("רוצים לחסוך זמן בלי להמתין על הקו באפליקציית לוטם דנט",
+        heard("רוצים לחנות מענות לי להתנצל באפליקציית לוטם דנט"))
 
     @Test fun p14() = assertEquals("תוכלו לבצע מגוון פעולות במהירות ובקלות", heard("תוכלו לבצעות במיקוד ובקלות"))
 

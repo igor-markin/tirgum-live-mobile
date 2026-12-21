@@ -95,7 +95,7 @@ class CallWatch : InCallService() {
             i.setMuted(on)
             return true
         }
-        // Not `calls`: inside the service that name is InCallService.getCalls(), an unmodifiable list (Pixel 28.11 crash).
+        // Not `calls`: inside the service that name is InCallService.getCalls(), an unmodifiable list (measured on a Pixel).
         private val followed = CopyOnWriteArrayList<Call>()
 
         private fun stateOf(c: Call): Int = c.details.state
@@ -127,8 +127,7 @@ class CallWatch : InCallService() {
         }
 
         /**
-         * The other side as the phone knows it (10.12, Igor: «вместо собеседник пиши имя из контактов если записано или
-         * номер»): the contact's name Telecom gives (no contacts permission needed), else the number; null without a
+         * The other side as the phone knows it: the contact's name Telecom gives (no contacts permission needed), else the number; null without a
          * Telecom call (WhatsApp and other apps).
          */
         val who: String? get() {
@@ -139,7 +138,7 @@ class CallWatch : InCallService() {
                 ?: d.handle?.schemeSpecificPart?.takeIf { it.isNotBlank() }
         }
 
-        /** Ends the phone call (the app's own «Завершить», 17.12); false when Telecom has given us none. */
+        /** Ends the phone call (the app's own «Завершить»); false when Telecom has given us none. */
         fun hangUp(): Boolean {
             val c = followed.firstOrNull { stateOf(it) != Call.STATE_DISCONNECTED } ?: return false
             c.disconnect()

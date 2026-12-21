@@ -8,14 +8,14 @@ import java.nio.file.Files
 class HistoryTest {
     @Test fun roundTrip() {
         val s = History.Session("20261128-105200", "call", 1_000L, 135_000L)
-        s.lines += History.Line(1, "other", 16.0, "מכבי דנט שלום", "«Маккаби Дент», здравствуйте.", true)
+        s.lines += History.Line(1, "other", 16.0, "לוטם דנט שלום", "«Лотем Дент», здравствуйте.", true)
         s.lines += History.Line(100_000, "me", 80.0, "שלום", "Здравствуйте.", true)
         s.presses += History.Press('5', "Ссылка на приложение", 58.0)
         val back = History.Session.fromJson(JSONObject(s.toJson().toString()))
         assertEquals(s.lines, back.lines)
         assertEquals(s.presses, back.presses)
         assertEquals(134L, back.seconds)
-        assertEquals("«Маккаби Дент», здравствуйте.", back.summary)
+        assertEquals("«Лотем Дент», здравствуйте.", back.summary)
     }
 
     @Test fun storeKeepsAndDeletes() {

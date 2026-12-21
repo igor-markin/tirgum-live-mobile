@@ -9,7 +9,7 @@ interface RawModel {
      */
     fun chunk(text: String, forced: String, close: Boolean, upto: Int?, from: String, to: String): String?
     /**
-     * The same call for the final text of a sentence (Igor 10.12: «Черновик мини модель. Чистовик модель побольше»): the
+     * The same call for the final text of a sentence: the
      * bigger Hebrew model when it is loaded, else the draft's. The default is the draft's.
      */
     fun finalChunk(text: String, forced: String, close: Boolean, upto: Int?, from: String, to: String): String? =
@@ -50,7 +50,7 @@ class ClauseMt(private val model: RawModel, private val trace: (Map<String, Any?
                  why: String = "", frontier: Int? = null, upto: Int? = null, from: String = "he", final: Boolean = false): ClauseResult {
         // English (0.25.0): straight to Russian; the Hebrew rules (dictated digits, greetings, genders) are Hebrew's
         if (from != "he") return run(text, forced, close, maxNew, why, upto, from, "ru")
-        // A dictated number (a phone, a card, a code): digits as heard, not the translator's guess (Pixel 28.11: a model
+        // A dictated number (a phone, a card, a code): digits as heard, not the translator's guess (measured on a Pixel: a model
         // changed and dropped digits of a dictated number).
         LiveText.dictatedDigits(text)?.let { digits ->
             val shown = words(forced)

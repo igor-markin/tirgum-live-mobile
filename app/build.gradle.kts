@@ -34,7 +34,7 @@ android {
         // -PidSuffix=.trial: a second app beside the owner's, for PhoneReplayTest on the phone
         (project.findProperty("idSuffix") as String?)?.let { applicationIdSuffix = it }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // T-737: the Mac's address on the tailnet (wss://<mac>.<tailnet>.ts.net:8770/ws), from -PmacUrl=…
+        // the Mac's address on the tailnet (wss://<mac>.<tailnet>.ts.net:8770/ws), from -PmacUrl=…
         // kept out of the repository, editable on the screen
         buildConfigField("String", "MAC_URL", "\"" + ((project.findProperty("macUrl") as String?) ?: "") + "\"")
         externalNativeBuild {
@@ -117,7 +117,7 @@ dependencies {
     // Call audio through Shizuku (Shizuku Next on the phone): the shell user may record a call.
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
-    // T-737: the WebSocket to the Tirgum core on the Mac
+    // the WebSocket to the Tirgum core on the Mac
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // The screen: Jetpack Compose with Material 3.
     implementation(platform("androidx.compose:compose-bom:2025.12.01"))

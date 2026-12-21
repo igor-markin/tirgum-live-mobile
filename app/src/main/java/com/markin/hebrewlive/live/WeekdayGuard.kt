@@ -16,7 +16,7 @@ object WeekdayGuard {
         "א" to "sun", "ב" to "mon", "ג" to "tue", "ד" to "wed", "ה" to "thu", "ו" to "fri",
     )
     // «ימי» too, which the desktop lacks: «בימי שישי» (on Fridays) was no day, so the one «שבת» after it paired with
-    // «в пятницу» and turned it into «в субботу» (Maccabi Dent call replay, 27.11).
+    // «в пятницу» and turned it into «в субботу» (a phone menu).
     private val HE_DAY_WORD = setOf("יום", "ימים", "ימי")
     private val HE_RANGE = setOf("עד", "ועד", "עד-", "-", "–")
     private const val PREFIXES = "ובלמהכש"
@@ -76,7 +76,7 @@ object WeekdayGuard {
         return null
     }
 
-    /** «בימין» is how the recognizer hears «בימים» («בימין א' עד ה'», Maccabi Dent, 30.11); «ימין» is also «right», so it
+    /** «בימין» is how the recognizer hears «בימים» («בימין א' עד ה'», Maccabi Dent); «ימין» is also «right», so it
      *  counts only before a letter day with its geresh. */
     private fun isMisheardDays(token: String): Boolean {
         val b = bare(token)

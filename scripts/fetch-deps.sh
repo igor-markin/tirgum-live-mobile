@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # Firefox's translator engine, v0.6.0 (inference/BERGAMOT_VERSION), from the live repository mozilla/translations
-# (Igor 06.12: «Сборка версии 3.0 от июня 2025, это v0.6.0 из живого репозитория mozilla/translations»); before
+# Before
 # 0.24 it was browsermt/bergamot-translator 9271618 of 12.05.2024. Built for arm64 Android with ruy for the int8 GEMM.
 TRANSLATIONS_COMMIT=69c16b73f5e907466799d79e14b8df2241479c41
 SHERPA_AAR=sherpa-onnx-2.0.3.aar
@@ -36,7 +36,7 @@ if [ "$(git -C $TR rev-parse HEAD 2>/dev/null || true)" != "$TRANSLATIONS_COMMIT
     done
 fi
 # Patches over the engine, as in Tirgum (igor-markin/offline-translator): ruy-threads gives each matrix multiply the
-# cores of «Ядер для перевода» (08.12); sentencepiece-clang21 lets a Mac's clang 21 build it. Applied once.
+# cores of «Ядер для перевода»; sentencepiece-clang21 lets a Mac's clang 21 build it. Applied once.
 for p in scripts/patches/*.patch; do
     if git -C $TR apply --reverse --check "$PWD/$p" 2>/dev/null; then continue; fi
     git -C $TR apply "$PWD/$p"

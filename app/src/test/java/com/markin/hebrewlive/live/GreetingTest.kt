@@ -4,40 +4,40 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class GreetingTest {
-    @Test fun nameThenShalom() = assertEquals("מכבי דנט, שלום המרפאות סגורות", LiveText.greetingComma("מכבי דנט שלום המרפאות סגורות"))
-    @Test fun alreadyMarked() = assertEquals("מכבי דנט, שלום", LiveText.greetingComma("מכבי דנט, שלום"))
+    @Test fun nameThenShalom() = assertEquals("לוטם דנט, שלום המרפאות סגורות", LiveText.greetingComma("לוטם דנט שלום המרפאות סגורות"))
+    @Test fun alreadyMarked() = assertEquals("לוטם דנט, שלום", LiveText.greetingComma("לוטם דנט, שלום"))
     @Test fun shalomFirst() = assertEquals("שלום מה שלומך", LiveText.greetingComma("שלום מה שלומך"))
     @Test fun farIntoTheSentence() = assertEquals("אני רוצה לדבר איתך על שלום עכשיו",
         LiveText.greetingComma("אני רוצה לדבר איתך על שלום עכשיו"))
 
-    // Issue #6, call 29.11 12:27 on 0.16.2: «מכבי, שלום, אני איה.»
+    // «לוטם, שלום, אני דנה.»
     private fun greeted(he: String, ru: String) = LiveText.greetingWords(he, ru.split(" ")).joinToString(" ")
 
-    @Test fun peaceBecomesHello() = assertEquals("Маккаби, здравствуйте, я Ая.", greeted("מכבי, שלום, אני איה.", "Маккаби, мир, я Ая."))
+    @Test fun peaceBecomesHello() = assertEquals("Лотем, здравствуйте, я Дана.", greeted("לוטם, שלום, אני דנה.", "Лотем, мир, я Дана."))
     @Test fun goodbyeBecomesHello() =
-        assertEquals("Маккаби, здравствуйте, я Ая.", greeted("מכבי, שלום, אני איה.", "Маккаби, до свидания, я Ая."))
+        assertEquals("Лотем, здравствуйте, я Дана.", greeted("לוטם, שלום, אני דנה.", "Лотем, до свидания, я Дана."))
     @Test fun kazakhBecomesHello() =
-        assertEquals("Маккаби, здравствуйте, это Я.", greeted("מכבי, שלום, אני איה.", "Маккаби, Сәлем, это Я."))
-    @Test fun capitalGoodbye() = assertEquals("Здравствуйте, это Ая.", greeted("שלום, אני איה.", "До свидания, это Ая."))
+        assertEquals("Лотем, здравствуйте, это Я.", greeted("לוטם, שלום, אני דנה.", "Лотем, Сәлем, это Я."))
+    @Test fun capitalGoodbye() = assertEquals("Здравствуйте, это Дана.", greeted("שלום, אני דנה.", "До свидания, это Дана."))
     @Test fun realGoodbyeStays() =
         assertEquals("Спасибо, до свидания.", greeted("תודה שלום ולהתראות", "Спасибо, до свидания."))
-    @Test fun helloStays() = assertEquals("Маккаби, здравствуйте.", greeted("מכבי שלום", "Маккаби, здравствуйте."))
+    @Test fun helloStays() = assertEquals("Лотем, здравствуйте.", greeted("לוטם שלום", "Лотем, здравствуйте."))
     @Test fun shalomLateIsNotLookedAt() =
         assertEquals("Я хочу поговорить с тобой о мире, мир.", greeted("אני רוצה לדבר איתך על שלום עכשיו", "Я хочу поговорить с тобой о мире, мир."))
 
-    /** Call *6300, 30.11. */
+    /** Call a phone menu. */
     @Test fun privet() {
-        assertEquals("Маккабидент, здравствуйте, поликлиника и контактный центр закрыты.",
-            greeted("מכבי דנט שלום, המרפאות והמוקד סגורים כעת", "Маккабидент, привет, поликлиника и контактный центр закрыты."))
-        assertEquals("Здравствуйте и добро пожаловать в Маккабидент.",
-            greeted("שלום וברוכים הבאים למכבי דנט", "Приветствие и добро пожаловать в Маккабидент."))
+        assertEquals("Лотемдент, здравствуйте, поликлиника и контактный центр закрыты.",
+            greeted("לוטם דנט שלום, המרפאות והמוקד סגורים כעת", "Лотемдент, привет, поликлиника и контактный центр закрыты."))
+        assertEquals("Здравствуйте и добро пожаловать в Лотемдент.",
+            greeted("שלום וברוכים הבאים ללוטם דנט", "Приветствие и добро пожаловать в Лотемдент."))
         assertEquals("Привет", greeted("מה נשמע", "Привет"))
     }
 
-    /** «הקישו חמיש» (call *6300): the recognizer's «חמיש» is five; live it came out «нажмите здесь». */
+    /** «הקישו חמיש» (a phone menu): the recognizer's «חמיש» is five; live it came out «нажмите здесь». */
     @Test fun fiveMisheard() = assertEquals('5', MenuWords.digit("חמיש."))
 
-    @Test fun heardOnCall6300() {
+    @Test fun heardInMenus() {
         assertEquals("מכבי דנט שלום, המוקד סגור כעת.", LiveText.heardFix("מכבי דהיית שלום, המוקד סגור כעת."))
         assertEquals("מכבי דנט שלום, המרפאות", LiveText.heardFix("מכבי דן שלום, המרפאות"))
         assertEquals("הינם בימים א' עד ה' בין", LiveText.heardFix("הינם בימין א' עד ה' בין"))

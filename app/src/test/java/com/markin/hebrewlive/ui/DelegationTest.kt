@@ -3,7 +3,7 @@ package com.markin.hebrewlive.ui
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** MainActivity hands the screens `object : AppActions by core`: every action must reach the core. */
+/** MainActivity hands the screens `object: AppActions by core`: every action must reach the core. */
 class DelegationTest {
     @Test fun defaultBodiedActionsAreDelegated() {
         val got = mutableListOf<String>()

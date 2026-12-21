@@ -24,7 +24,7 @@ class Lexicon(private val words: Set<String>) {
 }
 
 /**
- * Speech that is not Hebrew (Igor 20.12: «Всё, что не иврит, писать "не иврит"»). The Hebrew recognizer writes Hebrew
+ * Speech that is not Hebrew. The Hebrew recognizer writes Hebrew
  * letters whatever it hears; on Russian, Arabic or English few of its words are real ones and it is less sure of them.
  * Share of real words plus the mean log-probability of the tokens, below [BELOW], for [MIN_WORDS] words or more.
  *

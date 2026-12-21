@@ -11,13 +11,12 @@ import kotlin.concurrent.thread
 /**
  * The translation read in Russian by the Mac (Silero since 18.12, BlueTTS on 17.12): the Mac sends each phrase's speech
  * as PCM ([MacLink] `voice`), already in the voice for the other side's gender, and it is played here one phrase after
- * another. The microphone's since 0.49.0 (was BluePlayer), a call's too since 0.54.0 (T-737).
+ * another. The microphone's since 0.49.0 (was BluePlayer), a call's too since 0.54.0.
  *
  * In a call it plays where the phone's voice does ([RuVoice.attributes]: accessibility speech, a volume of its own) and
  * stops at once when the call ends. The next phrase follows with no gap when it is there already.
  *
- * The speed, with the pitch kept: [RATE], and [MAX_RATE] for a phrase that still waited [BEHIND_S] (Igor 20.12: «2х, если
- * отстаёт всё равно - 2.5х»; 1–1.3× before). Silero's Russian is as long as the Hebrew it translates (20.12, a menu of
+ * The speed, with the pitch kept: [RATE], and [MAX_RATE] for a phrase that still waited [BEHIND_S] (1–1.3× before). Silero's Russian is as long as the Hebrew it translates (a menu of
  * 180 s: 181 s of Russian), so at 1× the phrases queue up. One that waited [RuVoice.SKIP_S] is skipped when a newer one
  * waits. The phone voice's «Скорость» is not used.
  */
