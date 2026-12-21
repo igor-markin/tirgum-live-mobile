@@ -35,8 +35,9 @@ android {
         applicationId = "io.github.igor_markin.tirgumlive"
         minSdk = 31
         targetSdk = 36
-        versionCode = 167
-        versionName = "0.57.0"
+        // raise both with every build that goes to a phone: the shell process is renewed only for a new versionCode
+        versionCode = 168
+        versionName = "0.57.1"
         // the phone is arm64
         ndk { abiFilters += listOf("arm64-v8a") }
         manifestPlaceholders["appLabel"] = (project.findProperty("idSuffix") as String?)?.let { "Tirgum$it" } ?: "Тиргум"
@@ -48,6 +49,9 @@ android {
         buildConfigField("String", "MAC_URL", "\"" + ((project.findProperty("macUrl") as String?) ?: "") + "\"")
         // -PmacMode=true: the owner's own build, which can also translate on a Mac at home; the beta hides that
         buildConfigField("boolean", "MAC_MODE", (project.findProperty("macMode") == "true").toString())
+        // the commit of the build, for the problem report; empty outside a git checkout
+        val commit = providers.exec { commandLine("git", "rev-parse", "--short=7", "HEAD"); isIgnoreExitValue = true }.standardOutput.asText.map { it.trim() }.getOrElse("")
+        buildConfigField("String", "COMMIT", "\"$commit\"")
         externalNativeBuild {
             cmake {
                 arguments += listOf("-DCMAKE_BUILD_TYPE=Release", "-DBERGAMOT_SRC=$bergamotSrc")
