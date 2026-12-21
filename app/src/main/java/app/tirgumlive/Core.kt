@@ -177,14 +177,16 @@ class Core(private val app: Application) : AppActions {
     private fun readPrefs() {
         state.overlayOn = prefs.getBoolean("overlay", true)
         state.showHebrew = prefs.getBoolean("show_hebrew", true)
-        state.place = prefs.getString("place", "mac") ?: "mac"
+        // the beta has no Mac: «На телефоне» is the only place, and the default of the owner's own build
+        state.place = if (state.macMode) prefs.getString("place", "phone") ?: "phone" else "phone"
+        state.phoneMode = prefs.getString("phone_mode", "fast") ?: "fast"
         MacLink.onPhone = state.place == "phone"
         readyPhone()
         state.listen = Listen.of(prefs.getString("listen", null)); ListenInput.choice = state.listen
         prefs.edit().remove("back_way").apply()                      // 0.56.0-0.56.2: the back microphone only after its recording
         state.speakRu = prefs.getBoolean("speak_ru", false)
         state.voiceF = prefs.getString("voice_f", "") ?: ""
-        state.voiceEngine = prefs.getString("voice_engine", "google") ?: "google"
+        state.voiceEngine = if (state.macMode) prefs.getString("voice_engine", "google") ?: "google" else "google"
         state.voiceM = prefs.getString("voice_m", "") ?: ""
         state.voiceRate = prefs.getString("voice_rate", "1.5") ?: "1.5"
         state.voiceVolume = prefs.getString("voice_volume", "1.0") ?: "1.0"
@@ -208,7 +210,24 @@ class Core(private val app: Application) : AppActions {
     /** The translator is here: the models are loaded ahead, so the first phrase of a call does not wait for them. */
     private fun readyPhone() {
         state.phoneReady = LangPacks.LIVE.all { models.isReady(it) }
+        state.exactReady = models.isReady(LangPacks.EXACT)
+        state.exactRam = GemmaMt.enoughRam(app)
+        exactMode()
         if (state.place == "phone" && state.phoneReady) thread(name = "phone-models") { PhoneModels.get(app) }
+    }
+
+    /** «Точный» works where its model is here and the phone has the memory; else a session is «Быстрый». */
+    private fun exactMode() {
+        MacLink.exact = state.phoneMode == "exact" && state.exactReady && state.exactRam
+        if (MacLink.exact && MacLink.phoneSession) loadExact()
+    }
+
+    /** 3.5 GB of memory, only while a session runs. */
+    private fun loadExact() = thread(name = "gemma-load") {
+        if (!GemmaMt.load(app)) main.post {
+            state.note = app.getString(R.string.exact_failed, GemmaMt.error)
+            changed()
+        }
     }
 
     override fun phoneModels() {
@@ -258,6 +277,8 @@ class Core(private val app: Application) : AppActions {
                 MacLink.onPhone = value == "phone"
                 if (value == "phone") readyPhone() else if (!MacLink.phoneSession) thread(name = "phone-unload") { PhoneModels.unload() }
             }
+            // at once, also in a session: the next phrases get their last text from the other translator
+            "phone_mode" -> { prefs.edit().putString(name, value).apply(); state.phoneMode = value; exactMode() }
             // from the next session on: a running one keeps its microphone
             "listen" -> { prefs.edit().putString(name, value).apply(); state.listen = Listen.of(value); ListenInput.choice = state.listen }
             "text_size" -> { prefs.edit().putString(name, value).apply(); state.textSize = value }
@@ -461,6 +482,7 @@ class Core(private val app: Application) : AppActions {
         ruVoice.reset(); macVoice.reset(); forgetMacVoice()
         if (kind == "call" && state.relayOut != "off") relay(s, state.relayOut)
         MacLink.start(app, if (kind == "call") MacLink.Source.CALL else MacLink.Source.MIC, macSink(s))
+        exactMode()
         Trace.event("session_begin", "id" to id, "kind" to kind, "on" to state.place)
         changed()
     }
@@ -564,12 +586,19 @@ class Core(private val app: Application) : AppActions {
             val card = CardUi(line.id, words, words.size, line.ru, open = false,
                 at = if (old >= 0) state.cards[old].at else at, side = if (s.kind == "call") "other" else "mic", final = false)
             if (old >= 0) state.cards[old] = card else addCard(card)
+            // a session stopped before the phrase's last text came keeps the draft
+            if (line.he.any { it.isLetterOrDigit() }) {
+                val h = History.Line(line.id, card.side, card.at, line.he, line.ru, false, "he", line.he)
+                val i = s.lines.indexOfFirst { it.id == line.id && it.side == card.side }
+                if (i >= 0) s.lines[i] = h else s.lines += h
+            }
         }
 
         override fun settled(id: Int) {
             if (session !== s) return
             val old = state.cards.indexOfFirst { it.id == id }
             if (old >= 0 && !state.cards[old].final) state.cards.removeAt(old)
+            s.lines.removeAll { it.id == id && !it.final }
         }
 
         override fun input(label: String?) {
@@ -633,6 +662,7 @@ class Core(private val app: Application) : AppActions {
         lastSession = s
         state.session = null
         MacLink.stop()
+        thread(name = "gemma-free") { if (session == null) GemmaMt.unload() }
         MacLink.chooseOtherGender(MacLink.NEW_CALL_GENDER)   // the next call starts afresh; this one keeps its gender in history
         changed()
         thread(name = "session-stop") {

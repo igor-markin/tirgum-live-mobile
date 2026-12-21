@@ -42,6 +42,8 @@ android {
         // the Mac's address on the tailnet (wss://<mac>.<tailnet>.ts.net:8770/ws), from -PmacUrl=…
         // kept out of the repository, editable on the screen
         buildConfigField("String", "MAC_URL", "\"" + ((project.findProperty("macUrl") as String?) ?: "") + "\"")
+        // -PmacMode=true: the owner's own build, which can also translate on a Mac at home; the beta hides that
+        buildConfigField("boolean", "MAC_MODE", (project.findProperty("macMode") == "true").toString())
         externalNativeBuild {
             cmake {
                 arguments += listOf("-DCMAKE_BUILD_TYPE=Release", "-DBERGAMOT_SRC=$bergamotSrc")
@@ -127,6 +129,8 @@ tasks.named("preBuild") { dependsOn(copyVocabulary) }
 dependencies {
     // The phone mode's recognizer (scripts/fetch-deps.sh)
     implementation(files("libs/sherpa-onnx-2.0.3.aar"))
+    // The model of «Точный» (Gemma 4 E4B), Apache-2.0
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
     // Call audio through Shizuku (Shizuku Next on the phone): the shell user may record a call.
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")

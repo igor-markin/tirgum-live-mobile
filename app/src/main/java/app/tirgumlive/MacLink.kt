@@ -94,6 +94,8 @@ object MacLink {
     val lines = mutableStateListOf<Line>()
     /** «На телефоне»: the next session is heard and translated here, not on the Mac. */
     @Volatile var onPhone = false
+    /** «Точный»: a phrase of the phone's session gets its last text from [GemmaMt], once that is loaded. */
+    @Volatile var exact = false
     /** The session that runs is on the phone. */
     var phoneSession by mutableStateOf(false); private set
     @Volatile private var phone: PhoneEngine? = null
@@ -101,6 +103,8 @@ object MacLink {
     @Volatile var paused = false
     @Volatile private var sink: Sink? = null
 
+    /** 100 ms each: longer than the pause that ends a phrase of a meeting ([PhoneEngine.MEETING_PAUSE]). */
+    private const val PAUSE_CHUNKS = 45
     private const val SILENT_MS = 3000L
     private const val RETRY_MS = 2000L
     private val main = Handler(Looper.getMainLooper())
@@ -293,7 +297,7 @@ object MacLink {
             ui { if (g == gen) { conn = Conn.CONNECTING; detail = if (PhoneModels.isLoaded) "" else "Загружаю модели" } }
             val models = PhoneModels.get(appContext)
             if (models == null) { ui { if (g == gen) { conn = Conn.OFFLINE; detail = PhoneModels.error } }; return }
-            engine = PhoneEngine(models, source == Source.CALL, object : PhoneEngine.Out {
+            engine = PhoneEngine(models, source == Source.CALL, { exact && GemmaMt.loaded }, object : PhoneEngine.Out {
                 override fun partial(he: String, ru: String) { heard(g, he, ru) }
                 override fun draft(id: Int, he: String, ru: String) { this@MacLink.draft(g, Line(id, he, ru, null, final = false)) }
                 override fun settled(id: Int) { this@MacLink.settled(g, id) }
@@ -303,7 +307,15 @@ object MacLink {
             ui { if (g == gen) { conn = Conn.ONLINE; detail = "" } }
             val chunk = ShortArray(AudioInput.RATE / 10)
             val gain = MicGain()
+            var quiet = 0
             while (g == gen) {
+                if (paused && source == Source.MIC) {
+                    // «Пауза» lets the microphone go; a few seconds of a quiet room end the phrase that was open
+                    if (inp != null) { inp.close(); inp = null; quiet = 0; ui { if (g == gen) { input = null; sink?.input(null) } } }
+                    if (quiet < PAUSE_CHUNKS) { quiet++; engine.audio(FloatArray(chunk.size) { (Math.random() * .002 - .001).toFloat() }) }
+                    Thread.sleep(100)
+                    continue
+                }
                 if (inp == null) {
                     inp = open()
                     val label = inp?.label

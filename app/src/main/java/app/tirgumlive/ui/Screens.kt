@@ -156,7 +156,8 @@ fun HomeScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
                 }
             }
             // the Mac recognizes and translates, or the phone itself (T-790)
-            Btn(if (state.place == "phone") "📱 Перевод на телефоне" else "💻 Перевод на Маке", Modifier.fillMaxWidth(), minHeight = 48.dp) { go("mac") }
+            if (state.macMode) Btn(if (state.place == "phone") "📱 Перевод на телефоне" else "💻 Перевод на Маке", Modifier.fillMaxWidth(), minHeight = 48.dp) { go("mac") }
+            if (state.place == "phone") PhoneModeCard(state, actions)
             if (s == null) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Btn("Переводить с микрофона", Modifier.fillMaxWidth(), icon = Icons.Mic) { if (state.micAllowed) actions.startMic() else actions.requestMic() }
@@ -314,7 +315,7 @@ fun SettingsScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
             for ((route, icon, title) in SECTIONS) SectionRow(icon, title, sectionHint(state, route)) { go("settings/$route") }
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = p.outlineSoft)
             SectionRow(Icons.Lock, "Проверить разрешения", "Микрофон, звук звонка, панель, уведомления") { go("setup") }
-            SectionRow(Icons.Gear, "Для отладки", "Связь с Маком, память, меню звонка") { go("debug") }
+            if (state.macMode) SectionRow(Icons.Gear, "Для отладки", "Связь с Маком, память, меню звонка") { go("debug") }
             T("Версия ${state.version}", 12.sp, p.muted, modifier = Modifier.padding(16.dp))
         }
         BottomNav("settings", go)
@@ -378,7 +379,7 @@ private fun TranslationBlock(state: AppState, actions: AppActions) {
     SectionTitle("Озвучка")
     SwitchRow("Читать перевод вслух", "По-русски, слышишь только ты: в трубке или наушниках. Включается и на экране звонка",
         state.speakRu) { actions.setPref("speak_ru", it.toString()) }
-    ChoiceRow("Чей голос", "Голос с Мака — в звонке и с микрофона; если он не пришёл, звонок дочитает голос телефона",
+    if (state.macMode) ChoiceRow("Чей голос", "Голос с Мака — в звонке и с микрофона; если он не пришёл, звонок дочитает голос телефона",
         state.voiceEngine, listOf("google" to "Голос телефона", "blue" to "Голос с Мака")) { actions.setPref("voice_engine", it) }
     val voices = remember(state.tick) { actions.ruVoices() }
     if (voices.isEmpty()) T("Русских голосов без интернета на телефоне нет: Настройки Android → Синтез речи → Google → русский",
@@ -391,7 +392,8 @@ private fun TranslationBlock(state: AppState, actions: AppActions) {
             Ico(Icons.Play, LocalPalette.current.muted, 20.dp)
         }
     }
-    ChoiceRow("Скорость", "Голоса телефона. Отстал больше чем на 4 с — читает быстрее, на 10 с — пропускает старые фразы. Голос с Мака читает на 2×, а если отстал — на 2,5×",
+    ChoiceRow("Скорость", "Отстал больше чем на 4 с — читает быстрее, на 10 с — пропускает старые фразы" +
+        if (state.macMode) ". Голос с Мака читает на 2×, а если отстал — на 2,5×" else "",
         state.voiceRate, listOf("1.0" to "1× обычная", "1.25" to "1,25×", "1.5" to "1,5×", "1.75" to "1,75×", "2.0" to "2×")) {
         actions.setPref("voice_rate", it)
     }
@@ -495,7 +497,7 @@ fun SetupScreen(state: AppState, actions: AppActions, back: () -> Unit) {
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp)) {
             Step(if (macSet) StepState.DONE else StepState.TODO, if (onPhone) "Переводчик" else "Мак",
-                if (onPhone) (if (macSet) "Скачан" else "Скачай его: Главная → «Перевод на телефоне»")
+                if (onPhone) (if (macSet) "Скачан" else "Скачай его на Главной")
                 else if (macSet) "Адрес задан: распознаёт и переводит твой Мак" else "Задай адрес Мака: Главная → «Перевод на Маке»")
             Step(if (state.micAllowed) StepState.DONE else StepState.TODO, "Микрофон", if (state.micAllowed) "Разрешено" else "Нужно для перевода разговора рядом") {
                 if (!state.micAllowed) LinkBtn("Разрешить") { actions.requestMic() }

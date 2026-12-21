@@ -49,4 +49,13 @@ class ModelStoreTest {
         store.file(LangPacks.RU.files.first()).let { RandomAccessFile(it, "rw").use { r -> r.setLength(10) } }
         assertFalse(store.isReady(LangPacks.RU))
     }
+
+    /** «Точный»'s model is not a Bergamot set: the translator's list of directions does not see it. */
+    @Test fun theExactModelIsASetOfItsOwn() {
+        val f = LangPacks.EXACT.files.single()
+        assertTrue(f.url.startsWith("https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/b36a48015f01c40eb6f973fc4dd3b7e67d1f734e/"))
+        assertFalse(store.isReady(LangPacks.EXACT))
+        assertFalse(LangPacks.EXACT in LangPacks.ALL)
+        assertFalse("gemma" in store.pairs())
+    }
 }
