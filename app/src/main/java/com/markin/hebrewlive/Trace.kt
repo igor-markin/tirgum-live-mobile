@@ -218,7 +218,7 @@ object Trace {
     }
 
     /**
-     * «Очистить журнал» (0.19.3, Igor 01.12): deletes the journals of earlier launches and starts this launch's
+     * «Очистить журнал» (0.19.3): deletes the journals of earlier launches and starts this launch's
      * journal anew with one `log_cleared` line. The calls' texts stay. Returns the files deleted and their bytes.
      */
     fun clear(): Pair<Int, Long> = synchronized(this) {

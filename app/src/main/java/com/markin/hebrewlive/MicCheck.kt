@@ -46,7 +46,7 @@ enum class Listen(val key: String, val sign: String, val title: String, val hint
  * «Проверить микрофоны» (0.56.0): the owner records each built-in microphone, without processing and as the app records,
  * starting and stopping by hand (0.56.1), and the screen says how far the speech rises over the background. Android may not
  * give the microphone asked for, so the input it opened is read back ([AudioRecord.getRoutedDevice]) and said as it is. Not
- * [AudioRecord.getActiveMicrophones]: the Pixel 10 names the bottom one there while its back one records (20.12, 0.56.1).
+ * [AudioRecord.getActiveMicrophones]: the Pixel 10 names the bottom one there while its back one records (0.56.1).
  * «Записать все сразу» (0.56.2) records the microphones as the channels of one record: the same speech and noise for all.
  * Each recording is a WAV in files/mic_check with a line in its log.jsonl; they stay until the owner deletes them.
  */

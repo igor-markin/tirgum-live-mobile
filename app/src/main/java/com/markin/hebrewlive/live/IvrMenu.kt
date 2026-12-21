@@ -2,12 +2,12 @@ package com.markin.hebrewlive.live
 
 /**
  * The answering machine's menu as heard in this call: «… הקישו 5» cards become items (digit, what it is for).
- * Only what was said in this call, nothing guessed (the mockup's «0 Повторить меню» was made up, 28.11).
+ * Only what was said in this call, nothing guessed (the mockup's «0 Повторить меню» was made up).
  */
 class IvrMenu {
     /** One button of the menu: the digit, its subject in Russian and in Hebrew, and the card it was heard in. */
     data class Item(val digit: Char, val label: String, val hebrew: String, val card: Int, val at: Double, val full: String = label) {
-        /** As said to Igor (0.24.3, Igor 06.12: «не каждый смотрит на экран»): «девять — перевод к оператору…». */
+        /** As read aloud (0.24.3): «девять — перевод к оператору…». */
         val spoken: String get() = spokenDigit(digit) + (full.takeIf { it.isNotEmpty() }?.let { " — " + it.replaceFirstChar { c -> c.lowercaseChar() } } ?: "")
     }
 
@@ -53,7 +53,7 @@ class IvrMenu {
         /**
          * The item of one card, or null when its Hebrew does not end with a button number. `spokenRu`: what the other
          * side said in Russian in this card (a Russian card, or Russian phrases in a Hebrew one), when there is any:
-         * Maccabi Dent says its Russian item in Russian, with the number as a word («…, нажмите девять», 06.12 16:28).
+         * A clinic says its Russian item in Russian, with the number as a word («…, нажмите девять»).
          */
         /**
          * How many buttons a card names: «press N» in the Hebrew (after [MenuWords.fix]) or in the Russian, whichever

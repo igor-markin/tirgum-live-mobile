@@ -19,8 +19,7 @@ import com.markin.hebrewlive.ui.OfferButton
 import com.markin.hebrewlive.ui.ReturnBubble
 
 /**
- * A small round button over the dialer during a call (10.12, Igor: no floating panel; «из звонилки назад — маленький
- * кружок поверх»): one tap opens the call's translation screen again. Without a translation (0.53.0) it is a wide
+ * A small round button over the dialer during a call (no floating panel): one tap opens the call's translation screen again. Without a translation (0.53.0) it is a wide
  * button instead: «Ответить с Тиргум» while a call rings, «Перевести» during a call. It never takes the keyboard focus,
  * so the dialer keeps working; it can be dragged up and down.
  */

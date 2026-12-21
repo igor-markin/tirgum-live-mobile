@@ -18,26 +18,26 @@ object MenuWords {
     }
     private val NUMBERS = DIGITS.keys + setOf("כוכבית", "סולמית")
     private val PRESS = setOf("קישו", "כישו", "קיישו", "כיישו", "הקיישו", "הקייסו", "הכישו", "הכיישו",
-        "הקישוב")   // «אנא הקישוב כוכב»: *3555, 16.12
-    // «הקיש», «הקישום»: Maccabi *3555, Pixel 28.11 («אנה הקיש ארבעה» → «Анна нажала четыре»).
+        "הקישוב")   // «אנא הקישוב כוכב»: a phone menu
+    // «הקיש», «הקישום» («אנה הקיש ארבעה» → «Анна нажала четыре»).
     private val NEAR = setOf("הקישור", "הקיישור", "הקישוש", "קישוש", "הקשוש", "קישור", "כישור", "הקיש", "הקישום", "קישום",
-        "קישוק", "הקישוק", "הקיששור")   // «אנא קישוק כוכבית אחת»: *3555, 20.12 and before
+        "קישוק", "הקישוק", "הקיששור")   // «אנא קישוק כוכבית אחת»: a phone menu
     /** «הקישו» and the number heard as one word. */
     private val GLUED = mapOf("הקישוחת" to "אחת", "קישוחת" to "אחת", "הקישותיים" to "שתיים")
-    // «ההנאה הקישו 2» (the pleasure, press 2): Maccabi Dent, Pixel 06.12 18:47 (0.25.1)
+    // «ההנאה הקישו 2» (the pleasure, press 2): a phone menu (0.25.1)
     private val PLEASE = setOf("אנה", "אנאה", "ענה", "הענה", "אמא", "אימא", "אנהג", "ההנאה",
-        "מאנה", "נאנה")   // «מאנה הקיש ארבעה», «נאנה הקיש ארבעה»: *3555, 16.12 and 20.12
+        "מאנה", "נאנה")   // «מאנה הקיש ארבעה», «נאנה הקיש ארבעה»: a phone menu
     private val SPLIT = mapOf(
         "שו" to setOf("כי", "קי", "הקי"),
-        // «ההנהג ישו אחת» (the driver Jesus one → «водитель Иисус»): Maccabi Dent, Pixel 06.12 18:47 (0.25.1)
+        // «ההנהג ישו אחת» (the driver Jesus one → «водитель Иисус»): a phone menu (0.25.1)
         "ישו" to setOf("הענק", "ענק", "אנהג", "ההנהג", "הנהג"),
         "ישוע" to setOf("הענק", "ענק", "אנהג"),
-        // Maccabi Dent, Pixel 29.11: «ה-K שהוא 0», «ענקי שהוא אחת», «אנארקי שהוא שמונה».
+        // a phone menu: «ה-K שהוא 0», «ענקי שהוא אחת», «אנארקי שהוא שמונה».
         "שהוא" to setOf("ה-K", "ענקי", "הענקי", "אנארקי", "הנארקי", "הנרקי", "הענק", "ענק"),
     )
-    /** «אנא הקישו» and the number heard as two words: «הענק ישועת» (Maccabi Dent, Pixel 29.11). */
+    /** «אנא הקישו» and the number heard as two words: «הענק ישועת» (a phone menu). */
     private val SPLIT_GLUED = mapOf("ישועת" to "אחת", "ישוחת" to "אחת")
-    // «הקישו» and the other ways menus say it: «לחצו», «בחרו» (Igor 29.11), and the singular («לחץ», «בחר»).
+    // «הקישו» and the other ways menus say it: «לחצו», «בחרו», and the singular («לחץ», «בחר»).
     // Not «הקש»: it also dictates a phone number («הקש אפס חמש ארבע», desktop cases).
     private val VERBS = setOf("הקישו", "להקיש", "הקישי", "לחצו", "לחץ", "לחצי", "בחרו", "בחר", "בחרי")
     private val STAR = setOf("כוכבית", "סולמית")
@@ -47,7 +47,7 @@ object MenuWords {
     private val SIX = Regex("ה?קישוש+י*ש+")
     /**
      * A menu's «ל» («for») heard as another prefix, only before the word that follows it in menus: «בשירות בשפה
-     * העברית» for «לשירות בשפה העברית», «כפעולות עצמאיות» for «לפעולות עצמאיות» (Maccabi *3555, Pixel 28–29.11).
+     * העברית» for «לשירות בשפה העברית», «כפעולות עצמאיות» for «לפעולות עצמאיות» (a phone menu).
      */
     private val FOR = mapOf(
         "בשירות" to ("לשירות" to "בשפה"), "ושירות" to ("לשירות" to "בשפה"),
@@ -63,8 +63,8 @@ object MenuWords {
     private const val WORD_START = "(?<![\\p{L}\\-])"
     private const val WORD_END = "(?![\\p{L}0-9])"
     /**
-     * Whole menu words heard as other words, which the word by word pass does not see (Maccabi Dent, Pixel 06.12;
-     * the log review of 07.12, П1–П5, Igor's yes 07.12). Only these exact forms; some change the count of words.
+     * Whole menu words heard as other words, which the word by word pass does not see (a phone menu;
+     * the log review, П1–П5). Only these exact forms; some change the count of words.
      */
     private val HEARD = listOf(
         // «הענה כי שוש 2» → «есть ответ, что Shosh 2»
@@ -78,7 +78,7 @@ object MenuWords {
         Regex(WORD_START + "ה-Q שהוא 0" + WORD_END) to "הקישו 0",
         // «הכי שואפס» → «самое скачиваемую приложение»
         Regex(WORD_START + "הכי שואפס" + WORD_END) to "הקישו 0",
-        // The server's forms since (menu_words.py): *3555 and the phone menus of 16.12 and 20.12, only before a button
+        // The server's forms since (menu_words.py): phone menus, only before a button
         Regex(WORD_START + "אנא,? כי שהוא" + BUTTON_AHEAD) to "אנא הקישו",
         Regex(WORD_START + "(?:אנא,?|פנה) כשהוא" + BUTTON_AHEAD) to "אנא הקישו",
         Regex(WORD_START + "אנא להגישו" + BUTTON_AHEAD) to "אנא הקישו",
@@ -140,7 +140,7 @@ object MenuWords {
             } else if (i > 1 && core in DIGITS && core(out[i - 1]) in STAR && core(out[i - 2]) in VERBS) {
                 out[i] = word.replace(core, DIGITS.getValue(core))   // «הקישו כוכבית אחת»: the button is *1
             } else if (i > 0 && core == "כוכב" && core(out[i - 1]) in VERBS) {
-                out[i] = word.replace(core, "כוכבית")   // «אנא הקישוב כוכב»: *3555, 16.12
+                out[i] = word.replace(core, "כוכבית")   // «אנא הקישוב כוכב»: a phone menu
             } else if (core.startsWith("הקישו-") && core.substring(6) in DIGITS) {
                 out[i] = word.replace(core, "הקישו-" + DIGITS.getValue(core.substring(6)))
             }

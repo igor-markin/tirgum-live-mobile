@@ -77,7 +77,7 @@ class IvrMenuTest {
         assertEquals(0, m.list.size)
     }
 
-    /** 0.24.2 (Maccabi Dent, 06.12 16:28): the Russian item is said in Russian, the number as a word. */
+    /** 0.24.2: the Russian item is said in Russian, the number as a word. */
     @Test fun russianItemWithNumberWord() {
         val spoken = "Для перевода звонка к оператору, говорящему на русском языке, нажмите девять."
         val garbled = he("עוד לי פריבוד הזמן כקפיראטה רוגבריה שמונה, רוסקא מיזיקיה, נזמיתי דירי")
@@ -116,7 +116,7 @@ class IvrMenuTest {
         }
     }
 
-    /** 0.24.3: a menu item said to Igor, button first, the subject whole. */
+    /** 0.24.3: a menu item read aloud, button first, the subject whole. */
     @Test fun spokenItem() {
         val spoken = "Для перевода звонка к оператору, говорящему на русском языке, нажмите девять."
         val item = IvrMenu.parse(13, he("עוד לי"), spoken, 70.0, spoken)!!
@@ -127,7 +127,7 @@ class IvrMenuTest {
         val rep = IvrMenu.parse(10, he("למעבר לנציג שירות הקישו 4"), "Чтобы перейти к представителю службы, нажмите 4.", 0.0)!!
         assertEquals("четыре — чтобы перейти к представителю службы", rep.spoken)
     }
-    /** 0.24.6: card 21 of the call 06.12 18:25 named four buttons; one item alone is one. */
+    /** 0.24.6: one card named four buttons; one item alone is one. */
     @Test fun severalPresses() {
         val he = "לקבלת שירות בוואטסאפ ההנהג ישו אחת, להשמעה וביטול מועד תור קיים ההנהג ישו 2, לשירותי עזרה ראשונה ההנהג ישו 3, למעבר לנציג בנושא אורתודנטיה אנא הקישו 7."
         val ru = "Для обслуживания в WhatsApp нажмите 1, чтобы отменить запись нажмите 2, для первой помощи нажмите 3, для ортодонтии нажмите 7."

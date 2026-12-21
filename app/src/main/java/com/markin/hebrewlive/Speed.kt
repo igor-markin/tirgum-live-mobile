@@ -5,7 +5,7 @@ import java.util.Locale
 
 /**
  * The phone's own translator's speed over a call: how many translations, the words they wrote and the time they
- * took. Only read now (0.38.0: the Mac translates): the history of calls of 0.19 to 0.37 shows it. Calls of 0.19 and
+ * took. Only read now (0.38.0: the Mac translates): the history of calls to 0.37 shows it. Calls of 0.19 and
  * before (MiLMMT) were saved with more fields: they are read and ignored.
  */
 data class Speed(

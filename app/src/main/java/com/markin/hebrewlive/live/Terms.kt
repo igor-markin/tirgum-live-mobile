@@ -1,21 +1,21 @@
 package com.markin.hebrewlive.live
 
 /**
- * Words the translator gets wrong even when they are heard right (0.25.1, Igor 06.12: a dictionary of what is translated
+ * Words the translator gets wrong even when they are heard right (0.25.1: a dictionary of what is translated
  * wrong). Each one goes to the translator as a mark it keeps as is, and the mark becomes the Russian after it. A mark
  * lost on the way: the phrase is translated as it was, without the terms.
  *
  * The first kind of dictionary, what the recognizer mishears, is [LiveText.heardFix] and [MenuWords]. Entries here only
- * from a mistake seen in a call, with a test on its phrase, and Igor's yes.
+ * from a mistake seen in a call, with a test on its phrase.
  */
 object Terms {
     class Term(val he: Regex, val ru: String)
 
     val ENTRIES: List<Term> = listOf(
-        // «בנושא אורתודונטיה» went as «по теме олтодонтия» (the journal's mt_he_check of 0.25.1); Igor's yes 06.12 (0.25.2).
-        // Only in a menu's «בנושא …» and «ל…» (0.25.3, Igor's yes): «מרפאת אורתודונטיה» is right without it
+        // «בנושא אורתודונטיה» went as «по теме олтодонтия» (the journal's mt_he_check) (0.25.2).
+        // Only in a menu's «בנושא …» and «ל…» (0.25.3): «מרפאת אורתודונטיה» is right without it
         Term(Regex("(?:(?<=(?:^|\\s)ל)|(?<=(?:^|\\s)בנושא\\s))אורתודונטיה(?!\\p{L})"), "ортодонтии"),
-        // The log review of 07.12 (Maccabi Dent, Pixel 06.12), Igor's yes 07.12, whole phrases:
+        // The log review, whole phrases:
         // П16: he→en «To make an existing appointment date» → «Чтобы назначить существующую дату назначения»
         Term(Regex("(?<=(?:^|\\s))להשמעה וביטול מועד תור קיים(?!\\p{L})"), "Чтобы прослушать или отменить существующую запись"),
         // П17: «No number was tremed» → «Никакого количества не было огромно»
@@ -35,8 +35,8 @@ object Terms {
     const val MARK_BASE = 9301
 
     /**
-     * The kind of mark: «num» 9301…, or letters (Igor 07.12: is the number mark why «в Хайфе» became «בשנת חיפה»,
-     * "in the year Haifa"? the mt_ab measurement compares them).
+     * The kind of mark: «num» 9301…, or letters (is the number mark why a city became a year,
+     * the mt_ab measurement compares them).
      */
     @Volatile var markStyle = "num"
     val STYLES = listOf("num", "xq", "zxv", "mox")
@@ -51,7 +51,7 @@ object Terms {
     private val AMBIGUOUS = setOf("כללית", "מאוחדת", "לאומית")
 
     /**
-     * Our own word list on the live translation (Igor 10.12: «лайв корректировка перевода на основе наших словарей»):
+     * Our own word list on the live translation:
      * the desktop app's vocabulary.json built into the APK, then [Vocabulary.BUILT_IN]. Each entry heard in a phrase
      * goes to the translator as a mark, as [ENTRIES] do: a regex and a list lookup, well under a millisecond.
      */

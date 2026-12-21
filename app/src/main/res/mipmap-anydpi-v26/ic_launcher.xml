@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Tirgum Labs logo (Igor 17.12): a black bubble with א and a white one with Я on yellow. -->
+<!-- The Tirgum Labs logo: a black bubble with א and a white one with Я on yellow. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background" />
     <foreground android:drawable="@mipmap/ic_launcher_foreground" />

@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
 /**
- * The mockups' colours (28.11), light and dark. Igor tells colours apart badly: meaning is blue and yellow only,
+ * The mockups' colours, light and dark. For people who tell colours apart badly: meaning is blue and yellow only,
  * yellow only as a background under dark text, and every colour has a word or an icon beside it. Every pair here
  * was measured: text 4.5:1 or more, icons and switches 3:1 or more (SI 5568 = WCAG 2.0 AA, 2.1 for non-text).
  */

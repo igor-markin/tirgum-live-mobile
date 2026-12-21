@@ -3,7 +3,7 @@ package com.markin.hebrewlive.live
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The schedule from the Maccabi Dent call of 28.11 stalled the card for 15 s on the second ":00". */
+/** A clinic's schedule stalled the card for 15 s on the second ":00". */
 class NumberGuardClockTest {
     private val source = "מועדי פעילות המוקד הינם בימים א' עד ה' בין השעות שמונה בבוקר לשמונה בערב"
 

@@ -24,8 +24,7 @@ data class PackFile(val pair: String, val name: String, val attachment: String, 
 data class PairInfo(val pair: String, val version: String, val v2: String, val kind: String)
 
 /**
- * A set of translation models, downloaded and deleted as one (0.20.0, Igor 06.12: «скачивать и удалять наборы языков
- * для Бергамот»). Since 0.32.0 the app translates text only; since 0.32.2 (Igor 11.12: «убери big») it keeps two sets:
+ * A set of translation models, downloaded and deleted as one (0.20.0). Since 0.32.0 the app translates text only; since 0.32.2 it keeps two sets:
  * Hebrew to English tiny (the drafts and the final text) and English to Russian 3.0, the second leg of the pivot.
  */
 data class LangPack(val lang: String, val label: String, val files: List<PackFile>,
@@ -45,7 +44,7 @@ object LangPacks {
     ))
 
     /**
-     * en→ru 3.0 (0.25.4, Igor 07.12: «перейти на 3.0 для en-ru»): in the registry v2 «3.0 base», the desktop build;
+     * en→ru 3.0 (0.25.4): in the registry v2 «3.0 base», the desktop build;
      * its files are the same as «2.0» of the old registry (base, 43 MB), so they come from there unpacked. Folder
      * `bergamot/enru30`. The second leg of Hebrew to Russian and the only leg of an English call.
      */

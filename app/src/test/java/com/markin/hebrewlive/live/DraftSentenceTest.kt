@@ -7,10 +7,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The call of 08.12 15:28 (Maccabi Dent, OPUS-MT big on 4 cores; Igor: «скорость — топ и огонь. качество — надо
- * фиксить»): the draft translated piece by piece, the name, «מועד תואר», «למעבר לנציג», «ты» to a menu.
+ * The draft translated piece by piece, the name, «מועד תואר», «למעבר לנציג», «ты» to a menu.
  */
-class Call1208Test {
+class DraftSentenceTest {
     // these cases are about the draft: drafts on (off by default since 0.30.0)
     @org.junit.Before fun drafts() { LiveSettings.drafts = true }
     @After fun back() { LiveSettings.draftWhole = true; LiveSettings.drafts = false }
@@ -70,7 +69,7 @@ class Call1208Test {
         val model = Pieces()
         val card = run(model)
         assertTrue(model.forced.toString(), model.forced.any { it.isNotEmpty() })
-        // each piece came with a capital of its own: what the call of 08.12 showed («пожалуйста Пресса 2»)
+        // each piece came with a capital of its own: what a call showed («пожалуйста Пресса 2»)
         assertFalse(card.draftText(), card.draftText() == "Собака, кошка лошадь, корова коза.")
     }
 
@@ -84,7 +83,7 @@ class Call1208Test {
         assertTrue(TranslatorText.hebrew("למעבר למכבי אסתטיקה, אנא הקישו 6.").startsWith("למעבר למכבי אסתטיקה,"))
     }
 
-    @Test fun fromTheHouseOfMaccabiIsMaccabis() {
+    @Test fun fromTheHouseOfIsOf() {
         assertTrue(TranslatorText.hebrew("רשת מרפאות האסתטיקה המובילה מבית מכבי, אנא הקישו 6.").contains("המובילה של מכבי,"))
         assertTrue(TranslatorText.hebrew("המובילה מבית מכבי שירותי בריאות.").contains("מבית מכבי שירותי בריאות"))
     }
@@ -104,7 +103,7 @@ class Call1208Test {
         assertEquals("Свобода прессы.", TranslatorText.russian("Свобода прессы."))
     }
 
-    @Test fun theNameMaccabiDent() {
+    @Test fun theClinicsName() {
         assertEquals("Здравствуйте и добро пожаловать в Maccabi Dent, мы будем доступны.",
             TranslatorText.russian("Здравствуйте и добро пожаловать в Dant Maccabi, мы будем доступны."))
         assertEquals("в Maccabi Dent", TranslatorText.russian("в Dennet Maccabi"))
@@ -113,7 +112,7 @@ class Call1208Test {
         assertEquals("Maccabi Aesthetics", TranslatorText.russian("Maccabi Aesthetics"))
     }
 
-    // ---------- the call of 08.12 16:05 (0.29.1) ----------
+    // ---------- a call (0.29.1) ----------
 
     @Test fun noCommaBeforePressForTheSmallModel() {
         // the small model as it was measured (the comma was for the big model only, gone in 0.32.2)
@@ -142,13 +141,13 @@ class Call1208Test {
     // ---------- «вы» to a menu ----------
 
     @Test fun aMenuSpeaksToMany() {
-        assertTrue(Gender.plural("באפליקציית מכבי דנט תוכלו לבצע מגוון פעולות"))
+        assertTrue(Gender.plural("באפליקציית לוטם דנט תוכלו לבצע מגוון פעולות"))
         assertTrue(Gender.plural("לשירותי עזרה ראשונה אנא הקישו 3."))
         assertFalse(Gender.plural("את תשובתו קיבלתי"))
         assertFalse(Gender.plural("הוא שכח את תיקו"))
         assertFalse(Gender.plural("אני יודע"))
         val ru = "Хотите сэкономить время, не ожидая на линии в приложении Maccabi Dent, вы можете выполнять различные действия быстро и легко."
-        val he = "רוצים לחסוך זמן בלי להמתין על הקו באפליקציית מכבי דנט תוכלו לבצע מגוון פעולות במהירות ובקלות."
+        val he = "רוצים לחסוך זמן בלי להמתין על הקו באפליקציית לוטם דנט תוכלו לבצע מגוון פעולות במהירות ובקלות."
         val singular = !Gender.plural(he)
         assertEquals(ru, Gender.fix(ru.split(" "), "f", "m", singular).joinToString(" "))
     }

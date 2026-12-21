@@ -31,7 +31,7 @@ import kotlin.math.log10
 import kotlin.math.sqrt
 
 /**
- * «Звуковая лаборатория» (T-737, 18.12): a microphone session to try the sound live and pick settings at a meeting.
+ * «Звуковая лаборатория»: a microphone session to try the sound live and pick settings at a meeting.
  * While [active], [MacLink] opens [open] instead of the usual microphone, takes the gain from here, sends the Mac's
  * part ([Config.macFrame]) and gives this object the Mac's `lab`, `card` and `final` events. The app's own sessions
  * and their defaults (LiveSettings, the Mac's server.env) are never changed by it.
