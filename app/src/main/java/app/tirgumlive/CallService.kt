@@ -18,7 +18,7 @@ import android.provider.Settings
  * Waits for phone calls, and keeps the process alive during a session. A ringing call ([CallWatch]) gets the floating
  * «Ответить с Тиргум», a call answered as usual or dialed gets «Перевести» ([Overlay], 0.53.0); a call is translated only
  * through them. A call is seen by the audio mode (MODE_IN_CALL), which needs no permission; its audio comes through
- * the shell process Shizuku starts for the app (CallAudioService), so the app itself does not record during a call.
+ * the app's own shell process (shell/ShellLink), so the app itself does not record during a call.
  */
 class CallService : Service() {
     private val main = Handler(Looper.getMainLooper())
