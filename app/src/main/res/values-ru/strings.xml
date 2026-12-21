@@ -383,4 +383,16 @@
     <string name="report_audio_going">Сначала закончи сеанс</string>
     <string name="report_audio_size">Файл %1$s МБ. Почта обычно не берёт больше 25 МБ</string>
     <string name="report_sound">Звук сеанса: приложен, %1$s МБ</string>
+    <string name="about_title">О приложении</string>
+    <string name="about_hint">Автор, код и лицензии</string>
+    <string name="about_photo">Фото: Игорь Маркин</string>
+    <string name="about_author">Игорь Маркин — Senior AI Engineer из Кармиэля. Сделал Тиргум, чтобы понимать иврит в звонках и на встречах. Всё работает на телефоне, код открытый.</string>
+    <string name="about_hiring">Ищу работу AI Engineer — пишите</string>
+    <string name="about_code">Код приложения</string>
+    <string name="about_in_app">Модели и данные в приложении</string>
+    <string name="about_downloaded">Модели, которые ты скачиваешь</string>
+    <string name="about_libraries">Библиотеки</string>
+    <string name="about_mac">Только на Маке автора, в это приложение не входит</string>
+    <string name="about_licence">Лицензия: %1$s ↗</string>
+    <string name="about_no_app">Нечем открыть ссылку. Адрес: %1$s</string>
 </resources>

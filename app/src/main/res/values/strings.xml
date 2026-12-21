@@ -383,4 +383,16 @@
     <string name="report_audio_going">End the session first</string>
     <string name="report_audio_size">The file has %1$s MB. Mail usually takes no more than 25 MB</string>
     <string name="report_sound">The sound of the session: attached, %1$s MB</string>
+    <string name="about_title">About</string>
+    <string name="about_hint">The author, the code and the licences</string>
+    <string name="about_photo">Photo: Igor Markin</string>
+    <string name="about_author">Igor Markin — Senior AI Engineer from Karmiel. I built Tirgum to understand Hebrew in calls and meetings. Everything runs on the phone, and the code is open.</string>
+    <string name="about_hiring">Looking for an AI Engineer role — get in touch</string>
+    <string name="about_code">The code of the app</string>
+    <string name="about_in_app">Models and data in the app</string>
+    <string name="about_downloaded">Models you download</string>
+    <string name="about_libraries">Libraries</string>
+    <string name="about_mac">Only on the Mac of the author, not in this app</string>
+    <string name="about_licence">Licence: %1$s ↗</string>
+    <string name="about_no_app">No app can open the link. The address: %1$s</string>
 </resources>

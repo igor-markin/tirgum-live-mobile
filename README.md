@@ -16,6 +16,9 @@ The models come as two packs (`Packs.kt`): Standard (Bergamot, 69 MB) and Full (
 uses an unmetered network only, unless the user allows mobile data, checks the free space first, goes on from its place
 after a break, and checks each file's SHA-256.
 
+The beta gives text. It has no voice of its own: the Silero voice of the Mac is licensed for non-commercial use only and is not in
+the app. The phone's own Russian voice can read the translation aloud (off by default).
+
 The Mac mode is hidden in the public build; `-PmacMode=true` builds the app with it. There the phone captures
 the audio and the Tirgum core server on the owner's Mac does the rest:
 
@@ -119,7 +122,8 @@ Further details:
 - [INSTALL.ru.md](INSTALL.ru.md): how to install the APK, the restricted-settings step and the call sound (in Russian).
 - [PRIVACY.md](PRIVACY.md): what the app keeps on the phone and what goes over the network.
 - [LICENSE](LICENSE): the app's own code is under the Apache License 2.0, like the Tirgum core ([tirgum-live](https://github.com/igor-markin/tirgum-live)).
-- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [NOTICE](NOTICE): the libraries with their licences.
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [NOTICE](NOTICE): the libraries and models with their licences, made from
+  `app/src/main/assets/licenses.tsv` by `scripts/notices.py`; the About page shows the same list.
 
 ## Build
 
