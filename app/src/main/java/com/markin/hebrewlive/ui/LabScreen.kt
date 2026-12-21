@@ -41,7 +41,7 @@ private val BAD = Color(0xFFB3261E)
 private val WARN = Color(0xFF8A5A00)
 
 /**
- * «Звуковая лаборатория» (T-737, 18.12): a microphone session through the Mac with every switch of the sound at hand,
+ * «Звуковая лаборатория»: a microphone session through the Mac with every switch of the sound at hand,
  * live meters, the zipformer draft next to the final, presets and A/B probes. Each state is a word and a sign, never a
  * colour alone.
  */

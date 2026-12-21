@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
     private val keepScreen: () -> Unit = {
         if (core.state.session != null) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        // the call's translation over the lock screen (10.12), as the dialer is; not the rest of the app
+        // the call's translation over the lock screen, as the dialer is; not the rest of the app
         setShowWhenLocked(core.state.session?.kind == "call")
     }
 

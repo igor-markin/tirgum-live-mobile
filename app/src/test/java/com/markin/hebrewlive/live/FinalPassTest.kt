@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The final pass (Igor 28.11): a closed card is translated once more as a whole and replaces its draft once;
+ * The final pass: a closed card is translated once more as a whole and replaces its draft once;
  * a final translation with a number the Hebrew does not have, or with Hebrew letters, is not taken.
  */
 class FinalPassTest {
@@ -51,14 +51,14 @@ class FinalPassTest {
     }
 
     @Test fun finalReplacesTheDraftOnce() {
-        val model = Scripted(listOf("Маккаби Дент Шломо, клиники закрыты.", "«Маккаби Дент», здравствуйте. Клиники закрыты."))
-        val card = run(model, "מכבי דנט שלום המרפאות סגורות.")
+        val model = Scripted(listOf("Лотем Дент Шломо, клиники закрыты.", "«Лотем Дент», здравствуйте. Клиники закрыты."))
+        val card = run(model, "לוטם דנט שלום המרפאות סגורות.")
         assertEquals("replaced", card.finalState)
-        assertEquals("«Маккаби Дент», здравствуйте. Клиники закрыты.", card.russianText())
-        assertEquals("Маккаби Дент Шломо, клиники закрыты.", card.draftText())
+        assertEquals("«Лотем Дент», здравствуйте. Клиники закрыты.", card.russianText())
+        assertEquals("Лотем Дент Шломо, клиники закрыты.", card.draftText())
         assertEquals(2, model.prompts.size)
         // the translator was told it is a greeting: a comma after the name
-        assertTrue(model.prompts.last(), model.prompts.last().contains("מכבי דנט, שלום"))
+        assertTrue(model.prompts.last(), model.prompts.last().contains("לוטם דנט, שלום"))
     }
 
     @Test fun aNumberTheHebrewDoesNotHaveKeepsTheDraft() {
@@ -69,10 +69,10 @@ class FinalPassTest {
     }
 
     @Test fun hebrewLettersInTheFinalKeepTheDraft() {
-        val model = Scripted(listOf("Маккаби Дент, здравствуйте.", "Маккаби דנט, здравствуйте."))
-        val card = run(model, "מכבי דנט שלום.")
+        val model = Scripted(listOf("Лотем Дент, здравствуйте.", "Лотем דנט, здравствуйте."))
+        val card = run(model, "לוטם דנט שלום.")
         assertEquals("kept", card.finalState)
-        assertEquals("Маккаби Дент, здравствуйте.", card.russianText())
+        assertEquals("Лотем Дент, здравствуйте.", card.russianText())
     }
 
     @Test fun theSameTextIsNotReplaced() {

@@ -4,8 +4,8 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The second round of the log review of 07.12 (0.27.0's mt_ab), П24, П27, П28, Igor's yes 07.12; the kinds of marks. */
-class LogReview1207bTest {
+/** The second round of the log review (0.27.0's mt_ab), П24, П27, П28; the kinds of marks. */
+class ReviewedPhrases2Test {
     @After fun back() { Terms.markStyle = "num" }
 
     @Test fun p24() {

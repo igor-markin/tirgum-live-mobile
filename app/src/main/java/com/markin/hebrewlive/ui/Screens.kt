@@ -73,7 +73,7 @@ fun HebrewLiveApp(state: AppState, actions: AppActions, start: String = "home") 
                 else if (stack.last() == route) stack else stack + route
             }
         }
-        // the first run opens on «setup» alone: back goes home, not out of the app (Igor 06.12)
+        // the first run opens on «setup» alone: back goes home, not out of the app
         fun back() {
             stack = if (stack.size > 1) stack.dropLast(1) else listOf("home")
         }
@@ -82,7 +82,7 @@ fun HebrewLiveApp(state: AppState, actions: AppActions, start: String = "home") 
             state.route?.let { go(it); state.route = null }
         }
         // a session that begins while the app is open shows its live screen; one already going when the app opens does
-        // not (0.24.1: the panel over the dialer opens home, Igor 06.12, and home has «Открыть перевод»)
+        // not (0.24.1: the panel over the dialer opens home, and home has «Открыть перевод»)
         var seenStart by rememberSaveable { mutableStateOf(state.session?.startMs) }
         LaunchedEffect(state.session?.startMs) {
             val at = state.session?.startMs
@@ -134,7 +134,7 @@ fun HomeScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
                     Btn("Открыть перевод", Modifier.fillMaxWidth(), minHeight = 48.dp) { go("live") }
                 }
             } else if (state.ready) {
-                // One line (Igor 28.11: the old card took half the screen). 0.53.0 (Igor 18.12): no autostart; a call is
+                // One line (the old card took half the screen). 0.53.0: no autostart; a call is
                 // translated when it is answered with the floating «Ответить с Тиргум» (or «Перевести» during a call)
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.primaryBox)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -155,7 +155,7 @@ fun HomeScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
                     Pill("Проверить и настроить", filled = true, onWarn = true) { go("setup") }
                 }
             }
-            // the Mac recognizes and translates (T-737), or the phone itself (T-790)
+            // the Mac recognizes and translates, or the phone itself (T-790)
             Btn(if (state.place == "phone") "📱 Перевод на телефоне" else "💻 Перевод на Маке", Modifier.fillMaxWidth(), minHeight = 48.dp) { go("mac") }
             if (s == null) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -297,7 +297,7 @@ fun HistoryScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
 
 // ---------------------------------------------------------------- Настройки
 
-/** The sections of the settings (0.19.1.1, Igor 30.11: «всё в кучу»): route, icon, name. */
+/** The sections of the settings (0.19.1.1): route, icon, name. */
 private val SECTIONS = listOf(
     Triple("calls", Icons.Phone, "Звонки"),
     Triple("translation", Icons.Translate, "Перевод"),
@@ -417,7 +417,7 @@ private fun TranslationBlock(state: AppState, actions: AppActions) {
 /**
  * Reads the tick inside the caller, so the caller is drawn again each second and after each switch and the values it
  * reads through actions.knob() are fresh. Before 0.19.1.1 the rows were wrapped in key(tick), which built them anew each
- * second and closed an open menu within a second (Igor 30.11).
+ * second and closed an open menu within a second.
  */
 @Suppress("NOTHING_TO_INLINE")
 @Composable
@@ -434,7 +434,7 @@ private fun LogBlock(state: AppState, actions: AppActions) {
         confirmButton = { TextButton({ clearing = false; actions.clearLog() }) { Text("Очистить") } },
         dismissButton = { TextButton({ clearing = false }) { Text("Оставить") } })
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // three in one row (Igor 06.12)
+        // three in one row
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val b = Modifier.weight(1f)
             Btn(if (state.sharing) "Собираю…" else "Сохранить", b, minHeight = 48.dp, size = 15.sp, sidePadding = 6.dp,
@@ -513,7 +513,7 @@ fun SetupScreen(state: AppState, actions: AppActions, back: () -> Unit) {
                 if (!state.notificationsAllowed) LinkBtn("Разрешить") { actions.requestNotifications() }
             }
         }
-        // 0.20.2 (Igor 06.12): no test call; «Готово» leaves, as back does
+        // 0.20.2: no test call; «Готово» leaves, as back does
         Column(Modifier.navigationBarsPadding().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp)) {
             Btn("Готово", Modifier.fillMaxWidth()) { actions.setupDone(); back() }
         }
@@ -575,7 +575,7 @@ fun DebugScreen(state: AppState, actions: AppActions, back: () -> Unit) {
             SwitchRow("Меню «нажмите»", "Кнопки голосового меню под переводом звонка", actions.knob("menu") == "true") {
                 actions.setKnob("menu", it.toString())
             }
-            // 0.19.3 (Igor 01.12: «сохранить/отправить журнал дублируется»): the journal is only in Настройки → Журнал
+            // 0.19.3: the journal is only in Настройки → Журнал
             T("Версия ${state.version}", 12.sp, p.muted, modifier = Modifier.padding(16.dp))
             Spacer(Modifier.height(16.dp))
         }

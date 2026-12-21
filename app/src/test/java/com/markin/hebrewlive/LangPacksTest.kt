@@ -54,7 +54,7 @@ class LangPacksTest {
     @Test fun translation() =
         assertTrue(BergamotEngine.looksRussian("Здравствуйте, я хочу записаться к стоматологу во вторник в 10:00 утра."))
 
-    @Test fun withLatinName() = assertTrue(BergamotEngine.looksRussian("Я живу в Кармиэле и работаю в Google."))
+    @Test fun withLatinName() = assertTrue(BergamotEngine.looksRussian("Я живу в Хайфе и работаю в Google."))
 
     @Test fun englishIsNotRussian() = assertFalse(BergamotEngine.looksRussian("Hello, I want to make an appointment"))
 

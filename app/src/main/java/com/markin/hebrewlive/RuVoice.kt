@@ -9,17 +9,15 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 
 /**
- * The other side's translation read to Igor in Russian (T-737, Igor 16.12: «озвучка на русском у нас была в приложении …
- * меняется тоже пол в зависимости от выбранного собеседника»). The phone's own voices, as in 0.22–0.31 (removed in
+ * The other side's translation read aloud in Russian. The phone's own voices, as in 0.22–0.31 (removed in
  * 0.32.0): offline only, a female and a male one chosen in the settings; the other side's gender picks which.
  *
  * In a call the speech plays as voice communication, so it goes where the call is heard (the earpiece or a headset)
  * and not into the call itself; on the loudspeaker the other side may hear it through the microphone.
  *
- * Speed (Igor 16.12, call 15:01: the voice read 11 characters a second and fell 17.7 s behind by the 10th phrase): the
+ * Speed (measured on a call: the voice read 11 characters a second and fell 17.7 s behind by the 10th phrase): the
  * phrases wait in our own queue; each is read at the chosen rate, faster when it waited [CATCH_S], and skipped when it
- * waited [SKIP_S] and a newer one is waiting. In a call it plays as accessibility speech (0.53.1, Igor 18.12 13:33:
- * «собеседник не глушится, я слышу его громче озвучки»): a stream of its own, not the call's volume.
+ * waited [SKIP_S] and a newer one is waiting. In a call it plays as accessibility speech (0.53.1): a stream of its own, not the call's volume.
  */
 class RuVoice(private val context: Context) {
     @Volatile private var tts: TextToSpeech? = null
@@ -33,8 +31,7 @@ class RuVoice(private val context: Context) {
     private val queue = ArrayDeque<Item>()
     /**
      * Phrases handed to the engine and not yet read. Up to [AHEAD]: the next phrase waits inside the engine while this
-     * one is read, so it follows with no gap (0.53.6, Igor 18.12 13:49: «не делай паузы после чтения блока, если
-     * следующий блок уже готов»; the call of 13:46 had 0.31 s between a phrase's end and the next one's start).
+     * one is read, so it follows with no gap (0.53.6; before it a call had 0.31 s between a phrase's end and the next one's start).
      */
     private var inEngine = 0
     private val audio = context.getSystemService(AudioManager::class.java)

@@ -111,13 +111,13 @@ object LiveText {
     /**
      * «מכבי דנט שלום, …»: a name and then שלום at the start of a phrase is a greeting («"Маккаби Дент",
      * здравствуйте»), not part of the name («Шломо»). A comma before it says so to the translator (both models,
-     * Maccabi call 28.11). Only within the first [GREETING_AT] words and when the word before has no mark.
+     * a phone menu). Only within the first [GREETING_AT] words and when the word before has no mark.
      */
     /**
      * The recognizer's known slips in names, fixed for the translator, word for word (the count of words stays):
-     * «מכבי פעם» for «מכבי פארם» (Pixel 28.11); «מכבי בן» before the greeting and «מכבי דנד» for «מכבי דנט»
-     * (calls 27–28.11, «Маккаби Бен-Шалом»), «מכבי בידנט» («Маккаби Бидентан»). The Maccabi Dent menu, three calls
-     * on the Pixel 29.11: «וביטול תואר» for «וביטול תור», «בתורין» for «בתורים», «לניתוף שיחות» for «לניתוב שיחות».
+     * «מכבי פעם» for «מכבי פארם» (measured on a Pixel); «מכבי בן» before the greeting and «מכבי דנד» for «מכבי דנט»
+     * («Маккаби Бен-Шалом»), «מכבי בידנט» («Маккаби Бидентан»). A clinic's menu, measured
+     * on a Pixel: «וביטול תואר» for «וביטול תור», «בתורין» for «בתורים», «לניתוף שיחות» for «לניתוב שיחות».
      */
     private val HEARD_AS = listOf(
         Regex("(?<=(?:^|\\s)[ובלמהשכ]{0,2})מכבי פעם(?!\\p{L})") to "מכבי פארם",
@@ -126,22 +126,22 @@ object LiveText {
         Regex("(?<=(?:^|\\s)[ובלמהשכ]{0,2})מכבי דנד(?!\\p{L})") to "מכבי דנט",
         Regex("(?<=(?:^|\\s)[ובלמהשכ]{0,2})מכבי בידנט(?!\\p{L})") to "מכבי דנט",
         Regex("(?<=ביטול\\s)תואר(?!\\p{L})") to "תור",
-        // the call of 08.12 15:28: «להשמעה וביטול מועד תואר קיים» (a degree) → «играть и отменять существующий титул»
+        // a call: «להשמעה וביטול מועד תואר קיים» (a degree) → «играть и отменять существующий титул»
         Regex("(?<=מועד\\s)תואר(?!\\p{L})") to "תור",
         Regex("(?<=(?:^|\\s))בתורין(?!\\p{L})") to "בתורים",
         Regex("(?<=(?:^|\\s))לניתוף(?=\\s+שיחות(?!\\p{L}))") to "לניתוב",
-        // the call of 08.12 16:05: «מערכת לניתוף פסיחות» → «система автоматного выключателя»
+        // a call: «מערכת לניתוף פסיחות» → «система автоматного выключателя»
         Regex("(?<=(?:^|\\s))לניתו[ףב] פסיחות(?!\\p{L})") to "לניתוב שיחות",
-        // call *6300, 30.11: «מכבי דן שלום», «מכבי דהיית שלום», «בימין א' עד ה'» (on the right), «הקישו חמיש»
+        // a phone menu: «מכבי דן שלום», «מכבי דהיית שלום», «בימין א' עד ה'» (on the right), «הקישו חמיש»
         Regex("(?<=(?:^|\\s)[ובלמהשכ]{0,2})מכבי (?:דן|דהיית)(?=,?\\s+שלום(?!\\p{L}))") to "מכבי דנט",
         Regex("(?<=(?:^|\\s))בימין(?=\\s+[א-ו]['׳’](?!\\p{L}))") to "בימים",
         Regex("(?<=(?:^|\\s)[ו]?)חמיש(?!\\p{L})") to "חמש",
-        // Maccabi Dent, Pixel 06.12 18:47 (0.25.1): «בנושא אורתודנטי» went he→en as «Orthodox» → «православному»;
+        // a phone menu (0.25.1): «בנושא אורתודנטי» went he→en as «Orthodox» → «православному»;
         // spelled right it is «orthodontic» → «ортодонтскому» (the journal's mt_he_check of 0.25.0)
         Regex("(?<=(?:^|\\s)[ובלמהשכ]{0,2})אורתודנטי(?!\\p{L})") to "אורתודונטי",
-        // Maccabi Dent's menu item 7 as recognized (0.25.2, Igor's yes 06.12): then the term of [Terms]
+        // Maccabi Dent's menu item 7 as recognized (0.25.2): then the term of [Terms]
         Regex("(?<=(?:^|\\s)[ובלמהשכ]{0,2})אורתודנטיה(?!\\p{L})") to "אורתודונטיה",
-        // The log review of 07.12 (Maccabi Dent, Pixel 06.12), П6–П11 and П13–П15, Igor's yes 07.12: these exact
+        // The log review П6–П11 and П13–П15: these exact
         // forms only; some change the count of words (the translator's text only, the shown Hebrew stays).
         // «צפייה בטורין» → «просмотр колонки»
         Regex("(?<=(?:^|\\s))בטורין(?!\\p{L})") to "בתורים",
@@ -162,14 +162,14 @@ object LiveText {
         Regex("(?<=(?:^|\\s))לבצעות במיקוד(?!\\p{L})") to "לבצע מגוון פעולות במהירות",
         // «בלי להמתין אל הקו» → «не дожимая очереди»
         Regex("(?<=(?:^|\\s))להמתין אל הקו(?!\\p{L})") to "להמתין על הקו",
-        // П28 (Igor's yes 07.12): «רוצים לחסות זמן» → «Хотите пропахнуть время» (0.27.0, mt_ab)
+        // П28: «רוצים לחסות זמן» → «Хотите пропахнуть время» (0.27.0, mt_ab)
         Regex("(?<=(?:^|\\s))לחסות זמן(?!\\p{L})") to "לחסוך זמן",
     )
 
     fun heardFix(text: String): String = HEARD_AS.fold(text) { t, (re, to) -> re.replace(t, to) }
 
     /** Words the small model writes for a greeting שלום: «мир», and the Kazakh «сәлем» / «салем» of the final pass;
-     *  «привет» and the noun «приветствие» (call *6300, 30.11: «Маккабидент, привет», «Приветствие и добро пожаловать»). */
+     *  «привет» and the noun «приветствие» (a phone menu: «Маккабидент, привет», «Приветствие и добро пожаловать»). */
     private val PEACE = Regex("^(?:[Мм]ир|[Сс][әа]л[еэа]м|[Пп]ривет|[Пп]риветствие)(\\p{P}*)$")
     private val GOOD = Regex("^[Дд]о$")
     private val BYE = Regex("^свидания(\\p{P}*)$")
@@ -179,7 +179,7 @@ object LiveText {
     /**
      * «מכבי שלום, אני איה» is a greeting, but the small model writes «Maccabi, мир» even after the comma (Pixel
      * 28.11), and on 0.16.2 «Маккаби, до свидания, я Ая» live and «Маккаби, Сәлем, это Я» in the final pass
-     * (call 29.11 12:27). When the Hebrew greets within its first words, the first of these becomes «здравствуйте».
+     * When the Hebrew greets within its first words, the first of these becomes «здравствуйте».
      */
     fun greetingWords(hebrew: String, words: List<String>): List<String> {
         val he = hebrew.split(' ')

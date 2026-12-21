@@ -250,7 +250,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
 
     companion object {
         /**
-         * Seconds of quiet that end a phrase. A call: 1 s, measured on four calls of 20.12 (the translation comes about
+         * Seconds of quiet that end a phrase. A call: 1 s, measured on four calls (the translation comes about
          * 1.5 s sooner than with 3 s, 6 torn phrases instead of 4); a meeting: 3 s, as on the Mac (a speaker thinks).
          */
         const val CALL_PAUSE = 1.0

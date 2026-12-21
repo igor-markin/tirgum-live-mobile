@@ -57,7 +57,7 @@ class SharedTermsTest {
         assertEquals("налоговая отправила письмо.", Terms.unmark("$m отправила письмо.", ru))
     }
 
-    /** The interview call of 13.12: hi-tech words the recognizer wrote in Hebrew letters go to the translator in English. */
+    /** Hi-tech words the recognizer wrote in Hebrew letters go to the translator in English. */
     @Test fun hiTechWordsInHebrewLettersBecomeEnglish() {
         assertEquals(Pair("אני חלק מהצוות של data engineers, אני מ monday.com", emptyList<String>()),
             he("אני חלק מהצוות של הדאטה אנג'ינירס, אני ממאנדיי"))
@@ -86,7 +86,7 @@ class SharedTermsTest {
     }
 
     @Test fun theOwnWordListStillWorksWhereTheSharedOneHasNothing() {
-        val (marked, ru) = he("אני גר בכרמיאל עם המשפחה")
+        val (marked, ru) = he("אני גר בחיפה עם המשפחה")
         assertTrue(marked, marked.contains(Terms.markOf(0)))
         assertEquals(1, ru.size)
     }

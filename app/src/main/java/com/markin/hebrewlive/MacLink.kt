@@ -25,7 +25,7 @@ import java.nio.ByteOrder
 import java.util.concurrent.TimeUnit
 
 /**
- * Tirgum core on the Mac (stage 1, T-737): the phone sends the call's or the microphone's audio to the Mac over
+ * Tirgum core on the Mac (stage 1): the phone sends the call's or the microphone's audio to the Mac over
  * Tailscale (WebSocket, PCM 16 kHz mono) and shows the Hebrew and the Russian the Mac sends back.
  *
  * Every session of the app goes through here (0.37.0): a call (answered or started with the floating button, or by a press) and the microphone. [Core]
@@ -61,7 +61,7 @@ object MacLink {
         fun settled(id: Int) {}
         /** What is heard now, or null while nothing is open. */
         fun input(label: String?) {}
-        /** The phrase `id` read in Russian by the Mac: PCM 16-bit mono at `rate` (17.12). */
+        /** The phrase `id` read in Russian by the Mac: PCM 16-bit mono at `rate` . */
         fun voice(id: Int, pcm: ByteArray, rate: Int) {}
         /** The Mac could not read the phrase `id` (a server since 20.12 says so). */
         fun voiceFailed(id: Int) {}
@@ -81,7 +81,7 @@ object MacLink {
      * «Перевод на Маке», and [Core] sets it back after the call.
      */
     var otherGender by mutableStateOf(NEW_CALL_GENDER); private set
-    /** Every call starts on auto (Igor 16.12: «сделай авто пол по умолчанию, пусть сам переключает»). */
+    /** Every call starts on auto. */
     const val NEW_CALL_GENDER = ""
     /** On auto: the gender the Mac heard last (by the voice's pitch or the Hebrew), "f", "m" or "" (nothing yet). */
     var heardGender by mutableStateOf(""); internal set
@@ -156,7 +156,7 @@ object MacLink {
         ws?.send(JSONObject().put("t", "gender").put("other", v.ifEmpty { JSONObject.NULL }).toString())
     }
 
-    /** The Mac reads the translation (17.12). The names are BlueTTS's, its spare voice; Silero picks its own by gender. */
+    /** The Mac reads the translation. The names are BlueTTS's, its spare voice; Silero picks its own by gender. */
     @Volatile var blueVoice = false
         private set
 

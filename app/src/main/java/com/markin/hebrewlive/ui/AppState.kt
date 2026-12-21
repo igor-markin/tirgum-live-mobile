@@ -74,8 +74,7 @@ class AppState {
     var elapsed by mutableStateOf(0L)
 
     /**
-     * The floating button over the dialer (0.53.0, Igor 18.12: «кнопка "ответить с тиргум"… если отвечаю с ней — то
-     * переводчик нужен»): [Offer.ANSWER] while a call rings, [Offer.START] during a call that is not translated.
+     * The floating button over the dialer (0.53.0): [Offer.ANSWER] while a call rings, [Offer.START] during a call that is not translated.
      */
     var offer by mutableStateOf<Offer?>(null)
 
@@ -93,7 +92,7 @@ class AppState {
     var phoneReady by mutableStateOf(false)
     var phoneLoading by mutableStateOf(false)
     var phoneLine by mutableStateOf<String?>(null)
-    /** The other side's translation read to me in Russian (T-737, 16.12); the female and the male voice by name. */
+    /** The other side's translation read to me in Russian; the female and the male voice by name. */
     var speakRu by mutableStateOf(false)
     var voiceF by mutableStateOf("")
     /** «google»: the phone's voice; «blue»: the voice from the Mac (Silero since 18.12), in a call too since 0.54.0. */

@@ -3,7 +3,7 @@ package com.markin.hebrewlive.live
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Issue #3: both models wrote «понедельник» for ראשון (Maccabi Dent calls, 28.11). The guard puts the day back. */
+/** both models wrote «понедельник» for ראשון (a phone menu). The guard puts the day back. */
 class WeekdaySundayTest {
     private fun fixed(he: String, ru: String) = WeekdayGuard.fix(he, ru).first
 

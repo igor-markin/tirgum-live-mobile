@@ -167,7 +167,7 @@ class CallAudio(private val context: Context) {
 
     val isConnected: Boolean get() = alive != null
 
-    /** The call through the app (16.12, back in 0.53.4); `out` 0 as a call, 1 headphones or loudspeaker, 2 earpiece as media. */
+    /** The call through the app (back in 0.53.4); `out` 0 as a call, 1 headphones or loudspeaker, 2 earpiece as media. */
     fun redirect(on: Boolean, out: Int): String =
         alive?.let { s -> runCatching { s.redirect(on, out) }.getOrElse { "binder: ${it.message}" } } ?: "нет служебного процесса"
 

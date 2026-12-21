@@ -56,7 +56,7 @@ class Core(private val app: Application) : AppActions {
     private fun forgetMacVoice() { awaited.clear(); missed.clear(); misses = 0 }
 
     /**
-     * The other side through the app is made quieter while the voice reads (0.53.4, Igor 18.12: on a Bluetooth headset
+     * The other side through the app is made quieter while the voice reads (0.53.4: on a Bluetooth headset
      * the call and the voice shared one volume).
      */
     private fun duck(on: Boolean) {
@@ -274,7 +274,7 @@ class Core(private val app: Application) : AppActions {
             "voice_m" -> { prefs.edit().putString(name, value).apply(); state.voiceM = value }
             "relay_out" -> {
                 prefs.edit().putString(name, value).apply(); state.relayOut = value
-                // at once, also in the middle of a call (16.12 15:27); the old output ends first
+                // at once, also in the middle of a call; the old output ends first
                 val s = session
                 if (s != null && s.kind == "call") relay(s, value) else if (value == "off") thread { calls.redirect(false, 0) }
             }
@@ -332,15 +332,14 @@ class Core(private val app: Application) : AppActions {
     val sessionKind: String? get() = session?.kind
 
     /**
-     * «Ответить с Тиргум» was pressed for the call that rings, or «Перевести» during one: this call is translated (0.53.0,
-     * Igor 18.12: «если отвечаю с ней — то переводчик нужен»; a call answered as usual is not).
+     * «Ответить с Тиргум» was pressed for the call that rings, or «Перевести» during one: this call is translated (0.53.0; a call answered as usual is not).
      */
     @Volatile var wanted = false
         private set
 
     /** What the floating button offers now: answer with the translation, start it, or nothing. */
     fun callsChanged() {
-        // Telecom's calls when it has bound us: the audio mode stays a call a moment after the end (18.12 14:41:27, the
+        // Telecom's calls when it has bound us: the audio mode stays a call a moment after the end (the
         // button flashed «Перевести» for 1.5 s after «Завершить»)
         val inCallNow = if (CallWatch.bound) CallWatch.live else inCall(audio.mode)
         if (!CallWatch.ringing && !inCallNow) wanted = false
@@ -407,8 +406,7 @@ class Core(private val app: Application) : AppActions {
     }
 
     /**
-     * The call's translation screen in front at once (10.12, Igor: «при звонке плавающее окно не нужно, сразу
-     * открывается полный экран перевода»): an incoming call once answered (the audio mode turns to a call then), an
+     * The call's translation screen in front at once: an incoming call once answered (the audio mode turns to a call then), an
      * outgoing one as it dials, over the lock screen too. Android lets the app start it from the background because
      * it may draw over other apps.
      */
@@ -456,7 +454,7 @@ class Core(private val app: Application) : AppActions {
         state.session = SessionUi(kind, if (kind == "call") "Звонок" else "Микрофон", s.startMs)
         if (state.testArmed && kind == "call") Trace.event("test_call", "armed" to true)
         CallService.update(app, mic = kind == "mic")
-        // 0.37.0 (T-737, the call to *3555 of 16.12): the Mac hears and translates every session; the phone's own
+        // 0.37.0: the Mac hears and translates every session; the phone's own
         // recognizer no longer takes the call's audio, so the call's screen shows what the Mac sends
         ruVoice.reset(); macVoice.reset(); forgetMacVoice()
         if (kind == "call" && state.relayOut != "off") relay(s, state.relayOut)
@@ -517,11 +515,11 @@ class Core(private val app: Application) : AppActions {
             val card = CardUi(line.id, words, words.size, line.ru, open = false,
                 at = if (old >= 0) state.cards[old].at else at.coerceAtLeast(0.0), side = side, final = true)
             if (old >= 0) state.cards[old] = card else addCard(card)
-            // the other side's final translation, read to me when «Озвучка» is on (16.12)
+            // the other side's final translation, read to me when «Озвучка» is on
             if (state.speakRu && s.kind == "call" && macReads && !macVoiceLost) awaitVoice(s, line)
             else if (state.speakRu && s.kind == "call")
                 ruVoice.say(line.id, line.ru, ruVoice.voiceFor(MacLink.gender, state.voiceF, state.voiceM), inCall = true)
-            // the microphone (17.12, Igor: «озвучку для режима диктофона, слушать в наушниках»): only into headphones,
+            // the microphone: only into headphones,
             // never the loudspeaker, which the same microphone would hear again
             if (state.speakRu && s.kind != "call" && !macReads) {
                 if (headphones()) ruVoice.say(line.id, line.ru, ruVoice.voiceFor(MacLink.gender, state.voiceF, state.voiceM), inCall = false)
@@ -539,7 +537,7 @@ class Core(private val app: Application) : AppActions {
         }
 
         override fun voice(id: Int, pcm: ByteArray, rate: Int) {
-            // a call: where the call is heard (0.54.0); the microphone: into headphones only (17.12). On the socket's
+            // a call: where the call is heard (0.54.0); the microphone: into headphones only. On the socket's
             // thread: what is awaited belongs to the main one
             main.post {
                 if (session !== s || !state.speakRu || state.voiceEngine != "blue") return@post
@@ -657,7 +655,7 @@ class Core(private val app: Application) : AppActions {
         if (at >= 0) state.history[at] = s else state.history.add(0, s)
         // the same object set again is no change to the list: the call's screen would keep the old lines
         state.historyVersion++
-        // a call's transcript opens by itself when it ends (17.12, Igor: no «Сохранить · Отправить · Готово» first)
+        // a call's transcript opens by itself when it ends
         if (s.kind == "call" && state.lastCall == s.id) { state.lastCall = null; state.route = "call:${s.id}" }
     }
 
@@ -690,8 +688,7 @@ class Core(private val app: Application) : AppActions {
     override fun press(digit: Char, fromApp: Boolean) {
         val s = session ?: return
         val item = state.menu.firstOrNull { it.digit == digit }
-        // A tone straight into the call (CallWatch, Telecom's call); the app no longer jumps to the dialer (17.12, Igor:
-        // «свою клаву, чтобы не прыгать»). Without Telecom's call (CallWatch not bound): a key to the window in front.
+        // A tone straight into the call (CallWatch, Telecom's call); the app no longer jumps to the dialer. Without Telecom's call (CallWatch not bound): a key to the window in front.
         thread(name = "dtmf") {
             val tone = runCatching { CallWatch.dtmf(digit) }.onFailure { Trace.error("dtmf_tone", it) }.getOrDefault(false)
             val ok = tone || (!fromApp && calls.isConnected && calls.key(digit))
@@ -785,7 +782,7 @@ class Core(private val app: Application) : AppActions {
     }
 
     /**
-     * «Очистить журнал» (0.19.3, Igor 01.12): the journals go (asked first on the screen); a new journal begins. Not
+     * «Очистить журнал» (0.19.3): the journals go (asked first on the screen); a new journal begins. Not
      * while the journal is being packed.
      */
     override fun clearLog() {
@@ -839,7 +836,7 @@ class Core(private val app: Application) : AppActions {
         /** After so many phrases in a row without the Mac's voice the phone's voice reads the rest of the call. */
         const val MAC_VOICE_MISSES = 2
         /** How loud the other side through the app is while the voice reads. */
-        const val RELAY_DUCK = 0.2f   // 0.3 until 0.53.5 (Igor 18.12 13:48: «тише на 30 % ещё»)
+        const val RELAY_DUCK = 0.2f   // 0.3 until 0.53.5
         fun mb(bytes: Long) = String.format(Locale("ru"), "%.0f МБ", bytes / 1e6)
         fun clock(seconds: Double): String {
             val s = seconds.toLong().coerceAtLeast(0)

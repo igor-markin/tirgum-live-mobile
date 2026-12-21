@@ -41,7 +41,7 @@ class CallAudioService() : ICallAudio.Stub() {
         fun stop() {
             running = false
             // After a call ends the source gives nothing and the pump waits in read(): stop() wakes it, so the pipe
-            // closes and the app's read ends too (Pixel 29.11: the next call's session found the old loop still reading).
+            // closes and the app's read ends too (measured on a Pixel: the next call's session found the old loop still reading).
             try {
                 record.stop()
             } catch (_: Throwable) {
@@ -156,7 +156,7 @@ class CallAudioService() : ICallAudio.Stub() {
         System.exit(0)
     }
 
-    // ---------- the call through the app (trial 16.12, T-737; back in 0.53.4: the other side at a volume of its own) ----------
+    // ---------- the call through the app (trial 16.12; back in 0.53.4: the other side at a volume of its own) ----------
 
     private val relayLock = Any()
     @Volatile private var relayOn = false
@@ -231,7 +231,7 @@ class CallAudioService() : ICallAudio.Stub() {
                 return@withShellIdentity "output: ${describe(e)}"
             }
             step("track")
-            // my voice into the call: in the redirect the call does not take the microphone itself (06.12 12:26)
+            // my voice into the call: in the redirect the call does not take the microphone itself
             val inject = runCatching {
                 AudioManager::class.java.getMethod("getCallUplinkInjectionAudioTrack", AudioFormat::class.java)
                     .invoke(audio, outFormat) as AudioTrack
@@ -427,7 +427,7 @@ class CallAudioService() : ICallAudio.Stub() {
         private const val RATE = 16000
         private const val MODE_CALL_REDIRECT = 5
         private const val ALIVE_NS = 6_000_000_000L
-        /** Output 1: headphones first (Bluetooth too since 0.53.4: Igor listens with a headset), else the loudspeaker. */
+        /** Output 1: headphones first (Bluetooth too since 0.53.4), else the loudspeaker. */
         private val HEADPHONES = listOf(AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET,
             AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
             AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_DEVICE)

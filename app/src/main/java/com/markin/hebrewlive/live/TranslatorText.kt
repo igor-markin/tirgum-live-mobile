@@ -1,8 +1,7 @@
 package com.markin.hebrewlive.live
 
 /**
- * What Bergamot is given and what it gives back, for numbers and phone menus (0.20.0, Igor 06.12: «да» to «числа
- * словами превращать в цифры, а «להקיש/הקישו N» в «нажмите N»»).
+ * What Bergamot is given and what it gives back, for numbers and phone menus (0.20.0): number words become digits, «להקיש/הקישו N» becomes «нажмите N».
  *
  * Bergamot translates through English with small models: «יש להקיש ארבעה» came back «должно быть оправдано четырьмя»,
  * «בין שמונה לשתם עשרה» «между восемью и девятым из десяти дней», «בשמונים ושמונה» «на восемьдесят восемь»; with
@@ -104,7 +103,7 @@ object TranslatorText {
             out += tokens[i]
             i++
         }
-        // one menu item a sentence: «לחצו 2, להגשת תביעה … לחצו 3» lost its «нажмите 3» as one sentence (06.12)
+        // one menu item a sentence: «לחצו 2, להגשת תביעה … לחצו 3» lost its «нажмите 3» as one sentence
         for (k in 1 until out.size) {
             val w = split(out[k])
             if (split(out[k - 1]).core == "לחצו" && w.core.all { it.isDigit() } && w.tail.startsWith(","))
@@ -163,7 +162,7 @@ object TranslatorText {
         }
         if (clock == null && single) {
             val kind = head.second
-            // a list «אחת, שתיים, שלוש»: all digits, not «Один, два, …, 10» (Pixel 06.12 10:50)
+            // a list «אחת, שתיים, שלוש»: all digits, not «Один, два, …, 10» (measured on a Pixel)
             val list = afterComma && before.orEmpty().let { it.isNotEmpty() && it.all(Char::isDigit) } ||
                 tail.startsWith(",") && j < tokens.size && number(split(tokens[j]).core, false)
                     ?.let { (it.first.isEmpty() || it.first == "ו") && it.second in "uxt" } != null
@@ -181,22 +180,22 @@ object TranslatorText {
         "eleven", "twelve").withIndex().associate { (i, w) -> w to i.toString() }
     private val LATIN = Regex("(?<![\\p{L}])[A-Za-z]+(?![\\p{L}])")
     private val NIS = Regex("(?<![\\p{L}])(НИШ|NIS|ILS)(?![\\p{L}])")
-    /** A menu's «press N» said as «щелкните N» (the call of 06.12, 0.25.2's «…ортодонтия щелкните 7»). */
+    /** A menu's «press N» said as «щелкните N» (a call, 0.25.2's «…ортодонтия щелкните 7»). */
     private val CLICK = Regex("(?<![\\p{L}])([Щщ])[её]лкните(?=\\s+[0-9*#])")
 
     /**
      * en→ru 3.0 repeats the key with a made-up verb (Pixel 07.12, mt_ab: «нажмите 2 клинуть 2», then «нажмите 2 клики 2»,
-     * П19 of the log review); Igor 07.12: only «нажмите N клинуть N» or «… клики N» with the same N becomes «нажмите N».
+     * П19 of the log review); only «нажмите N клинуть N» or «… клики N» with the same N becomes «нажмите N».
      */
     private val CLICK_TWICE = Regex("(?<![\\p{L}])([Нн]ажмите\\s+([0-9*#]+))\\s+(?:клинуть|клики)\\s+\\2(?![0-9*#])")
 
     /**
-     * en→ru 3.0's «without waiting» (mt_ab 07.12; 2.1 wrote «не дожидаясь»): П18 of the log review, Igor's yes 07.12.
+     * en→ru 3.0's «without waiting» (mt_ab 07.12; 2.1 wrote «не дожидаясь»): П18 of the log review.
      */
     private val NOT_WAITING = listOf(
         Regex("(?<![\\p{L}])([Нн])е дожимая(?![\\p{L}])") to "$1е дожидаясь",
         Regex("(?<![\\p{L}])([Нн])е дожидается на линии(?![\\p{L}])") to "$1е дожидаясь на линии",
-        // П28 (Igor's yes 07.12): «не дожим на линии» (0.27.0, mt_ab)
+        // П28: «не дожим на линии» (0.27.0, mt_ab)
         Regex("(?<![\\p{L}])([Нн])е дожим(?![\\p{L}])") to "$1е дожидаясь",
         // П24: the whole phrase of П16 without a comma before «press»: «…существующую запись клик 2» (0.27.0, mt_ab)
         Regex("(?<![\\p{L}])существующую запись клик\\s+(?=[0-9*#])") to "существующую запись, нажмите ",
@@ -205,7 +204,7 @@ object TranslatorText {
     )
 
     /**
-     * Menu phrases said the way both he→en models understand them (0.29.0, the call of 08.12 15:28, OPUS-MT big and
+     * Menu phrases said the way both he→en models understand them (0.29.0, a call, OPUS-MT big and
      * tiny checked on the menu's phrases with bergamot 0.4.5): «למעבר לנציג» (to a transfer to a representative) went
      * «Для репрезентативного хода», «Для пропуска представителя Assuta»; «לשיחה עם נציג» (to talk with one) goes
      * «Для беседы с представителем Assuta». «…המובילה מבית מכבי,» (from the house of Maccabi) went «из Бейт-Макаби»;
@@ -217,16 +216,16 @@ object TranslatorText {
     )
 
     /**
-     * «Press N» that en→ru 3.0 leaves a noun: «9301 Press 2.» → «Пресс 2.», the draft's «Пресса 2» (the call of 08.12
+     * «Press N» that en→ru 3.0 leaves a noun: «9301 Press 2.» → «Пресс 2.», the draft's «Пресса 2» (a call
      * 15:28, OPUS-MT big then en→ru 3.0).
      */
     private val PRESS_RU = Regex("(?<![\\p{L}])(?:([Пп])ресс[аеуы]?|([Нн])ажат[оаы]?|[Pp]ress)(?=\\s+[0-9*#]+\\s*(?:[.,;!?]|$))")
 
-    /** «לשירותכם» (at your service) went «На вашем сервисе» (replay of the call of 08.12 15:28, 0.29.0). */
+    /** «לשירותכם» (at your service) went «На вашем сервисе» (replay of a call, 0.29.0). */
     private val AT_YOUR_SERVICE = Regex("(?<![\\p{L}])([Нн])а вашем сервисе(?![\\p{L}])")
 
     /**
-     * The name Maccabi Dent as the models turn it (the call of 08.12 15:28): «Dant Maccabi», «Dennet Maccabi»,
+     * The name Maccabi Dent as the models turn it (a call): «Dant Maccabi», «Dennet Maccabi»,
      * «Деннета Маккаби», «Maccabee Dent». The Russian keeps the Latin name, as the final pass writes «Maccabi Dent».
      */
     private val DENT = listOf(
@@ -237,7 +236,7 @@ object TranslatorText {
     /** The Russian a translator call gives back. */
     /**
      * «Вы» with a capital inside a sentence: the translator started a new sentence there («в приложении Maccabi Dent Вы
-     * можете», replay of the call 08.12 16:18 on 0.30.0). Lower case after a word without a sentence end.
+     * можете», replay of a call). Lower case after a word without a sentence end.
      */
     private val YOU_MID = Regex("(?<=[\\p{L}\\d,;:»)\\-] )В(?:ы|ас|ам|ами|аш|аша|аше|аши|ашего|ашей|ашему|ашим|ашими|ашу|аших)(?!\\p{L})")
 

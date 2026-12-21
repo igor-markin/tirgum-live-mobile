@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * 0.13.1: a stale incremental build left MainActivity's `object : AppActions by App.core` without the new
+ * 0.13.1: a stale incremental build left MainActivity's `object: AppActions by App.core` without the new
  * speechAction and setLanguage, so «Скачать» and the language chooser did nothing. Every action must be forwarded.
  */
 class ActivityActionsTest {
