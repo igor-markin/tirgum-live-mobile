@@ -24,14 +24,16 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * Detailed journal for tuning: one JSON line per event, for the whole app launch
- * (files/logs/<launch>.jsonl). Each line has `t` (ms since launch), `at` (local time) and `ev`.
- * It holds what was heard and translated, so it stays on the phone until the owner shares it.
- * No serial numbers, addresses or account data are written.
+ * What the app did: one JSON line per event with `t` (ms since launch), `at` (local time) and `ev`. The last [KEEP_LINES]
+ * are kept in memory for «Сообщить о проблеме»; a file (files/logs/<launch>.jsonl) is written only after the user turned
+ * the journal on ([writing]). No event holds what was heard or translated ([words] leaves only its length), nor serial numbers,
+ * addresses or account data.
  */
 object Trace {
-    private const val TAG = "HebrewLiveTrace"
+    private const val TAG = "TirgumTrace"
     private const val KEEP_FILES = 30
+    private const val KEEP_LINES = 400
+    private val recent = ArrayDeque<String>()
     private val t0 = SystemClock.elapsedRealtime()
     private val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
     private var out: Writer? = null
@@ -42,13 +44,9 @@ object Trace {
         private set
 
     fun init(context: Context) {
-        if (out != null) return
+        if (::app.isInitialized) return
         app = context.applicationContext
-        dir = File(app.getExternalFilesDir(null), "logs").apply { mkdirs() }
-        dir.listFiles { f -> f.name.endsWith(".jsonl") }?.sortedBy { it.name }?.dropLast(KEEP_FILES - 1)?.forEach { it.delete() }
-        val name = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        file = File(dir, "$name.jsonl")
-        out = file!!.bufferedWriter()
+        dir = File(app.getExternalFilesDir(null), "logs")
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->
             error("crash", e, "thread" to thread.name)
@@ -67,6 +65,49 @@ object Trace {
             "pid" to Process.myPid(),
         )
         lastExit()
+    }
+
+    /** The journal goes to a file from now on (with what memory still holds of this launch), or no longer does. */
+    var writing: Boolean
+        get() = out != null
+        set(on) = synchronized(this) {
+            if (on && out == null) {
+                dir.mkdirs()
+                dir.listFiles { f -> f.name.endsWith(".jsonl") }?.sortedBy { it.name }?.dropLast(KEEP_FILES - 1)?.forEach { it.delete() }
+                start()
+                recent.forEach { out?.write(it + "\n") }
+                out?.flush()
+            } else if (!on) {
+                runCatching { out?.close() }
+                out = null
+            }
+        }
+
+    private fun start() {
+        file = File(dir, SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + ".jsonl")
+        out = file!!.bufferedWriter()
+    }
+
+    /** The errors of this launch and how the last one ended, newest last: for a report. */
+    fun errors(): List<String> = synchronized(this) { recent.filter { "\"error\":\"" in it || "\"ev\":\"last_exit\"" in it } }.map { l ->
+        val o = JSONObject(l)
+        "${o.optString("at")} ${o.optString("ev")}: " + o.optString("error").ifEmpty { "reason ${o.optInt("reason")} ${o.optString("description")}" }.take(300)
+    }
+
+    /** The engine's fields that name a state and never hold speech. */
+    private val STATES = setOf("why", "reason", "state", "stop", "error", "where", "rejected", "speaker", "addressee", "kind", "gender")
+
+    /** An engine event without what people said: every text outside [STATES] becomes its length, whatever its language or digits. */
+    fun words(fields: Map<String, Any?>): Map<String, Any?> = fields.mapValues { (k, v) -> if (k in STATES) v else length(v) }
+
+    private fun length(v: Any?): Any? = when (v) {
+        is CharSequence -> "(${v.length} chars)"
+        is Map<*, *> -> v.mapValues { length(it.value) }
+        is Pair<*, *> -> length(v.first) to length(v.second)
+        is Iterable<*> -> v.map { length(it) }
+        is Array<*> -> v.map { length(it) }
+        null, is Number, is Boolean -> v
+        else -> "(${v.javaClass.simpleName})"
     }
 
     /**
@@ -115,6 +156,8 @@ object Trace {
         line.put("ev", ev)
         for ((k, v) in fields) line.put(k, json(v))
         synchronized(this) {
+            recent += line.toString()
+            while (recent.size > KEEP_LINES) recent.removeFirst()
             try {
                 out?.apply {
                     write(line.toString())
@@ -208,6 +251,11 @@ object Trace {
                     size += file.length()
                 }
                 journals.forEach { add("logs/${it.name}", it) }
+                if (out == null) {
+                    zip.putNextEntry(ZipEntry("logs/now.jsonl"))
+                    zip.write(synchronized(this) { recent.joinToString("\n") }.toByteArray())
+                    zip.closeEntry()
+                }
                 zip.putNextEntry(ZipEntry("logcat.txt"))
                 zip.write(logcat.toByteArray())
                 zip.closeEntry()
@@ -222,6 +270,7 @@ object Trace {
      * journal anew with one `log_cleared` line. The calls' texts stay. Returns the files deleted and their bytes.
      */
     fun clear(): Pair<Int, Long> = synchronized(this) {
+        val on = out != null
         runCatching { out?.close() }
         out = null
         var files = 0
@@ -231,9 +280,8 @@ object Trace {
             val n = f.length()
             if (f.delete()) { files++; bytes += n }
         }
-        val name = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        file = File(dir, "$name.jsonl")
-        out = file!!.bufferedWriter()
+        recent.clear()
+        if (on) start()
         files to bytes
     }.also { (files, bytes) ->
         event("log_cleared", "version" to BuildConfig.VERSION_NAME, "version_code" to BuildConfig.VERSION_CODE,

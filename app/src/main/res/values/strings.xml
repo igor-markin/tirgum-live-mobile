@@ -276,7 +276,6 @@
     <string name="srt_title">Subtitles</string>
     <string name="txt_title">Text of the talk</string>
     <string name="file_failed">The file was not saved: %1$s</string>
-    <string name="text_kept">The text is saved</string>
     <string name="log_cleared">The journal is cleared: %1$d files, %2$s MB</string>
     <string name="log_not_cleared">The journal was not cleared: %1$s</string>
     <string name="log_collecting">Collecting the journal…</string>
@@ -324,4 +323,9 @@
     <string name="shell_switch">Android does not let the app switch Wireless debugging on. Switch it on and tap Start. (%1$s)</string>
     <plurals name="setup_left"><item quantity="one">%d step is left.</item><item quantity="other">%d steps are left.</item></plurals>
     <plurals name="menu_said"><item quantity="one">Menu: %d item. Open</item><item quantity="other">Menu: %d items. Open</item></plurals>
+    <string name="keep_talks">Save talks on the phone</string>
+    <string name="keep_talks_off">Off: the text is here until the app closes, then it is gone</string>
+    <string name="keep_talks_on">On: the text of each talk is saved on this phone alone</string>
+    <string name="journal_on">Keep a journal</string>
+    <string name="journal_hint">What the app did and its errors, without the words of talks. Stays on the phone</string>
 </resources>

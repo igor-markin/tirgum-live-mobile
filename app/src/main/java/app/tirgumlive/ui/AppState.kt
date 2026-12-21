@@ -92,6 +92,9 @@ class AppState {
     // settings mirrored from AppPrefs / LiveSettings
     var overlayOn by mutableStateOf(true)
     var showHebrew by mutableStateOf(true)
+    /** The user asked to keep the texts of talks, and the journal, on the phone (both off at first). */
+    var keepTalks by mutableStateOf(false)
+    var journal by mutableStateOf(false)
     /** Where a session is heard and translated: «mac» or «phone» (0.55.0, T-790). */
     var place by mutableStateOf("phone")
     /** The owner's own build (-PmacMode=true) has the Mac as a place too; the beta does not show it anywhere. */
@@ -166,8 +169,6 @@ interface AppActions {
     fun requestOverlay() {}
     fun requestNotifications() {}
     fun armTest() {}
-    /** «💾 Сохранить» after a call: marks it as kept. */
-    fun keepCall(id: String) {}
     /** «Микрофон» on or off in the call (0.24.5). */
     fun micToggle() {}
     fun setPref(name: String, value: String) {}
