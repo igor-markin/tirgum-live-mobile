@@ -21,7 +21,9 @@
     <!-- Granted by the shell process on its first start (pm grant): lets the app switch Wireless debugging on for a
          moment after a reboot, to start the shell process again without the user. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
-    <!-- mDNS: finding the Wireless debugging ports on this phone. -->
+    <!-- A pack downloads on with the screen off. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- The network of a download, and mDNS: finding the Wireless debugging ports on this phone. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
