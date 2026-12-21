@@ -120,7 +120,7 @@ class CallService : Service() {
             s?.kind == "mic" -> tr(R.string.n_mic)
             offer == app.tirgumlive.ui.Offer.ANSWER -> tr(R.string.n_answer)
             offer == app.tirgumlive.ui.Offer.START -> tr(R.string.n_no_translation)
-            core.state.download?.running == true -> core.state.download!!.let { getString(R.string.pack_notification, (it.done * 100 / it.total).toInt()) }
+            core.state.download?.running == true -> core.state.download!!.let { tr(R.string.pack_notification, (it.done * 100 / it.total).toInt()) }
             else -> tr(R.string.n_wait)
         }
         fun action(what: String) = PendingIntent.getService(this, what.hashCode(), Intent(this, CallService::class.java).setAction(what),
@@ -129,7 +129,7 @@ class CallService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Tirgum")
+            .setContentTitle(tr(R.string.app_name))
             .setContentText(if (core.state.recording) text + " · " + tr(R.string.rec_now) else text)
             .setContentIntent(open)
             .apply {

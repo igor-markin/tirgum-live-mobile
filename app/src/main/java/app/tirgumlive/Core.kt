@@ -185,6 +185,7 @@ class Core(private val app: Application) : AppActions {
     // ---------- settings ----------
 
     private fun readPrefs() {
+        state.lang = Lang.code(app)
         state.overlayOn = prefs.getBoolean("overlay", true)
         state.showHebrew = prefs.getBoolean("show_hebrew", true)
         // nothing is written unless the user asked for it
@@ -241,7 +242,7 @@ class Core(private val app: Application) : AppActions {
     /** 3.5 GB of memory, only while a session runs. */
     private fun loadExact() = thread(name = "gemma-load") {
         if (!GemmaMt.load(app)) main.post {
-            state.note = app.getString(R.string.exact_failed, GemmaMt.error)
+            state.note = tr(R.string.exact_failed, GemmaMt.error)
             changed()
         }
     }
@@ -308,6 +309,7 @@ class Core(private val app: Application) : AppActions {
     override fun setPref(name: String, value: String) {
         Trace.event("prefs", "changed" to name, "to" to value)
         when (name) {
+            "lang" -> { Lang.choose(app, value); state.lang = value; changed() }
             "overlay" -> { prefs.edit().putBoolean(name, value.toBoolean()).apply(); state.overlayOn = value.toBoolean(); changed() }
             "show_hebrew" -> { prefs.edit().putBoolean(name, value.toBoolean()).apply(); state.showHebrew = value.toBoolean() }
             "place" -> {
@@ -878,7 +880,7 @@ class Core(private val app: Application) : AppActions {
     fun transcript(id: String): String {
         val s = history.get(id) ?: return ""
         val title = nameOf(s) ?: if (s.kind == "call") tr(R.string.call) else tr(R.string.microphone)
-        val date = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(s.startMs))
+        val date = SimpleDateFormat("dd.MM.yyyy HH:mm", Lang.locale).format(Date(s.startMs))
         return CallText.txt(title, date, s)
     }
 
@@ -917,7 +919,7 @@ class Core(private val app: Application) : AppActions {
     override fun report(): Report {
         val s = session ?: history.all().maxByOrNull { it.startMs }
         val memory = android.app.ActivityManager.MemoryInfo().also { app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it) }
-        fun gb(bytes: Long) = "%.1f".format(Locale.getDefault(), bytes / 1e9)
+        fun gb(bytes: Long) = "%.1f".format(Lang.locale, bytes / 1e9)
         return Report(
             version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
             android = "${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",

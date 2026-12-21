@@ -395,4 +395,5 @@
     <string name="about_mac">Only on the Mac of the author, not in this app</string>
     <string name="about_licence">Licence: %1$s ↗</string>
     <string name="about_no_app">No app can open the link. The address: %1$s</string>
+    <string name="language">App language</string>
 </resources>

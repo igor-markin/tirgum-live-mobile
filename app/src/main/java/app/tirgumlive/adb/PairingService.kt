@@ -14,6 +14,7 @@ import android.os.IBinder
 import android.util.Log
 import app.tirgumlive.R
 import app.tirgumlive.Trace
+import app.tirgumlive.tr
 import app.tirgumlive.shell.ShellLink
 import kotlin.concurrent.thread
 
@@ -35,7 +36,7 @@ class PairingService : Service() {
     override fun onCreate() {
         super.onCreate()
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, getString(R.string.pair_channel), NotificationManager.IMPORTANCE_HIGH).apply {
+            NotificationChannel(CHANNEL, tr(R.string.pair_channel), NotificationManager.IMPORTANCE_HIGH).apply {
                 setSound(null, null)
                 setShowBadge(false)
             })
@@ -51,7 +52,7 @@ class PairingService : Service() {
                 val code = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_CODE)?.toString().orEmpty()
                 val p = intent.getIntExtra(KEY_PORT, -1)
                 val h = intent.getStringExtra(KEY_HOST) ?: host
-                foreground(simple(getString(R.string.pair_checking), ""))
+                foreground(simple(tr(R.string.pair_checking), ""))
                 if (p > 0) pair(h, p, code.filter { it.isDigit() }) else watch()
             }
             ACTION_STOP -> finish()
@@ -79,18 +80,18 @@ class PairingService : Service() {
             Trace.event("adb_pair", "ok" to result.isSuccess, "error" to error?.message?.take(200))
             if (error == null) {
                 stopWatch()
-                notifyManager().notify(ID, simple(getString(R.string.pair_done), getString(R.string.pair_starting)))
+                notifyManager().notify(ID, simple(tr(R.string.pair_done), tr(R.string.pair_starting)))
                 val ok = ShellLink.start(this)
-                done(if (ok) simple(getString(R.string.pair_works), getString(R.string.pair_works_text))
-                else simple(getString(R.string.pair_no_start), ShellLink.lastError.ifEmpty { getString(R.string.pair_no_start_text) }))
+                done(if (ok) simple(tr(R.string.pair_works), tr(R.string.pair_works_text))
+                else simple(tr(R.string.pair_no_start), ShellLink.lastError.ifEmpty { tr(R.string.pair_no_start_text) }))
             } else {
                 val text = when {
-                    Adb.wrongCode(error) -> getString(R.string.pair_wrong)
-                    error is java.net.ConnectException -> getString(R.string.pair_closed)
+                    Adb.wrongCode(error) -> tr(R.string.pair_wrong)
+                    error is java.net.ConnectException -> tr(R.string.pair_closed)
                     else -> error.message ?: error.toString()
                 }
                 port = -1
-                notifyManager().notify(ID, simple(getString(R.string.pair_failed), text, retry = true))
+                notifyManager().notify(ID, simple(tr(R.string.pair_failed), text, retry = true))
             }
         }
     }
@@ -133,20 +134,20 @@ class PairingService : Service() {
         .setOnlyAlertOnce(false)
 
     private fun searching(): Notification = builder()
-        .setContentTitle(getString(R.string.pair_wait))
-        .setContentText(getString(R.string.pair_wait_text))
+        .setContentTitle(tr(R.string.pair_wait))
+        .setContentText(tr(R.string.pair_wait_text))
         .addAction(stopAction())
         .build()
 
     private fun askCode(h: String, p: Int): Notification {
-        val input = RemoteInput.Builder(KEY_CODE).setLabel(getString(R.string.pair_digits)).build()
+        val input = RemoteInput.Builder(KEY_CODE).setLabel(tr(R.string.pair_digits)).build()
         val reply = PendingIntent.getForegroundService(this, 1,
             Intent(this, PairingService::class.java).setAction(ACTION_REPLY).putExtra(KEY_PORT, p).putExtra(KEY_HOST, h),
             PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return builder()
-            .setContentTitle(getString(R.string.pair_ask))
-            .setContentText(getString(R.string.pair_ask_text))
-            .addAction(Notification.Action.Builder(null, getString(R.string.pair_enter), reply).addRemoteInput(input).build())
+            .setContentTitle(tr(R.string.pair_ask))
+            .setContentText(tr(R.string.pair_ask_text))
+            .addAction(Notification.Action.Builder(null, tr(R.string.pair_enter), reply).addRemoteInput(input).build())
             .addAction(stopAction())
             .build()
     }
@@ -158,7 +159,7 @@ class PairingService : Service() {
         .apply { if (retry) addAction(stopAction()) }
         .build()
 
-    private fun stopAction(): Notification.Action = Notification.Action.Builder(null, getString(R.string.cancel),
+    private fun stopAction(): Notification.Action = Notification.Action.Builder(null, tr(R.string.cancel),
         PendingIntent.getService(this, 2, Intent(this, PairingService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
     ).build()
 
