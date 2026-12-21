@@ -35,6 +35,13 @@ object Trace {
     private const val KEEP_LINES = 400
     private const val STACK_LINES = 12
     private val recent = ArrayDeque<String>()
+    /** What a long session would push out of [recent]: the errors, and the rare events that tell how a session went ([KEPT]). */
+    private val errors = ArrayDeque<String>()
+    private val kept = ArrayDeque<String>()
+    private const val KEEP_ERRORS = 50
+    private const val KEEP_RARE = 120
+    private val KEPT = listOf("ru_voice", "mac_voice", "phone_thanks", "exact_off", "session_", "call_watch", "call_offer", "answer", "translate_call",
+        "hang_up", "uplink", "recorder", "shell_link", "gemma", "prefs")
     private val t0 = SystemClock.elapsedRealtime()
     private val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
     private var out: Writer? = null
@@ -99,7 +106,7 @@ object Trace {
     fun scrub(s: String): String = LONG_NUMBER.replace(ADDRESS.replace(LETTERS.replace(s, "…"), "…"), "…")
 
     /** The last [most] events for a report, one line each: names, numbers and states. */
-    fun log(most: Int): List<String> = synchronized(this) { recent.toList().takeLast(most) }.map { l ->
+    fun log(most: Int): List<String> = synchronized(this) { recent.toList().takeLast(most).let { last -> val shown = last.toHashSet(); kept.filter { it !in shown } + last } }.map { l ->
         val o = JSONObject(l)
         fun short(v: Any?): String = when (v) {
             is String -> "(${v.length})"
@@ -112,7 +119,7 @@ object Trace {
     }
 
     /** The errors of this launch and how the last one ended, newest last: for a report. */
-    fun errors(): List<String> = synchronized(this) { recent.filter { "\"error\":\"" in it || "\"ev\":\"last_exit\"" in it } }.map { l ->
+    fun errors(): List<String> = synchronized(this) { errors.toList() }.map { l ->
         val o = JSONObject(l)
         val stack = o.optString("stack").lines().drop(1).filter { it.isNotBlank() }.take(STACK_LINES).joinToString("") { "\n   " + it.trim() } +
             o.optString("native").take(1500).let { if (it.isEmpty()) "" else "\n   $it" }
@@ -145,6 +152,7 @@ object Trace {
             val info = am.getHistoricalProcessExitReasons(null, 0, 1).firstOrNull() ?: return
             val r = info.reason
             if (r == android.app.ApplicationExitInfo.REASON_EXIT_SELF || r == android.app.ApplicationExitInfo.REASON_USER_REQUESTED) return
+            if (r == android.app.ApplicationExitInfo.REASON_PACKAGE_UPDATED) return event("updated", "at" to stamp.format(Date(info.timestamp)))
             // a native crash's trace is a tombstone (protobuf): its readable runs hold the abort message and the frames
             val text = if (r == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE)
                 info.traceInputStream?.use { it.readBytes() }?.let { readable(it) } else null
@@ -175,6 +183,7 @@ object Trace {
     }
 
     fun event(ev: String, vararg fields: Pair<String, Any?>) {
+        SessionStats.count(ev, fields)
         val line = JSONObject()
         line.put("t", SystemClock.elapsedRealtime() - t0)
         line.put("at", synchronized(stamp) { stamp.format(Date()) })
@@ -183,6 +192,8 @@ object Trace {
         synchronized(this) {
             recent += line.toString()
             while (recent.size > KEEP_LINES) recent.removeFirst()
+            if (fields.any { it.first == "error" && it.second != null } || ev == "last_exit") { errors += line.toString(); if (errors.size > KEEP_ERRORS) errors.removeFirst() }
+            if (KEPT.any(ev::startsWith)) { kept += line.toString(); if (kept.size > KEEP_RARE) kept.removeFirst() }
             try {
                 out?.apply {
                     write(line.toString())
@@ -305,7 +316,7 @@ object Trace {
             val n = f.length()
             if (f.delete()) { files++; bytes += n }
         }
-        recent.clear()
+        recent.clear(); errors.clear(); kept.clear()
         if (on) start()
         files to bytes
     }.also { (files, bytes) ->

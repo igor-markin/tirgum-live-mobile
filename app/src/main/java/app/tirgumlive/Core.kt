@@ -515,9 +515,8 @@ class Core(private val app: Application) : AppActions {
 
     /** What the floating button offers now: answer with the translation, start it, or nothing. */
     fun callsChanged() {
-        // Telecom's calls when it has bound us: the audio mode stays a call a moment after the end (the
-        // button flashed «Перевести» for 1.5 s after «Завершить»)
-        val inCallNow = if (CallWatch.bound) CallWatch.live else inCall(audio.mode)
+        // not the audio mode alone: it stays a call a moment after the end, and the button flashed «Перевести»
+        val inCallNow = CallWatch.inCall(inCall(audio.mode))
         if (!CallWatch.ringing && !inCallNow) wanted = false
         val offer = when {
             session?.kind == "call" -> null
@@ -665,7 +664,7 @@ class Core(private val app: Application) : AppActions {
             if (own == null) { if (MacLink.input != null) tries++; Thread.sleep(1000); continue }
             Trace.event("uplink", "open" to true)
             try {
-                while (recorder === r) { val n = own.read(block); if (n < 0) break; r.right(block, n) }
+                while (recorder === r) { val n = own.read(block); if (n < 0) break; SessionStats.sound(SessionStats.Side.OWN, block, n); r.right(block, n) }
             } finally { own.close() }
             if (recorder === r) { tries++; Thread.sleep(1000) }
         }

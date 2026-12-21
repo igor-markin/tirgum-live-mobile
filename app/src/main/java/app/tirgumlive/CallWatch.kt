@@ -43,6 +43,7 @@ class CallWatch : InCallService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         bound = false
+        leftAt = android.os.SystemClock.elapsedRealtime()
         followed.clear()
         runCatching { ended?.invoke() }
         Trace.event("call_watch", "bound" to false)
@@ -81,6 +82,14 @@ class CallWatch : InCallService() {
         @Volatile var changed: (() -> Unit)? = null
         @Volatile var bound = false
             private set
+        /** When Telecom let us go: its last call is over. */
+        @Volatile private var leftAt = -AFTER_MS
+        /** The audio mode stays a call for about half a second after that. */
+        private const val AFTER_MS = 5_000L
+
+        /** A phone call goes on: Telecom's word while it has bound us, else the audio mode's ([audioInCall]), but not that of a call just ended. */
+        fun inCall(audioInCall: Boolean): Boolean =
+            if (bound) live else audioInCall && android.os.SystemClock.elapsedRealtime() - leftAt >= AFTER_MS
         @Volatile private var instance: CallWatch? = null
         /** The call's microphone is muted (Telecom's state, the dialer's button). */
         @Volatile var muted = false

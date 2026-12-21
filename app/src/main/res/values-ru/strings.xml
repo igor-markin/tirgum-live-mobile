@@ -477,6 +477,13 @@
     <string name="diag_exact">«Точный»: %1$s</string>
     <string name="diag_frames">Самый долгий кадр: %1$d мс, рывков больше 100 мс: %2$d</string>
     <string name="diag_peak">Память: до %1$d МБ</string>
+    <string name="diag_cpu">Нагрузка: в среднем %1$d%%, до %2$d%% одного ядра</string>
+    <string name="diag_sound_heard">Звук, который слышал переводчик: %1$s</string>
+    <string name="diag_sound_own">Твоя сторона звонка (для записи): %1$s</string>
+    <string name="diag_sound">обычно %1$d дБ, громкие места %2$d дБ, тишины %3$d%%</string>
+    <string name="diag_sound_none">✕ одна тишина</string>
+    <string name="diag_voice">Озвучено фраз: %1$d, пропущено: %2$d, ошибок голоса: %3$d</string>
+    <string name="diag_thanks">Фраз из одного «спасибо»: убрано %1$d, оставлено %2$d</string>
     <string name="diag_queue">Фраз в очереди «Точного»: до %1$d</string>
     <string name="diag_exact_off">«Точный» сам переключён на «Быстрый» на %1$d-й секунде: %2$s</string>
     <string name="diag_off_slow">не успел к %1$d из %2$d фраз</string>

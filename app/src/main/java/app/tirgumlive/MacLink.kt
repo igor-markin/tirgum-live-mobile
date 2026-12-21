@@ -334,6 +334,7 @@ object MacLink {
                 if (n < 0) { inp.close(); inp = null; ui { if (g == gen) { input = null; sink?.input(null) } }; continue }
                 if (n == 0 || paused) continue
                 recorder?.left(chunk, n)
+                SessionStats.sound(SessionStats.Side.HEARD, chunk, n)
                 val x = FloatArray(n) { chunk[it] / 32768f }
                 if (source == Source.MIC && LiveSettings.micGain) gain.process(x, n)
                 engine.audio(x)

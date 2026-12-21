@@ -47,9 +47,14 @@ object Diagnostics {
         val names = mapOf(SessionStats.Stage.HEARD to R.string.diag_heard, SessionStats.Stage.DRAFT to R.string.diag_draft,
             SessionStats.Stage.FINAL to R.string.diag_final, SessionStats.Stage.EXACT to R.string.diag_exact)
         for ((stage, name) in names) SessionStats.of(stage)?.let { add(tr(name, tr(R.string.diag_times, it.median.toLong(), it.p90.toLong(), it.count))) }
+        for ((side, name) in listOf(SessionStats.Side.HEARD to R.string.diag_sound_heard, SessionStats.Side.OWN to R.string.diag_sound_own))
+            SessionStats.sound(side)?.let { add(tr(name, if (it.silence == 100) tr(R.string.diag_sound_none) else tr(R.string.diag_sound, it.usual, it.loud, it.silence))) }
+        if (SessionStats.said + SessionStats.unsaid + SessionStats.voiceErrors > 0) add(tr(R.string.diag_voice, SessionStats.said, SessionStats.unsaid, SessionStats.voiceErrors))
+        if (SessionStats.thanksDropped + SessionStats.thanksLeft > 0) add(tr(R.string.diag_thanks, SessionStats.thanksDropped, SessionStats.thanksLeft))
         if (SessionStats.peakMb > 0) {
             add(tr(R.string.diag_frames, SessionStats.slowestFrameMs, SessionStats.stalls))
             add(tr(R.string.diag_peak, SessionStats.peakMb))
+            if (SessionStats.peakCpu > 0) add(tr(R.string.diag_cpu, SessionStats.cpu, SessionStats.peakCpu))
             add(tr(R.string.diag_queue, SessionStats.longestQueue))
         }
         for ((second, why) in SessionStats.exactOff) add(tr(R.string.diag_exact_off, second, when (why) {

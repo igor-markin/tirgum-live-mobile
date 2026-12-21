@@ -177,8 +177,10 @@ class CallService : Service() {
             val intent = Intent(context, CallService::class.java).putExtra(EXTRA_MIC, mic)
             try {
                 context.startForegroundService(intent)
+            } catch (e: android.app.ForegroundServiceStartNotAllowedException) {
+                // from the background, as after an update: nothing is broken, it starts with the update's own message or the app
+                Trace.event("call_service", "start" to "refused in the background")
             } catch (e: Throwable) {
-                // Android refuses a service started from the background: it starts with the app next time
                 Trace.error("call_service_start", e)
             }
         }
