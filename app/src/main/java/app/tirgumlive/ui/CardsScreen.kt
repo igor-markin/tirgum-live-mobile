@@ -38,8 +38,10 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -136,7 +138,7 @@ private fun Phrases(state: AppState, live: Boolean) {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().nestedScroll(byHand), state = list,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom)) {
-            items(state.cards, key = { "c${it.id}" }) { PhraseCard(if (state.showHebrew || it.russian.isBlank()) it.hebrew.joinToString(" ") else "", it.russian, it.final) }
+            items(state.cards, key = { "c${it.id}" }) { if (it.notice.isNotEmpty()) NoticeCard(it) else PhraseCard(if (state.showHebrew || it.russian.isBlank()) it.hebrew.joinToString(" ") else "", it.russian, it.final) }
             if (saying) item(key = "saying") { PhraseCard(MacLink.partial + " …", MacLink.partialRu, final = false) }
         }
         if (!follow && last >= 0) Btn(stringResource(R.string.to_last), Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).shadow(6.dp, RoundedCornerShape(24.dp)),
@@ -145,6 +147,10 @@ private fun Phrases(state: AppState, live: Boolean) {
         }
     }
 }
+
+/** What the app did by itself, among the phrases; read aloud by TalkBack when it comes. */
+@Composable
+fun NoticeCard(card: CardUi) = Notice(card.notice, Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite })
 
 /** One phrase: the Hebrew small on top, the Russian large; a draft is in italics and says so, a done one says so too. */
 @Composable

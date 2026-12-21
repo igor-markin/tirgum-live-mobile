@@ -98,6 +98,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         core.sendToBack = { moveTaskToBack(true) }
         core.mail = { startActivity(it) }
+        window.addOnFrameMetricsAvailableListener({ _, m, _ -> SessionStats.frame(m.getMetric(android.view.FrameMetrics.TOTAL_DURATION) / 1_000_000) },
+            android.os.Handler(android.os.Looper.getMainLooper()))
         core.shareText = { text ->
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"

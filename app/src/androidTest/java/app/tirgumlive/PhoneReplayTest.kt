@@ -17,7 +17,8 @@ import java.util.concurrent.CopyOnWriteArrayList
  * The phone mode on the phone itself: every WAV (16 kHz mono) of the app's folder `replay/` goes through [PhoneEngine] at
  * the speed of speech, and what came out goes to `replay-out.jsonl` in its private folder (adb shell run-as). The recordings are the owner's: they stay out of the
  * repository, and the test does nothing without them. The screen has to be on. Run it in a second app: ./gradlew connectedDebugAndroidTest
- * -PidSuffix=.trial (`-e fast 1`: without waiting, to look at the text only; `-e only TEXT`: the files with TEXT in their names).
+ * -PidSuffix=.trial (`-e fast 1`: without waiting, to look at the text only; `-e only TEXT`: the files with TEXT in their names; `-e outside 1`: the result beside
+ * the recordings, for a release build, where run-as is refused).
  */
 @RunWith(AndroidJUnit4::class)
 class PhoneReplayTest {
@@ -34,7 +35,7 @@ class PhoneReplayTest {
         val t0 = SystemClock.elapsedRealtime()
         val models = checkNotNull(PhoneModels.get(context)) { PhoneModels.error }
         val loadMs = SystemClock.elapsedRealtime() - t0
-        File(context.filesDir, "replay-out.jsonl").bufferedWriter().use { w ->
+        File(if (args.getString("outside") != null) dir else context.filesDir, "replay-out.jsonl").bufferedWriter().use { w ->
             for (wav in wavs) w.write(run(models, wav, args.getString("mode") != "meeting", args.getString("fast") != null).put("load_ms", loadMs).toString() + "\n")
         }
     }
@@ -77,6 +78,6 @@ class PhoneReplayTest {
         return JSONObject().put("wav", wav.name).put("seconds", n.toDouble() / AudioInput.RATE).put("finals", JSONArray(finals.toList()))
             .put("genders", genders).put("drafts", drafts).put("audio_thread_share", busy / 1e9 * AudioInput.RATE / at)
             .put("worst_chunk_ms", worst / 1e6).put("cpu_s", (android.os.Process.getElapsedCpuTime() - cpu) / 1000.0)
-            .put("pss_mb", Debug.getPss() / 1024)
+            .put("pss_mb", Debug.getPss() / 1024).put("thanks", JSONArray(Trace.log(400).filter { " phone_thanks " in it }))
     }
 }

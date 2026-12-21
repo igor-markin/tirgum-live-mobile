@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.onNodeWithText
@@ -25,6 +26,8 @@ import androidx.compose.ui.unit.Density
 import app.tirgumlive.History
 import app.tirgumlive.MacLink
 import app.tirgumlive.MicCheck
+import app.tirgumlive.R
+import app.tirgumlive.tr
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -124,6 +127,21 @@ class ScreensTest {
         cards += CardUi(3, "תביאו בבקשה את ההפניה".split(' '), 4, "Принесите, пожалуйста, направление", side = "mic")
     }
 
+    /** The phone did not keep up with «Точный»: a card says so among the phrases, on the first page and in a call. */
+    @Test fun exactGivenUp() {
+        val state = nearby()
+        state.dropExact(tr(R.string.exact_off))
+        rule.setContent { Frame(false, 1f) { TirgumApp(state, actions, "home") } }
+        rule.waitForIdle(); save("cards-exact-off")
+        rule.onNodeWithText("✓ ⚡ Быстрый").assertExists()
+        rule.onNodeWithText("Телефон не успевает за точным режимом", substring = true).assertIsDisplayed()
+        rule.onAllNodesWithText("✓ готово").assertCountEquals(2)      // the card is no phrase
+    }
+    @Test fun exactGivenUpInACall() {
+        shot("live-exact-off", inCall().apply { dropExact(tr(R.string.exact_off)) }, "live")
+        rule.onNodeWithText("Телефон не успевает за точным режимом", substring = true).assertExists()
+    }
+
     /** The first page: mode, status, cards with their words, three buttons. */
     @Test fun cards() {
         val got = mutableListOf<String>()
@@ -136,6 +154,7 @@ class ScreensTest {
         rule.setContent { Frame(false, 1f) { TirgumApp(state, acts, "home") } }
         rule.waitForIdle(); save("cards")
         rule.onNodeWithText("✓ 🎯 Точный").assertExists()
+        rule.onNodeWithText("экспериментальный").assertExists()
         rule.onNodeWithText("⋯ черновик").assertExists()
         rule.onAllNodesWithText("✓ готово").assertCountEquals(2)
         rule.onNodeWithText("קחו מספר וחכו, יקראו לכם").assertExists()
@@ -517,11 +536,15 @@ class ScreensTest {
             override fun openMail(text: String, withSound: Boolean) { sent = text }
         }
         shot("report", ready(), "report", with = with)
-        rule.onNodeWithText("Клиники и центр", substring = true).assertExists()
-        rule.onNodeWithText("Приложить текст фраз").performClick()
         rule.onNodeWithText("Клиники и центр", substring = true).assertDoesNotExist()
         rule.onNodeWithText("✉ Открыть письмо").performClick()
         assertTrue("Сеанс: 2:14, фраз: 3" in sent && "Клиники" !in sent)
+        rule.onNodeWithText("Приложить текст разговора (иврит и перевод)").performClick()
+        rule.onNodeWithText("✉ Открыть письмо").performClick()
+        assertTrue("Клиники" in sent)
+        // the next letter starts without it
+        rule.onNodeWithText("✉ Открыть письмо").performClick()
+        assertTrue("Клиники" !in sent)
     }
     /** 0.19.3: «Очистить» asks first; the journal is no longer repeated in «Для отладки». */
     @Test fun clearJournalAsksFirst() {

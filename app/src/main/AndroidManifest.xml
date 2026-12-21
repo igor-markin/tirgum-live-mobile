@@ -33,6 +33,11 @@
     <!-- 0.25.4: the version of the phone's speech engine (Google TTS) for «О моделях» -->
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <!-- the mail apps, for a problem report with the sound of a talk -->
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="mailto" />
+        </intent>
         <!-- the names of its pages in the phone's language, for the guide to the call sound -->
         <package android:name="com.android.settings" />
     </queries>

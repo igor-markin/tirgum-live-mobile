@@ -65,6 +65,8 @@ object MacLink {
         fun voice(id: Int, pcm: ByteArray, rate: Int) {}
         /** The Mac could not read the phrase `id` (a server since 20.12 says so). */
         fun voiceFailed(id: Int) {}
+        /** «Точный» is done with a phrase, on the main thread: "" or why the draft stayed ([Finals]). */
+        fun exact(why: String) {}
     }
 
     var conn by mutableStateOf(Conn.OFF); private set
@@ -308,6 +310,7 @@ object MacLink {
                 override fun settled(id: Int) { this@MacLink.settled(g, id) }
                 override fun final(id: Int, he: String, ru: String, latencyS: Double) { this@MacLink.final(g, Line(id, he, ru, latencyS)) }
                 override fun gender(g: String, why: String) { this@MacLink.gender(session, g, why) }
+                override fun exact(why: String) { ui { if (g == gen) sink?.exact(why) } }
             }).also { it.chosen = otherGender; phone = it }
             ui { if (g == gen) { conn = Conn.ONLINE; detail = "" } }
             val chunk = ShortArray(AudioInput.RATE / 10)
