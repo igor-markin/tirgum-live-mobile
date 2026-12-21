@@ -7,6 +7,8 @@ import android.content.Intent
 
 /** The process: one [Core] for the activity, the call service and the panel over the dialer. */
 class App : Application() {
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Lang.wrap(base))
+
     override fun onCreate() {
         super.onCreate()
         Texts.context = this

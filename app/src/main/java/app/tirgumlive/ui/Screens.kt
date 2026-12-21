@@ -1,5 +1,6 @@
 package app.tirgumlive.ui
 
+import app.tirgumlive.Lang
 import app.tirgumlive.tr
 import app.tirgumlive.trn
 import androidx.activity.compose.BackHandler
@@ -57,7 +58,6 @@ import app.tirgumlive.R
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
 
 /**
  * The app's screens: the cards of what is said nearby ([CardsScreen]), a call's live translation (with the
@@ -163,7 +163,7 @@ fun HistoryRow(h: History.Session, actions: AppActions, short: Boolean, onClick:
     }
 }
 
-fun time(ms: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ms))
+fun time(ms: Long): String = SimpleDateFormat("HH:mm", Lang.locale).format(Date(ms))
 
 /** «Сегодня», «Вчера», «Пятница, 27 ноября»; `short`: «Пт». */
 fun day(ms: Long, short: Boolean = false): String {
@@ -174,9 +174,9 @@ fun day(ms: Long, short: Boolean = false): String {
     return when {
         days <= 0L -> tr(R.string.today)
         days == 1L -> tr(R.string.yesterday)
-        short && days < 7 -> SimpleDateFormat("EE", Locale.getDefault()).format(c.time).replaceFirstChar { it.uppercase() }
-        short -> SimpleDateFormat("d MMM", Locale.getDefault()).format(c.time)
-        else -> SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(c.time).replaceFirstChar { it.uppercase() }
+        short && days < 7 -> SimpleDateFormat("EE", Lang.locale).format(c.time).replaceFirstChar { it.uppercase() }
+        short -> SimpleDateFormat("d MMM", Lang.locale).format(c.time)
+        else -> SimpleDateFormat("EEEE, d MMMM", Lang.locale).format(c.time).replaceFirstChar { it.uppercase() }
     }
 }
 
@@ -275,6 +275,7 @@ fun SettingsScreen(state: AppState, actions: AppActions, go: (String) -> Unit, b
             SectionRow(Icons.Lock, tr(R.string.setup_row), tr(R.string.setup_row_hint)) { go("setup") }
             if (state.macMode) SectionRow(Icons.Translate, "Где переводить", if (state.place == "phone") "📱 На телефоне" else "💻 На Маке") { go("mac") }
             if (state.macMode) SectionRow(Icons.Gear, "Для отладки", "Связь с Маком, память, меню звонка") { go("debug") }
+            ChoiceRow(tr(R.string.language), null, state.lang, listOf("ru" to "Русский", "en" to "English")) { actions.setPref("lang", it) }
             SectionRow(Icons.Doc, stringResource(R.string.about_title), stringResource(R.string.about_hint)) { go("about") }
             T(tr(R.string.version_line, state.version), 12.sp, p.muted, modifier = Modifier.padding(16.dp))
         }

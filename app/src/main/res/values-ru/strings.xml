@@ -247,7 +247,7 @@
     <string name="press">Нажать</string>
     <string name="menu_about">«Нажать» отправит цифру в звонок. Если меню не ответило, нажми цифру на звонилке.</string>
     <string name="return_to">Вернуться к переводу</string>
-    <string name="return_said">Tirgum: вернуться к переводу звонка</string>
+    <string name="return_said">Тиргум: вернуться к переводу звонка</string>
     <string name="answer">Ответить с Тиргум</string>
     <string name="translate">Перевести</string>
     <string name="answer_said">Ответить на звонок с переводом Тиргум</string>
@@ -305,7 +305,7 @@
     <string name="engine_stopped">Перевод остановился: %1$s</string>
     <string name="sound_error">Звук: %1$s</string>
     <string name="channel">Работа Тиргума</string>
-    <string name="channel_hint">Tirgum ждёт звонка или переводит</string>
+    <string name="channel_hint">Тиргум ждёт звонка или переводит</string>
     <string name="n_call">Перевожу звонок</string>
     <string name="n_mic">Перевожу разговор рядом</string>
     <string name="n_answer">Звонок: ответь с Тиргум, чтобы переводить</string>
@@ -336,10 +336,10 @@
     <string name="report_audio_none">Звук не записывался</string>
     <string name="report_check">Что уйдёт в письме — проверь</string>
     <string name="report_to">Кому: %1$s</string>
-    <string name="report_not_sent">Tirgum сам ничего не отправляет: письмо откроется в твоей почте, отправляешь его ты.</string>
+    <string name="report_not_sent">Тиргум сам ничего не отправляет: письмо откроется в твоей почте, отправляешь его ты.</string>
     <string name="report_open_mail">✉ Открыть письмо</string>
     <string name="report_no_mail">На телефоне нет почтового приложения. Напиши на %1$s</string>
-    <string name="report_subject">Tirgum %1$s: проблема</string>
+    <string name="report_subject">Тиргум %1$s: проблема</string>
     <string name="report_no_words">(что случилось, не описано)</string>
     <string name="report_version">Версия: %1$s</string>
     <string name="report_android">Android: %1$s</string>
@@ -395,4 +395,5 @@
     <string name="about_mac">Только на Маке автора, в это приложение не входит</string>
     <string name="about_licence">Лицензия: %1$s ↗</string>
     <string name="about_no_app">Нечем открыть ссылку. Адрес: %1$s</string>
+    <string name="language">Язык приложения</string>
 </resources>
