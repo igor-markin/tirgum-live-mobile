@@ -20,11 +20,12 @@ phone's own recognizer and translator came back as a mode.
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 2.0.3 AAR (the phone mode's recognizer) | Apache 2.0 |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) 1.28.2 (inside the sherpa-onnx AAR) | MIT |
 | Firefox's translator engine v0.6.0 ([mozilla/translations](https://github.com/mozilla/translations) `inference/`, pinned commit) with its Marian fork, SentencePiece, ruy, ssplit, PCRE2 | MPL 2.0 (Marian MIT, SentencePiece and ruy Apache 2.0, PCRE2 BSD) |
-| [Shizuku API](https://github.com/RikkaApps/Shizuku-API) 13.1.5 (call audio through Shizuku) | Apache 2.0 |
+| Pairing and adb client copied from [Shizuku-Next](https://github.com/rushiranpise/Shizuku-Next) (commit 7e3b365, a continuation of [Shizuku](https://github.com/RikkaApps/Shizuku)), changed: `adb/Adb*.kt`, `cpp/adb_pairing.cpp` | Apache 2.0 |
+| [Conscrypt](https://github.com/google/conscrypt) 2.5.3 (TLS to the phone's own adbd) | Apache 2.0 |
+| [BoringSSL](https://boringssl.googlesource.com/boringssl/) 20250114, built by [vvb2060](https://github.com/vvb2060/BoringSSL_Android) (SPAKE2 of the pairing) | OpenSSL and ISC (as the package names them) |
 | [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) 0.21.0 (runs the model of Accurate) | Apache 2.0 |
 | AndroidX, Jetpack Compose, Kotlin coroutines | Apache 2.0 |
 
 ## Still to do before a public build
 
 - An "About" screen in the app with these credits and links.
-- A licence for this repository's own code: there is none yet.

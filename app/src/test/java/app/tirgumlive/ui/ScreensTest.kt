@@ -40,7 +40,7 @@ import java.io.File
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w412dp-h915dp-xxhdpi", application = android.app.Application::class)
+@Config(sdk = [35], qualifiers = "ru-rRU-w412dp-h915dp-xxhdpi", application = android.app.Application::class)
 class ScreensTest {
 
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
@@ -86,7 +86,7 @@ class ScreensTest {
     }
 
     private fun firstRun() = AppState().apply {
-        micAllowed = true; callAccess = CallAccessUi.NO_SHIZUKU
+        micAllowed = true; callAccess = CallAccessUi.NOT_PAIRED
     }
 
     private fun shot(name: String, state: AppState, start: String, dark: Boolean = false, font: Float = 1f) {
@@ -424,7 +424,7 @@ class ScreensTest {
         rule.onNodeWithText("Сохранить").assertDoesNotExist()
     }
     @Test fun settingsXl() = shot("settings-xl", ready(), "settings", font = 2f)
-    @Test fun setup() { shot("setup", firstRun(), "setup"); rule.onNodeWithText("Ты говоришь как").assertDoesNotExist(); rule.onNodeWithText("Открыть Shizuku").assertExists(); rule.onNodeWithText("Пробный звонок", substring = true).assertDoesNotExist() }
+    @Test fun setup() { shot("setup", firstRun(), "setup"); rule.onNodeWithText("Ты говоришь как").assertDoesNotExist(); rule.onNodeWithText("Связать").assertExists(); rule.onNodeWithText("Пробный звонок", substring = true).assertDoesNotExist() }
     /** 0.20.2: the first run opens on setup alone; back and «Готово» go home instead of nowhere. */
     @Test fun firstSetupGoesBack() {
         val got = mutableListOf<String>()

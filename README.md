@@ -87,26 +87,34 @@ audio ─► zipformer2 int8 (ivrit.ai, sherpa-onnx) ─► AppendLive: phrases,
 
 ## Phone calls
 
-During a call Android silences the microphone of every ordinary app, so the app cannot hear the call by itself. It
-goes through Shizuku (Shizuku Next on the phone), as in 0.16 and before (0.17–0.45 had their own adb client):
+During a call Android silences the microphone of every ordinary app, so the app cannot hear the call by itself. The
+shell user may, so the app starts a process of its own as the shell user. No other app and no computer are needed:
 
-1. `CallAudio` asks Shizuku for its permission once and binds `CallAudioService` as a Shizuku user service.
-2. Shizuku runs it as the shell user (uid 2000) and hands its `ICallAudio` binder to the app.
-3. It records `VOICE_DOWNLINK` (the other side, falling back to `VOICE_CALL`) and passes 16 kHz PCM to the app through
-   a pipe (`CallStream`). It also presses keys in the dialer, mutes the microphone and runs the trial relay.
+1. `PairingService` pairs the app with Wireless debugging once: the user types the six digits into its notification.
+2. `ShellLink` finds the Wireless debugging port on this phone (mDNS), connects with the app's own adb client (`adb/`)
+   and starts `ShellMain` from the app's APK with `app_process`, as the shell user (uid 2000).
+3. `ShellMain` hands the `ICallAudio` binder of `CallAudioService` to the app through `ShellProvider`, which takes it only
+   from the shell uid and only with this install's random token.
+4. The service records `VOICE_DOWNLINK` (the other side, falling back to `VOICE_CALL`) and passes 16 kHz PCM to the app
+   through a pipe (`CallStream`). It also presses keys in the dialer and mutes the microphone.
+
+The pairing and the adb client come from [Shizuku-Next](https://github.com/rushiranpise/Shizuku-Next) (Apache 2.0); each
+file names its source and what was changed.
 
 Further details:
 
 - The call service (`CallService`) sees a call by the audio mode. With autostart on, it opens the call's screen and
   starts the session.
 - `CallWatch` (an `InCallService` with no UI) gives the contact's name, the call's mute and DTMF for the menu strip.
-- After an app update Shizuku starts the new version's service (the service's version is the app's versionCode).
-- After a reboot the owner starts Shizuku again; the app binds as soon as Shizuku is there.
-- Every connect and disconnect goes to the journal as `call_access`.
+- After an app update the running process starts the new version's one; Wireless debugging is not needed.
+- The process lives until the phone restarts, also with Wireless debugging off. After a restart it has to be started
+  again: by itself where Android lets the app switch Wireless debugging on (the first start grants
+  `WRITE_SECURE_SETTINGS`), by the user on Android 17, which refuses that.
+- Every connect and disconnect goes to the journal as `shell_link`.
 
 ## Install, privacy, licences
 
-- [INSTALL.ru.md](INSTALL.ru.md): how to install the APK, the restricted-settings step and Shizuku (in Russian).
+- [INSTALL.ru.md](INSTALL.ru.md): how to install the APK, the restricted-settings step and the call sound (in Russian).
 - [PRIVACY.md](PRIVACY.md): what the app keeps on the phone and what goes over the network.
 - [LICENSE](LICENSE): the app's own code is under the Apache License 2.0, like the Tirgum core ([tirgum-live](https://github.com/igor-markin/tirgum-live)).
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [NOTICE](NOTICE): the libraries with their licences.
