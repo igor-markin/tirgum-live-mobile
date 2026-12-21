@@ -477,6 +477,13 @@
     <string name="diag_exact">Accurate: %1$s</string>
     <string name="diag_frames">Slowest frame: %1$d ms, stalls over 100 ms: %2$d</string>
     <string name="diag_peak">Memory: up to %1$d MB</string>
+    <string name="diag_cpu">Processor: %1$d%% on average, up to %2$d%% of one core</string>
+    <string name="diag_sound_heard">Sound the translator heard: %1$s</string>
+    <string name="diag_sound_own">Your side of the call (for the recording): %1$s</string>
+    <string name="diag_sound">usually %1$d dB, loud parts %2$d dB, silence %3$d%%</string>
+    <string name="diag_sound_none">✕ only silence</string>
+    <string name="diag_voice">Phrases read aloud: %1$d, passed over: %2$d, voice errors: %3$d</string>
+    <string name="diag_thanks">Phrases of only thanks: dropped %1$d, left %2$d</string>
     <string name="diag_queue">Phrases waiting for Accurate: up to %1$d</string>
     <string name="diag_exact_off">Accurate switched to Fast by itself at second %1$d: %2$s</string>
     <string name="diag_off_slow">late for %1$d of %2$d phrases</string>
