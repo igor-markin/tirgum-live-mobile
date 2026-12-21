@@ -127,12 +127,16 @@ object MacLink {
 
     private fun ui(block: () -> Unit) = main.post(block)
 
-    fun start(context: Context, src: Source, sink: Sink? = null) {
+    /** The session's sound file, when the user asked for one: gets what was heard, before any gain, never a pause. */
+    @Volatile private var recorder: Recorder? = null
+
+    fun start(context: Context, src: Source, sink: Sink? = null, recorder: Recorder? = null) {
         if (running) stop()
         MicCheck.stop()
         appContext = context.applicationContext
         val g = ++gen
         this.sink = sink
+        this.recorder = recorder
         running = true; source = src; droppedS = 0.0; partial = ""; partialRu = ""; detail = ""; paused = false; lines.clear()
         heardGender = ""; phoneSession = onPhone
         Trace.event("mac_start", "source" to src.name, "on" to if (onPhone) "phone" else "mac", "url_set" to url(appContext).isNotBlank())
@@ -146,7 +150,7 @@ object MacLink {
         running = false
         ws?.close(1000, "stop"); ws = null; online = false
         audioThread?.join(2000); audioThread = null
-        sink = null; paused = false; phone = null; phoneSession = false
+        sink = null; recorder = null; paused = false; phone = null; phoneSession = false
         conn = Conn.OFF; input = null; partial = ""; partialRu = ""; rttMs = null
         Trace.event("mac_stop", "dropped_s" to droppedS)
     }
@@ -325,6 +329,7 @@ object MacLink {
                 val n = inp.read(chunk)
                 if (n < 0) { inp.close(); inp = null; ui { if (g == gen) { input = null; sink?.input(null) } }; continue }
                 if (n == 0 || paused) continue
+                recorder?.left(chunk, n)
                 val x = FloatArray(n) { chunk[it] / 32768f }
                 if (source == Source.MIC && LiveSettings.micGain) gain.process(x, n)
                 engine.audio(x)
@@ -371,6 +376,7 @@ object MacLink {
                 val lab = SoundLab.active && source == Source.MIC
                 if (lab) SoundLab.meter(chunk, n)
                 if (paused) continue
+                recorder?.left(chunk, n)
                 if (!online) { val s = n.toDouble() / AudioInput.RATE; ui { droppedS += s }; continue }   // thrown away, never queued
                 val g = if (lab) SoundLab.gain() else if (source == Source.MIC && LiveSettings.micGain) gain else null
                 if (g != null) {

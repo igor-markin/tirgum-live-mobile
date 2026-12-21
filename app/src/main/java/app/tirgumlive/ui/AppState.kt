@@ -95,6 +95,11 @@ class AppState {
     /** The user asked to keep the texts of talks, and the journal, on the phone (both off at first). */
     var keepTalks by mutableStateOf(false)
     var journal by mutableStateOf(false)
+    /** Every session's sound is written too (off at first); it is being written now. */
+    var record by mutableStateOf(false)
+    var recording by mutableStateOf(false)
+    /** The talks that have a sound file, and its bytes. */
+    val sounds = androidx.compose.runtime.mutableStateMapOf<String, Long>()
     /** Where a session is heard and translated: «mac» or «phone» (0.55.0, T-790). */
     var place by mutableStateOf("phone")
     /** The owner's own build (-PmacMode=true) has the Mac as a place too; the beta does not show it anywhere. */
@@ -197,7 +202,14 @@ interface AppActions {
     /** What a problem report would say about this phone and the last session. */
     fun report() = app.tirgumlive.Report("", "", "", "", "")
     /** Opens the letter in the user's mail app; nothing is sent by Tirgum. */
-    fun openMail(text: String) {}
+    fun openMail(text: String, withSound: Boolean = false) {}
+    /** A talk's sound file, to listen to. */
+    fun soundFile(id: String): java.io.File? = null
+    fun shareSound(id: String) {}
+    /** A copy in the phone's own «Recordings» folder. */
+    fun saveSound(id: String) {}
+    /** The sound goes, the text stays (asked first on the screen). */
+    fun deleteSound(id: String) {}
 }
 
 /** What the floating button over the dialer offers. */

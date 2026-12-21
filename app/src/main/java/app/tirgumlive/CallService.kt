@@ -130,7 +130,7 @@ class CallService : Service() {
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("Tirgum")
-            .setContentText(text)
+            .setContentText(if (core.state.recording) text + " · " + tr(R.string.rec_now) else text)
             .setContentIntent(open)
             .apply {
                 when (offer) {

@@ -20,9 +20,13 @@ By default, nothing of what was said. The text of a session is held in memory an
 | --- | --- | --- |
 | The settings, your own words and the downloaded packs | the app's private folder | always |
 | The history: Hebrew and translation of each session | the app's private folder (`files/history`) | only while «Save talks on the phone» is on; off by default |
+| The recordings: the sound of each session (a call: both sides), with its Hebrew and translation | the app's private folder (`files/recordings`, `files/history`) | only while «Record the sound of talks» is on; off by default |
 | The journal: what the app did and its errors, without the words that were said | the app's folder (`files/logs`) | only while «Keep a journal» is on; off by default |
 
 While the journal is off, the last 400 events, also without words, are held in memory for a problem report.
+The recordings stay until you delete them; over 2 GB the app says so. Other apps cannot read them: a recording leaves
+the app only when you press «Save» (a copy in Recordings/Tirgum) or «Share».
+
 Turning a switch off stops the writing; what was already written stays until you delete it.
 
 Nothing is backed up by Android (`allowBackup=false`).
@@ -39,12 +43,13 @@ sheet, and only what you pick there leaves the phone.
 
 "Report a problem" makes a letter on the phone and shows all of it before anything happens: your words, the app's version,
 the Android version, the phone's model, the mode, the pack, the length of the last session, the number of phrases, the
-errors and the memory. The phrases themselves are added unless you untick them. The button opens the letter in your own
+errors and the memory. The phrases themselves are added unless you untick them. The sound of the session is added only if you recorded it and
+tick it: it has people's voices, so ask them first. The button opens the letter in your own
 mail app, addressed to the author; you decide whether to send it.
 
 ## Deleting
 
-Delete a call from the history in the app, or clear the app's storage in Android settings. Uninstalling removes the
+Delete a talk, or only its sound, on its page in the history, or clear the app's storage in Android settings. Uninstalling removes the
 app's folder. Recordings made by versions before 0.46.0 in `Recordings/HebrewLive` stay until you delete them. The
 Mac's recordings are deleted on the Mac.
 

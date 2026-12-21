@@ -482,13 +482,32 @@ class ScreensTest {
         val y = listOf("Сохранить", "Отправить", "Очистить").map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }
         assertEquals(1, y.distinct().size)
     }
+    /** Recording is asked about before it is on; what it takes is in words, a warning over 2 GB. */
+    @Test fun historyRecordings() {
+        var set = ""
+        val with = object : AppActions by actions { override fun setPref(name: String, value: String) { set = "$name=$value" } }
+        val s = ready().apply { sounds[call.id] = 2_100_000_000L }
+        shot("history-recordings", s, "history", with = with)
+        rule.onNodeWithText("Записи занимают 2,10 ГБ", substring = true).assertExists()
+        rule.onNodeWithText("Записывать звук разговоров").performClick()
+        rule.onNodeWithText("Предупреди собеседников", substring = true).assertExists()
+        assertEquals("", set)
+        rule.onNodeWithText("Включить").performClick()
+        assertEquals("record=true", set)
+    }
+    @Test fun callWithSound() {
+        shot("call-sound", ready().apply { sounds[call.id] = 1_200_000L }, "call:${call.id}")
+        rule.onNodeWithText("▶ Слушать").assertExists()
+    }
+    @Test fun cardsRecording() = shot("cards-recording", ready().apply { session = SessionUi("mic", "Микрофон", now); recording = true; phoneReady = true }, "home")
+
     /** The letter is on the screen in full; without the phrases ticked they leave it, and the button hands over the same text. */
     @Test fun report() {
         var sent = ""
         val with = object : AppActions by actions {
             override fun report() = app.tirgumlive.Report("0.57.0 (167)", "16 (API 36)", "Google Pixel 10 Pro", "Точный", "✓ Полный", 134,
                 call.lines.map { it.original to it.ru }, "приложение 212 МБ, свободно 3,2 из 11,6 ГБ")
-            override fun openMail(text: String) { sent = text }
+            override fun openMail(text: String, withSound: Boolean) { sent = text }
         }
         shot("report", ready(), "report", with = with)
         rule.onNodeWithText("Клиники и центр", substring = true).assertExists()

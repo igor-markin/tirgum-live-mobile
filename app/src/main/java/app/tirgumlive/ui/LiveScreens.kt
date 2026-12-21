@@ -245,6 +245,7 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
         val subtitle = when {
             ended -> null
             s == null -> tr(R.string.ended)
+            state.recording -> tr(R.string.rec_now)
             else -> null
         }
         Header(if (call) "$title · ${duration(state.elapsed)}" else title, subtitle, back = back, maxLines = if (call) 1 else 2) {
@@ -266,7 +267,7 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
             if (cards.isEmpty() && MacLink.partial.isBlank()) item {
                 T(when {
                     s == null && !ended -> tr(R.string.nothing_heard)
-                    s != null && MacLink.conn != MacLink.Conn.ONLINE -> if (MacLink.phoneSession) tr(R.string.soon_models) else "Перевод появится, когда Мак будет на связи."
+                    s != null && MacLink.conn != MacLink.Conn.ONLINE -> if (!state.macMode || MacLink.phoneSession) tr(R.string.soon_models) else "Перевод появится, когда Мак будет на связи."
                     else -> tr(R.string.soon_other)
                 }, 16.sp, p.muted, line = 24.sp, modifier = Modifier.padding(vertical = 24.dp))
             }
@@ -609,6 +610,8 @@ fun CallScreen(state: AppState, actions: AppActions, id: String, back: () -> Uni
     val name = actions.nameOf(s) ?: if (s.kind == "call") tr(R.string.call) else tr(R.string.microphone)
     var menuOpen by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
+    var confirmSound by remember { mutableStateOf(false) }
+    val sound = state.sounds[id]
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Header(name, "${day(s.startMs)}, ${time(s.startMs)} · ${tr(R.string.min_sec, s.seconds / 60, s.seconds % 60)}", back = back) {
             IconBtn(Icons.Share, tr(R.string.share_text)) { actions.shareCall(id) }
@@ -617,11 +620,13 @@ fun CallScreen(state: AppState, actions: AppActions, id: String, back: () -> Uni
                 DropdownMenu(menuOpen, { menuOpen = false }) {
                     DropdownMenuItem(text = { Text(tr(R.string.save_txt), fontSize = 16.sp) }, onClick = { menuOpen = false; actions.exportCall(id, "txt") })
                     DropdownMenuItem(text = { Text(tr(R.string.save_srt), fontSize = 16.sp) }, onClick = { menuOpen = false; actions.exportCall(id, "srt") })
+                    if (sound != null) DropdownMenuItem(text = { Text(tr(R.string.rec_delete), fontSize = 16.sp) }, onClick = { menuOpen = false; confirmSound = true })
                     DropdownMenuItem(text = { Text(tr(R.string.delete_call), fontSize = 16.sp) }, onClick = { menuOpen = false; confirm = true })
                 }
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+            if (sound != null) SoundCard(sound, { actions.soundFile(id) }, { actions.saveSound(id) }, { actions.shareSound(id) })
             TranscriptPanel(s)
             state.note?.let { T(it, 14.sp, p.muted, line = 20.sp, modifier = Modifier.padding(horizontal = 16.dp)) }
             s.speed?.takeIf { !it.isEmpty }?.let { sp ->
@@ -643,9 +648,14 @@ fun CallScreen(state: AppState, actions: AppActions, id: String, back: () -> Uni
             }
         }
     }
+    if (confirmSound) AlertDialog(onDismissRequest = { confirmSound = false },
+        title = { Text(tr(R.string.rec_delete_ask)) },
+        text = { Text(tr(R.string.rec_delete_text)) },
+        confirmButton = { TextButton({ confirmSound = false; actions.deleteSound(id) }) { Text(tr(R.string.delete)) } },
+        dismissButton = { TextButton({ confirmSound = false }) { Text(tr(R.string.keep)) } })
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },
         title = { Text(tr(R.string.delete_ask)) },
-        text = { Text(tr(R.string.delete_text)) },
+        text = { Text(tr(if (sound != null) R.string.delete_text_sound else R.string.delete_text)) },
         confirmButton = { TextButton({ confirm = false; actions.deleteCall(id); back() }) { Text(tr(R.string.delete)) } },
         dismissButton = { TextButton({ confirm = false }) { Text(tr(R.string.keep)) } })
 }
