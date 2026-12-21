@@ -73,9 +73,14 @@ class PhoneModels private constructor(val recognizer: OnlineRecognizer, val tran
             }.getOrNull()
         }
 
-        /** Frees the memory: the mode is switched off and no session uses them. */
+        /** Frees the memory unless a session needs them ([free] is asked under the lock a session's [get] waits for). */
         @Synchronized
-        fun unload() { loaded?.release(); loaded = null }
+        fun unload(free: () -> Boolean = { true }) {
+            if (loaded == null || !free()) return
+            loaded?.release()
+            loaded = null
+            Trace.event("phone_models", "unloaded" to true)
+        }
 
         private fun config() = OnlineRecognizerConfig(
             featConfig = FeatureConfig(sampleRate = AudioInput.RATE, featureDim = 80, dither = 0f),
@@ -114,7 +119,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
     /** A change of gender said by one phrase's pitch: taken when the next one says it too. */
     private var doubt = ""
 
-    private val pause = EnergyPause(if (call) CALL_PAUSE else MEETING_PAUSE)
+    private val pause = EnergyPause(if (call) CALL_PAUSE else LiveSettings.meetingPause)
     private var stream: OnlineStream = models.recognizer.createStream("")
     private var streamStart = 0.0
     private var samples = 0L
@@ -196,6 +201,9 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         open()
     }
 
+    /** «Быстрый» was chosen: the phrases that wait for the slow model get the text they have, now. */
+    fun fast() = finals.giveUp()
+
     /** The session ends: the open phrase is dropped, as when the link to the Mac closes. */
     fun close() {
         finals.close()
@@ -266,9 +274,8 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
     companion object {
         /**
          * Seconds of quiet that end a phrase. A call: 1 s, measured on four calls (the translation comes about
-         * 1.5 s sooner than with 3 s, 6 torn phrases instead of 4); a meeting: 3 s, as on the Mac (a speaker thinks).
+         * 1.5 s sooner than with 3 s, 6 torn phrases instead of 4). A meeting has [LiveSettings.meetingPause].
          */
         const val CALL_PAUSE = 1.0
-        const val MEETING_PAUSE = 3.0
     }
 }

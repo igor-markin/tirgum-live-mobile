@@ -13,6 +13,7 @@ import com.google.ai.edge.litertlm.SamplerConfig
 import com.google.ai.edge.litertlm.SpeculativeDecodingConfig
 import com.google.ai.edge.litertlm.SpeculativeDecodingMode
 import com.google.ai.edge.litertlm.ThinkingConfig
+import app.tirgumlive.live.LiveSettings
 import java.io.File
 
 /**
@@ -35,14 +36,26 @@ object GemmaMt : PhraseModel {
         context.getSystemService(ActivityManager::class.java).getMemoryInfo(it)
     }.totalMem >= MIN_RAM
 
-    @Synchronized
-    fun load(context: Context): Boolean {
+    /** A session in «Точный» runs. A load takes seconds, and the user may have gone back to «Быстрый» by its end. */
+    @Volatile private var wanted = false
+
+    /** Loads the model, or frees its memory; not on the main thread. False when it is wanted and did not load. */
+    fun want(context: Context, on: Boolean): Boolean {
+        wanted = on
+        if (!on) cancel()
+        synchronized(this) {
+            if (!wanted) { unload(); return true }
+            return load(context)
+        }
+    }
+
+    private fun load(context: Context): Boolean {
         if (engine != null) return true
         val store = ModelStore(context)
         if (!store.isReady(LangPacks.EXACT) || !enoughRam(context)) return false
         val t0 = SystemClock.elapsedRealtime()
         return runCatching {
-            val e = Engine(EngineConfig(modelPath = store.file(LangPacks.EXACT.files.first()).path, backend = Backend.CPU(THREADS),
+            val e = Engine(EngineConfig(modelPath = store.file(LangPacks.EXACT.files.first()).path, backend = Backend.CPU(LiveSettings.exactThreads),
                 maxNumTokens = 640, cacheDir = File(context.cacheDir, "gemma").apply { mkdirs() }.path,
                 speculativeDecodingConfig = SpeculativeDecodingConfig(SpeculativeDecodingMode.OFF)))
             try { e.initialize() } catch (x: Throwable) { runCatching { e.close() }; throw x }
@@ -62,14 +75,11 @@ object GemmaMt : PhraseModel {
 
     override fun cancel() { runCatching { talk?.cancelProcess() } }
 
-    @Synchronized
-    fun unload() {
+    private fun unload() {
         if (engine == null) return
         loaded = false
         runCatching { engine?.close() }
         engine = null
         Trace.event("gemma", "freed" to true)
     }
-
-    private const val THREADS = 6
 }

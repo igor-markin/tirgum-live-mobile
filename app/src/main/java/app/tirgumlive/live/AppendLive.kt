@@ -231,9 +231,10 @@ class AppendLive(
             }
             seen = tokens.size
             // A word goes on in the next token unless that one starts with a space: it is finished when the next
-            // word starts, at a pause, or after two decoded chunks that brought nothing.
+            // word starts, at a pause, after two decoded chunks that brought nothing, or at once when the model has
+            // already heard [SAID] s past it (the last word of a phrase waited 2 s for the next one).
             idle = if (fresh) 0 else idle + if (decoded) 1 else 0
-            if (current != null && (final || idle >= 2)) {
+            if (current != null && (final || idle >= 2 || decoded && audioNow() - current!!.end >= SAID)) {
                 done += current!!
                 current = null
             }
@@ -291,6 +292,10 @@ class AppendLive(
         if (end - word.end !in 0.0..GLUE) return false
         word.text += token.replace('▁', ' ').trim()
         word.end = end
+        if (LiveSettings.draftWhole && c.covered == c.words.size) {
+            c.covered--              // the draft said the shorter word: once more
+            c.wholeClose = false
+        }
         publish(c)
         listener.trace("append_glued", mapOf("card" to c.id))
         return true
@@ -451,10 +456,13 @@ class AppendLive(
         val clause = (0 until uncovered.size - 1).lastOrNull { LiveText.CLAUSE.containsMatchIn(uncovered[it].text) }
         val t = audioNow()
         if (clause != null) return c.covered + clause + 1 to "clause"
+        // one or two words do not tell yet whether it is Hebrew ([NotHebrew]): a moment for the third
+        if (c.covered == 0 && words.size < NotHebrew.MIN_WORDS && t - words[0].shown < QUIET) return null
         if (t + estimate(uncovered.size) + SAFETY >= uncovered[0].end + LiveSettings.deadline) {
-            // all but the last word; the last one too once it is the only one left and no newer word came for QUIET s
-            val alone = uncovered.size == 1 && t - uncovered[0].shown >= QUIET
-            val upto = words.size - (if (alone) 0 else 1)
+            // the whole open sentence is translated anew each time ([LiveSettings.draftWhole]), so the last word goes too;
+            // a draft that is only added to leaves it until it is alone and no newer word came for QUIET s
+            val last = LiveSettings.draftWhole || uncovered.size == 1 && t - uncovered[0].shown >= QUIET
+            val upto = words.size - (if (last) 0 else 1)
             return upto to "deadline"
         }
         return null
@@ -891,6 +899,11 @@ class AppendLive(
         const val SAFETY = .3      // seconds kept in reserve before the deadline
         const val QUIET = 1.0      // seconds without a newer word after which the last word may be translated
         const val REACH = 3        // words after a call's Hebrew whose number its translation may already have
+        /**
+         * Seconds heard after a word by which it is taken as whole. On two meetings 3 % and 9 % of such words still changed a
+         * letter, a third of them by a token that [glue] puts back; at 0.4 s, 5 % and 11 %.
+         */
+        const val SAID = .5
         const val GLUE = 1.0       // seconds after a word in which a token without a space still belongs to it
         const val FINAL_TRIES = 6  // times a card's final pass may give way to a draft before the draft stays
         const val RECENT = 40      // closed cards kept for what comes after them

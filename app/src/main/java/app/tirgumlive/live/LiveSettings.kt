@@ -15,8 +15,15 @@ object LiveSettings {
 
     // ---- the phone mode: the values it had in 0.37.0, no switches (the two `var`s are set by tests only)
 
-    /** Seconds the first untranslated word may wait before a call covers it. */
-    const val deadline = 3.0
+    /**
+     * Seconds the first untranslated word may wait before a call covers it. A call is quick, so every
+     * word is translated as soon as it is heard; 3 s, from the days of a slower model, only kept the reader waiting.
+     */
+    @Volatile var deadline = 0.0
+    /** Seconds of quiet that end a phrase of a meeting ([app.tirgumlive.PhoneEngine]). */
+    @Volatile var meetingPause = 1.0
+    /** Cores the model of «Точный» takes. */
+    @Volatile var exactThreads = 6
     /** A day or a number the Hebrew did not say is taken out of the translation. */
     const val weekdays = true
     const val numbers = true

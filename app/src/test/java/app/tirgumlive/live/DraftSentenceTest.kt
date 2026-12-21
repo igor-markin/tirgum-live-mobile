@@ -74,6 +74,44 @@ class DraftSentenceTest {
     }
 
 
+    // ---------- the last word of a phrase ----------
+
+    private class Said {
+        var card: Card? = null
+        var t = 0.0
+        val live = AppendLive(ClauseMt(Pieces()) {}, object : AppendLive.Listener {
+            override fun onCard(card: Card) { this@Said.card = card }
+            override fun trace(event: String, fields: Map<String, Any?>) {}
+        }, now = { t })
+        fun hear(at: Double, vararg words: String) {
+            t = at
+            live.setClock(t)
+            live.collect(Array(words.size) { words[it] }, FloatArray(words.size) { it * .4f }, 0.0, true)
+            Thread.sleep(150)
+        }
+    }
+
+    @Test fun theLastWordDoesNotWaitForTheNextOne() {
+        val s = Said()
+        s.hear(1.0, "▁כלב", "▁חתול", "▁סוס")        // the last one ends at 0.84: it may go on
+        assertEquals(2, s.card!!.words.size)
+        s.hear(1.4, "▁כלב", "▁חתול", "▁סוס")        // heard 0.56 s past it
+        assertEquals("Собака кошка лошадь", s.card!!.draftText())
+        s.live.shutdown()
+    }
+
+    @Test fun aWordThatGoesOnIsTranslatedAgain() {
+        val s = Said()
+        s.hear(1.5, "▁כלב", "▁חתול", "▁סו")
+        assertEquals("Собака кошка סו", s.card!!.draftText())
+        s.live.collect(arrayOf("▁כלב", "▁חתול", "▁סו", "ס"), floatArrayOf(0f, .4f, .8f, 1.0f), 0.0, true)
+        Thread.sleep(150)
+        s.live.tick()
+        Thread.sleep(150)
+        assertEquals("Собака кошка лошадь", s.card!!.draftText())
+        s.live.shutdown()
+    }
+
     // ---------- the translator's text ----------
 
     @Test fun aTransferToARepresentativeIsATalkWithOne() {

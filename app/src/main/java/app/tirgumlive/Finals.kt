@@ -15,7 +15,8 @@ interface PhraseModel {
 
 /**
  * The final pass of «Точный», beside the live drafts and never in their way: a settled phrase waits here for the model's
- * text. After [waitMs] it keeps Bergamot's, so a slow phone shows its phrases a little later and loses none.
+ * text. After [waitMs] it keeps Bergamot's, so a slow phone shows its phrases a little later and loses none. One phrase waits
+ * beside the one in work: when a newer one comes, the older keeps Bergamot's at once, so a fast talk builds no queue.
  */
 class Finals(private val model: PhraseModel, private val waitMs: Long = WAIT_MS, private val polish: (String, String) -> String = { _, ru -> ru },
              private val trace: (Map<String, Any?>) -> Unit = {}, private val out: (id: Int, ru: String) -> Unit) {
@@ -25,6 +26,8 @@ class Finals(private val model: PhraseModel, private val waitMs: Long = WAIT_MS,
     private val timer: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { Thread(it, "final-mt-late") }
     @Volatile private var closed = false
     @Volatile private var now: Phrase? = null
+    /** Phrases without their text, oldest first: the first is in work or about to be. */
+    private val waiting = ArrayDeque<Phrase>()
 
     /** Phrase [id] settled as [draft]. */
     fun submit(id: Int, he: String, draft: String) {
@@ -32,8 +35,17 @@ class Finals(private val model: PhraseModel, private val waitMs: Long = WAIT_MS,
         val p = Phrase(id, he, draft, System.nanoTime())
         // a dictated number is digits as heard, a word or two of noise is not worth the wait
         if (LiveText.dictatedDigits(he) != null || !LiveText.speech(he)) { finish(p, FinalText.Taken(draft, "skipped")); return }
+        val older = synchronized(waiting) { waiting.drop(1).also { waiting.removeAll(it); waiting += p } }
+        older.forEach { finish(it, FinalText.Taken(it.draft, "behind")) }
         timer.schedule({ if (finish(p, FinalText.Taken(draft, "late")) && now === p) model.cancel() }, waitMs, TimeUnit.MILLISECONDS)
-        worker.execute { run(p) }
+        worker.execute { try { run(p) } finally { synchronized(waiting) { waiting.remove(p) } } }
+    }
+
+    /** Nobody waits for the model any more: every phrase that has not got its text keeps the draft. */
+    fun giveUp() {
+        val all = synchronized(waiting) { waiting.toList() }
+        all.forEach { finish(it, FinalText.Taken(it.draft, "fast")) }
+        if (now != null) model.cancel()
     }
 
     private fun run(p: Phrase) {
