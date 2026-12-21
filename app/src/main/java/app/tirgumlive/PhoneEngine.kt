@@ -47,6 +47,8 @@ class PhoneModels private constructor(val recognizer: OnlineRecognizer, val tran
 
     companion object {
         private var loaded: PhoneModels? = null
+        /** Seconds: longer than any call. */
+        private const val NO_BOUND = 1e6f
         /** Why the last load failed; "" when it did not. */
         @Volatile var error = ""; private set
 
@@ -91,8 +93,9 @@ class PhoneModels private constructor(val recognizer: OnlineRecognizer, val tran
                 transducer = OnlineTransducerModelConfig("asr/encoder.int8.onnx", "asr/decoder.int8.onnx", "asr/joiner.int8.onnx"),
                 tokens = "asr/tokens.txt", numThreads = 2, modelType = "zipformer2", provider = "cpu",
             ),
-            // the phrase ends by [EnergyPause]; here only a bound on a stream's length
-            endpointConfig = EndpointConfig(EndpointRule(false, 1000f, 0f), EndpointRule(true, 3f, 0f), EndpointRule(false, 0f, 30f)),
+            // The phrase ends by [EnergyPause]. No bound on a stream's length: the model is streaming and needs none, and the
+            // bound of 30 s cut a menu that never pauses in the middle of a word (a call: «press star 3» lost its 3)
+            endpointConfig = EndpointConfig(EndpointRule(false, 1000f, 0f), EndpointRule(true, 3f, 0f), EndpointRule(false, 0f, NO_BOUND)),
             enableEndpoint = true, decodingMethod = "modified_beam_search", maxActivePaths = 4,
         )
     }
@@ -186,12 +189,11 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         live.setClock(audioS)
         stream.acceptWaveform(x, AudioInput.RATE)
         var decoded = decode()
-        var end = models.recognizer.isEndpoint(stream)
-        if (pause.step(x) && !end) {
-            // the 1.28 s chunk the model still holds is decoded now, and the stream ends here
+        val end = pause.step(x) || models.recognizer.isEndpoint(stream)
+        if (end) {
+            // the 1.28 s chunk the model still holds is decoded now, whatever ended the stream
             stream.acceptWaveform(FloatArray((1.3 * AudioInput.RATE).toInt()), AudioInput.RATE)
             decoded = decode() || decoded
-            end = true
         }
         collect(decoded, end, if (end) "silence" else null)
         if (end) {

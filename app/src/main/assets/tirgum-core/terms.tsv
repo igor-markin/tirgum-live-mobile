@@ -22,7 +22,7 @@ he	ru	en	scope	register	topic	source	prefix	forms
 מכבי דנט	Маккаби Дент		inline-forced	speech	calls	hebrew-live-mobile Vocabulary.kt	yes	
 מכבי פארם	Маккаби Фарм		inline-forced	speech	calls	hebrew-live-mobile Vocabulary.kt	yes	
 בשפה העברית	на иврите		inline-forced	speech	calls	hebrew-live-mobile Vocabulary.kt	yes	
-זימון תורים	запись к врачу		inline-forced	speech	calls	hebrew-live-mobile Vocabulary.kt	yes	записи к врачу|записи к врачу|запись к врачу|записью к врачу|записи к врачу
+זימון תורים	запись на приём		inline-forced	speech	calls	hebrew-live-mobile Vocabulary.kt	yes	записи на приём|записи на приём|запись на приём|записью на приём|записи на приём
 התפתחות הילד	развитие ребёнка		inline-forced	speech	calls	hebrew-live-mobile Vocabulary.kt	yes	развития ребёнка|развитию ребёнка|развитие ребёнка|развитием ребёнка|развитии ребёнка
 חידוש מרשם	продление рецепта		inline-forced	speech	calls	hebrew-live-mobile Vocabulary.kt	yes	продления рецепта|продлению рецепта|продление рецепта|продлением рецепта|продлении рецепта
 רפואה דחופה	неотложная помощь		inline-forced	speech	calls	hebrew-live-mobile Vocabulary.kt	yes	неотложной помощи|неотложной помощи|неотложную помощь|неотложной помощью|неотложной помощи
@@ -500,3 +500,20 @@ agentים		agents	inline-english	any	tech	hebrew-live call 13.12.2026 (recognize
 פלייטיקה		Playtika	inline-english	any	tech	hi-tech glossary 13.12.2026	yes	
 סולאראדג'		SolarEdge	inline-english	any	tech	hi-tech glossary 13.12.2026	yes	
 סולאר אדג'		SolarEdge	inline-english	any	tech	hi-tech glossary 13.12.2026	yes	
+מוקד מכבי ללא הפסקה	круглосуточная горячая линия Маккаби		inline-forced	speech	calls	hebrew-live call 16.12.2026 (Maccabi menu)	yes	круглосуточной горячей линии Маккаби|круглосуточной горячей линии Маккаби|круглосуточную горячую линию Маккаби|круглосуточной горячей линией Маккаби|круглосуточной горячей линии Маккаби
+מוקד ללא הפסקה	круглосуточная горячая линия		inline-forced	speech	calls	hebrew-live call 16.12.2026 (Maccabi menu)	yes	круглосуточной горячей линии|круглосуточной горячей линии|круглосуточную горячую линию|круглосуточной горячей линией|круглосуточной горячей линии
+פתיחת כרטיס	открытие медицинской карты		inline-forced	speech	calls	hebrew-live call 16.12.2026 (Maccabi menu)	yes	открытия медицинской карты|открытию медицинской карты|открытие медицинской карты|открытием медицинской карты|открытии медицинской карты
+פתיחת כרטיס אשראי	оформление кредитной карты		inline-forced	speech	calls	hebrew-live call 16.12.2026 (Maccabi menu)	yes	оформления кредитной карты|оформлению кредитной карты|оформление кредитной карты|оформлением кредитной карты|оформлении кредитной карты
+סטטוס התחייבות	статус направления		inline-forced	speech	calls	hebrew-live call 16.12.2026 (Maccabi menu)	yes	статуса направления|статусу направления|статус направления|статусом направления|статусе направления
+סטטוס התחייבויות	статус направлений		inline-forced	speech	calls	hebrew-live call 16.12.2026 (Maccabi menu)	yes	статуса направлений|статусу направлений|статус направлений|статусом направлений|статусе направлений
+ביקור בית	визит на дом		inline-forced	speech	calls	hebrew-live call 16.12.2026 (Maccabi menu)	yes	визита на дом|визиту на дом|визит на дом|визитом на дом|визите на дом
+פריסת שירותים	перечень услуг		inline-forced	speech	calls	hebrew-live call 16.12.2026 (Maccabi menu)	yes	перечня услуг|перечню услуг|перечень услуг|перечнем услуг|перечне услуг
+זימון תור	запись на приём		inline-forced	speech	calls	hebrew-live call 16.12.2026 (Maccabi menu)	yes	записи на приём|записи на приём|запись на приём|записью на приём|записи на приём
+מכבי טבעי	Маккаби Тивъи		inline-forced	speech	calls	hebrew-live call 16.12.2026 (Maccabi menu)	yes	
+בית בלב	Бейт Балев		inline-forced	speech	calls	hebrew-live call 16.12.2026 (Maccabi menu)	yes	
+מכבי פארמה	Маккаби Фарм		inline-forced	speech	calls	hebrew-live call 16.12.2026 (Maccabi menu)	yes	
+חברת נטלי	компания «Натали»		inline-forced	speech	calls	hebrew-live call 16.12.2026 (Maccabi menu)	yes	компании «Натали»|компании «Натали»|компанию «Натали»|компанией «Натали»|компании «Натали»
+קלינאי תקשורת	логопед		inline-forced	speech	calls	hebrew-live call 16.12.2026 (child development)	yes	логопеда|логопеду|логопеда|логопедом|логопеде
+קלינאית תקשורת	логопед		inline-forced	speech	calls	hebrew-live call 16.12.2026 (child development)	yes	логопеда|логопеду|логопеда|логопедом|логопеде
+טיפול פרטני	индивидуальная терапия		inline-forced	speech	calls	hebrew-live call 16.12.2026 (child development)	yes	индивидуальной терапии|индивидуальной терапии|индивидуальную терапию|индивидуальной терапией|индивидуальной терапии
+טיפול קבוצתי	групповая терапия		inline-forced	speech	calls	hebrew-live call 16.12.2026 (child development)	yes	групповой терапии|групповой терапии|групповую терапию|групповой терапией|групповой терапии

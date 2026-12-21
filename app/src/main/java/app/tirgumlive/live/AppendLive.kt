@@ -272,15 +272,6 @@ class AppendLive(
     }
 
     /**
-     * A menu item still waiting for its button: «למעבר למכבי אסתטיקה, רשת …, הקישו 6» is not cut at its commas (replay of
-     * a call: «Переезд в Maccabi Aesthetics,» and the button in a card of its own).
-     */
-    private fun menuItem(c: Card): Boolean {
-        val first = c.words.firstOrNull()?.text ?: return false
-        return first.length >= 3 && first.startsWith("ל") && c.words.none { PRESS_HE.containsMatchIn(it.text) }
-    }
-
-    /**
      * A token without a space right after a pause goes on the open card's last word: the pause detector took the
      * quiet end of a word for silence («בבית הכר» and then «ם.», a phone menu).
      */
@@ -307,7 +298,7 @@ class AppendLive(
         for (word in words) {
             val open = card
             if (open != null && open.awaits != null && !open.closing) {
-                val goesOn = if (open.awaits == Card.Awaits.BUTTON) MenuWords.lead(word.text) else MenuWords.digitWord(word.text)
+                val goesOn = if (open.awaits == Card.Awaits.BUTTON) short(open) || MenuWords.lead(word.text) else MenuWords.digitWord(word.text)
                 open.awaits = null
                 if (goesOn) open.held = false   // the button of this item: the same card
                 else release(open, "sentence")
@@ -334,16 +325,12 @@ class AppendLive(
                 c.closing = true
                 c.reason = "sentence"
             } else if (LiveText.SENTENCE.containsMatchIn(word.text)) {
-                if (inMenu(c)) await(c, Card.Awaits.BUTTON)
-                else {
-                    c.closing = true
-                    c.reason = "sentence"
-                }
+                sentenceEnd(c)
             } else {
-                // a long phrase is cut at a comma after SPLIT_AT s of speech, and at SPLIT_MAX s anyway; with drafts too
-                // since 0.31.7 (10.12 13:06: with drafts on, a card grew for 14 s and closed 4 s after the words)
+                // a long phrase is cut at a comma after COMMA_AT s of speech, and at SPLIT_MAX s anyway; a menu item waits for
+                // its button (a call: «…, статус направления» and «и заказ лекарств, нажмите 8» came as two cards at 8 s)
                 val s = c.speechSeconds()
-                if (s >= LiveSettings.SPLIT_MAX || s >= LiveSettings.SPLIT_AT && LiveText.CLAUSE.containsMatchIn(word.text) && !menuItem(c)) {
+                if (s >= LiveSettings.SPLIT_MAX || s >= LiveSettings.COMMA_AT && LiveText.CLAUSE.containsMatchIn(word.text) && !inMenu(c)) {
                     c.closing = true
                     c.reason = if (s >= LiveSettings.SPLIT_MAX) "length" else "clause"
                 }
@@ -363,14 +350,22 @@ class AppendLive(
             c.awaits = null
             release(c, "sentence")   // «הקישו כוכבית.»: the star alone
         } else if (LiveText.SENTENCE.containsMatchIn(mark) && !c.closing && c.awaits == null) {
-            if (inMenu(c)) await(c, Card.Awaits.BUTTON)
-            else {
-                c.closing = true
-                c.reason = "sentence"
-            }
+            sentenceEnd(c)
         }
         publish(c)
     }
+
+    /** A full stop: the card ends, unless its menu button or, after a word or two, the rest of what is said is still to come. */
+    private fun sentenceEnd(c: Card) {
+        if (inMenu(c)) await(c, Card.Awaits.BUTTON)
+        else if (short(c)) c.held = true
+        else {
+            c.closing = true
+            c.reason = "sentence"
+        }
+    }
+
+    private fun short(c: Card) = c.words.size <= LiveSettings.SHORT_WORDS
 
     /**
      * A sentence of a menu that has not said its button yet: «…, לצורך הזמנת רופא לביקור בית.» and then «אנא הקישו 6»
@@ -405,8 +400,9 @@ class AppendLive(
             release(c, "sentence")   // a pause: no button came
         }
         if (final && c != null && !c.closing) {
-            // after SPLIT_AT s of speech a pause ends the card at once (with drafts too since 0.31.7)
-            val long = c.speechSeconds() >= LiveSettings.SPLIT_AT
+            // after SPLIT_AT s of speech a pause ends the card at once (with drafts too since 0.31.7), but not a menu item
+            // before its button: that one is held for a moment as a short phrase is
+            val long = c.speechSeconds() >= LiveSettings.SPLIT_AT && !inMenu(c)
             if (pause && reason == "silence" && join > 0 && c.words.isNotEmpty() && !long) {
                 c.held = true
             } else {
@@ -424,14 +420,19 @@ class AppendLive(
         c.reason = reason
     }
 
-    /** A held card closes when no word close enough to go on in it can come any more. */
+    /**
+     * A held card closes when no word close enough to go on in it can come any more. While a word is being written nothing
+     * expires: [show] decides by that word (a call: «Медицинские советы и рецепты.» closed 1.5 s after its last word, with
+     * «אנא» of its «нажмите 4» already on the screen). A card that waits for its button has [AWAIT] s.
+     */
     private fun expire() {
         val c = card ?: return
+        current?.let { if (audioNow() - it.end < AWAIT) return }
         if (c.awaits != null && !c.closing && c.words.isNotEmpty() && audioNow() - c.words.last().end >= AWAIT) {
             c.awaits = null
             release(c, "sentence")
         }
-        if (c.held && !c.closing && c.words.isNotEmpty() && audioNow() - c.words.last().end >= join + hold) {
+        if (c.held && c.awaits == null && !c.closing && c.words.isNotEmpty() && audioNow() - c.words.last().end >= join + hold) {
             release(c, "silence")
         }
     }
@@ -894,8 +895,6 @@ class AppendLive(
         const val PAUSE_JOIN = .5  // a word within this many seconds of the card's last word goes on in the same card
         const val HOLD_LAG = 2.5   // how long after that a held card waits for such a word
         const val CONTEXT = 2      // most previous sentences the panel gives the translator (desktop: 4)
-        /** «הקישו», «קישו», «הקש», «לחצו» as the recognizer writes them. */
-        private val PRESS_HE = Regex("(?<!\\p{L})(?:ה?קיש|הקש|לחצ)")
         const val SAFETY = .3      // seconds kept in reserve before the deadline
         const val QUIET = 1.0      // seconds without a newer word after which the last word may be translated
         const val REACH = 3        // words after a call's Hebrew whose number its translation may already have

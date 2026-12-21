@@ -40,6 +40,9 @@ object TranslatorText {
     private val PRESS_LEAD = setOf("יש", "נא", "אנא")
     private val TWELVE = Regex("(?<![\\p{L}])([ובלמהשכ]{0,2})(שת|שנ)ם(?=\\s+עשרה?(?![\\p{L}]))")
 
+    /** «…ומרשמים. אנא הקישו 4»: the full stop before a menu's «press N» is not the end of its item. */
+    private val STOP_BEFORE_PRESS = Regex("(?<=\\p{L})\\.(?=\\s+(?:(?:אנא|נא)\\s+)?(?:הקישו|להקיש|לחצו)(?!\\p{L}))")
+
     private data class Word(val lead: String, val core: String, val tail: String)
 
     private fun split(token: String): Word {
@@ -75,7 +78,7 @@ object TranslatorText {
     fun hebrew(text: String): String {
         if (text.isBlank()) return text
         val said = SAID_PLAINER.fold(text) { t, (re, to) -> re.replace(t, to) }
-        val tokens = TWELVE.replace(said) { it.groupValues[1] + "שתים" }.split(" ")
+        val tokens = TWELVE.replace(STOP_BEFORE_PRESS.replace(said, ",")) { it.groupValues[1] + "שתים" }.split(" ")
         val out = mutableListOf<String>()
         var i = 0
         while (i < tokens.size) {
@@ -180,6 +183,8 @@ object TranslatorText {
         "eleven", "twelve").withIndex().associate { (i, w) -> w to i.toString() }
     private val LATIN = Regex("(?<![\\p{L}])[A-Za-z]+(?![\\p{L}])")
     private val NIS = Regex("(?<![\\p{L}])(НИШ|NIS|ILS)(?![\\p{L}])")
+    /** «нажмите звёздочка 3» → «нажмите звёздочку 3». */
+    private val STAR_CASE = Regex("(?<=[Нн]ажмите )зв[её]здочка(?!\\p{L})")
     /** A menu's «press N» said as «щелкните N» (a call, 0.25.2's «…ортодонтия щелкните 7»). */
     private val CLICK = Regex("(?<![\\p{L}])([Щщ])[её]лкните(?=\\s+[0-9*#])")
 
@@ -249,6 +254,7 @@ object TranslatorText {
             val before = out.substring(0, m.range.first).trimEnd()
             if (before.isEmpty() || before.last() in ".!?") "Нажмите" else "нажмите"
         }
+        out = STAR_CASE.replace(out, "звёздочку")
         out = CLICK_TWICE.replace(out) { m -> m.groupValues[1] }
         out = DENT.fold(out) { t, (re, to) -> re.replace(t, to) }
         out = AT_YOUR_SERVICE.replace(out) { m -> if (m.groupValues[1] == "Н") "К вашим услугам" else "к вашим услугам" }

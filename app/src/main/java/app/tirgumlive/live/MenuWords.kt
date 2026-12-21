@@ -67,6 +67,8 @@ object MenuWords {
      * the log review, П1–П5). Only these exact forms; some change the count of words.
      */
     private val HEARD = listOf(
+        // «הקישו כוכבית3»: the star and its digit written as one word
+        Regex("(?<!\\p{L})(כוכבית|סולמית)(?=[0-9])") to "$1 ",
         // «הענה כי שוש 2» → «есть ответ, что Shosh 2»
         Regex(WORD_START + "הענה כי שוש" + NUMBER_AHEAD) to "אנא הקישו",
         // «אנאקי שושיש» → «Анаки Шошиш»: «please press six»

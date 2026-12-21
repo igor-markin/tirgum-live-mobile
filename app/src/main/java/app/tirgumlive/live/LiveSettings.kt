@@ -35,9 +35,14 @@ object LiveSettings {
     /** Each draft translates the open sentence from its start and takes the place of the one before. */
     @Volatile var draftWhole = true
     @Volatile var drafts = true
-    /** A long phrase is cut at a comma after this many seconds of speech, and at SPLIT_MAX anyway. */
+    /** After this many seconds of speech a pause ends the phrase at once. */
     const val SPLIT_AT = 5.0
-    const val SPLIT_MAX = 8.0
+    /** A long phrase without a pause is cut at a comma after this many seconds (not a menu item: it ends with its button). */
+    const val COMMA_AT = 8.0
+    /** Speech with neither a pause nor a comma is cut here, so that a card cannot grow for ever. */
+    const val SPLIT_MAX = 16.0
+    /** A sentence of so few words («כן.», «חדש.») goes on in the same card when the next one follows at once. */
+    const val SHORT_WORDS = 2
     /** A closed card is translated once more as a whole. */
     const val finalPass = true
     /** Earlier sentences given to the translator: Bergamot takes none. */
