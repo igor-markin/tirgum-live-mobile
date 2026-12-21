@@ -123,24 +123,20 @@ class Core(private val app: Application) : AppActions {
         state.callAccess = when (s) {
             CallAudio.State.READY -> CallAccessUi.READY
             CallAudio.State.STARTING -> CallAccessUi.STARTING
-            CallAudio.State.NO_SHIZUKU -> CallAccessUi.NO_SHIZUKU
-            CallAudio.State.NO_PERMISSION -> CallAccessUi.NO_PERMISSION
+            CallAudio.State.NOT_PAIRED -> CallAccessUi.NOT_PAIRED
+            CallAudio.State.OFF -> CallAccessUi.OFF
         }
         state.callAccessError = calls.startError
         if (s != lastCallAccess) {
             lastCallAccess = s
             Trace.event("call_access", "state" to s.name, "error" to calls.startError.ifEmpty { null })
         }
-        // Shizuku allows it but the shell process does not run (after a reboot, an update): start it
-        if (s == CallAudio.State.STARTING) calls.bind()
+        // paired, but the shell process does not run (after a reboot, an update): start it when the phone lets us
+        if (s == CallAudio.State.OFF) calls.bind()
     }
 
     override fun startCallAccess() {
-        if (calls.state() == CallAudio.State.NO_PERMISSION) calls.requestPermission { ok ->
-            Trace.event("call_access", "event" to "permission", "ok" to ok)
-            if (ok) calls.bind(force = true)
-            main.post { refreshCallAccess() }
-        } else calls.bind(force = true)
+        calls.bind(force = true)
         refreshCallAccess()
     }
 
@@ -396,7 +392,7 @@ class Core(private val app: Application) : AppActions {
         callsChanged()
     }
 
-    /** TelecomManager.acceptRingingCall: the shell grants ANSWER_PHONE_CALLS with the call's access (Shizuku). */
+    /** TelecomManager.acceptRingingCall: the shell grants ANSWER_PHONE_CALLS with the call's access. */
     private fun answerByTelecom(): Boolean = runCatching {
         if (app.checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) != PackageManager.PERMISSION_GRANTED) return false
         @Suppress("DEPRECATION")

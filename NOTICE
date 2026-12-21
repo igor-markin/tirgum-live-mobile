@@ -5,3 +5,7 @@ mode, in this app. It bundles the Hebrew recognizer zipformer2-66m by ivrit.ai (
 
 The app's own code is licensed under the Apache License, Version 2.0 (see LICENSE).
 See THIRD_PARTY_NOTICES.md for every library in the app.
+
+This product includes code from Shizuku-Next (https://github.com/rushiranpise/Shizuku-Next) and Shizuku
+(https://github.com/RikkaApps/Shizuku), licensed under the Apache License, Version 2.0, and changed for this app: the
+pairing with Wireless debugging and the adb client. This app is not made or endorsed by the Shizuku projects.

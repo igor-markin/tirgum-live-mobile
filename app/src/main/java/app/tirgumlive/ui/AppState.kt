@@ -44,8 +44,8 @@ data class SessionUi(
     val paused: Boolean = false,
 )
 
-/** Call audio through Shizuku: not running, not allowed for the app, its process starting, ready. */
-enum class CallAccessUi { NO_SHIZUKU, NO_PERMISSION, STARTING, READY }
+/** Call audio through the app's own shell process: not paired with Wireless debugging, not running, starting, ready. */
+enum class CallAccessUi { NOT_PAIRED, OFF, STARTING, READY }
 
 /** Everything the screens show; written on the main thread only. */
 class AppState {
@@ -55,7 +55,7 @@ class AppState {
 
     // readiness
     var micAllowed by mutableStateOf(false)
-    var callAccess by mutableStateOf(CallAccessUi.NO_SHIZUKU)
+    var callAccess by mutableStateOf(CallAccessUi.NOT_PAIRED)
     /** Why the last start of the call-audio process failed, empty when it did not. */
     var callAccessError by mutableStateOf("")
     var callLogAllowed by mutableStateOf(false)
@@ -147,10 +147,11 @@ interface AppActions {
     fun hangUp() {}
     fun press(digit: Char, fromApp: Boolean) {}
     fun requestMic() {}
-    /** Asks Shizuku for its permission if needed, then starts the call-audio process now. */
+    /** Starts the call-audio process now. */
     fun startCallAccess() {}
-    /** Opens Shizuku (to start it). */
-    fun openShizuku() {}
+    /** Pairs with Wireless debugging: the code goes into a notification. */
+    fun pairCallAccess() {}
+    fun openWirelessDebugging() {}
     fun requestCallLog() {}
     fun requestOverlay() {}
     fun requestNotifications() {}
