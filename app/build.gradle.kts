@@ -118,6 +118,10 @@ kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
 
+// The mapping of Compose groups for obfuscated crash traces: nothing is obfuscated here, and its reader does not take the
+// Java 25 classes of litertlm-android.
+composeCompiler { includeComposeMappingFile.set(false) }
+
 val copyVocabulary = tasks.register<Copy>("copyVocabulary") {
     into(vocabularyDir)
     if (vocabularyFile != null) {
