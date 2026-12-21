@@ -32,6 +32,16 @@ class ReportTest {
         assertTrue("фраз: 1" in t)
     }
 
+    @Test fun theSoundIsAttachedOnlyWhenTicked() {
+        val with = report.copy(sound = 11_000_000)
+        assertFalse("Звук сеанса" in with.text("", true))
+        assertTrue("Звук сеанса: приложен, 11,0 МБ" in with.text("", true, withSound = true))
+        assertFalse(Report.mail("s", "t").hasExtra(Intent.EXTRA_STREAM))
+        val i = Report.mail("s", "t", android.net.Uri.parse("content://x/1"), "audio/ogg")
+        assertEquals("audio/ogg", i.type)
+        assertTrue(i.hasExtra(Intent.EXTRA_STREAM) && i.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+    }
+
     @Test fun aLongTalkKeepsItsEnd() {
         val many = report.copy(phrases = (1..5000).map { "מילה $it" to "x".repeat(100) })
         val t = many.text("", true)

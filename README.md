@@ -62,7 +62,8 @@ The app shows text only. It plays nothing into a call and speaks no translation 
     history's lines.
 - The Mac's state is always shown as a word, a sign and a colour, never a colour alone: «✓ Мак на связи · 32 мс»,
   «… Подключаюсь к Маку», «⛔ Мак занят», «✕ Мак недоступен».
-- The Mac records every session (WAV and transcript) on the Mac itself. The phone keeps no sound (0.46.0).
+- The Mac records every session (WAV and transcript) on the Mac itself. The phone records only when its user turns that on
+  (`Recorder.kt`: Opus in Ogg, a call in stereo with the other side on the left, in the app's private folder).
 
 ## The phone mode (`PhoneEngine.kt`)
 

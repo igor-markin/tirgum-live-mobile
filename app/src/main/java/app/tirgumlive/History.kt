@@ -135,13 +135,17 @@ class History(private val dir: File) {
     }
 
     @Synchronized
-    fun save(s: Session) {
+    fun save(s: Session, json: String = s.toJson().toString()) {
         hold(s)
         dir.mkdirs()
         val tmp = File(dir, "${s.id}.json.tmp")
-        tmp.writeText(s.toJson().toString())
+        tmp.writeText(json)
         tmp.renameTo(File(dir, "${s.id}.json"))
     }
+
+    /** The file goes, the session stays in memory (its recording failed at the start, and nothing else is kept). */
+    @Synchronized
+    fun forget(id: String) { File(dir, "$id.json").delete() }
 
     @Synchronized
     fun delete(id: String) {

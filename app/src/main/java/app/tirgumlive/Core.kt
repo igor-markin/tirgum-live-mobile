@@ -78,6 +78,11 @@ class Core(private val app: Application) : AppActions {
     }
     val history = History(File(app.filesDir, "history"))
     private var lastCallAccess: CallAudio.State? = null
+    val recordings = Recordings(File(app.filesDir, "recordings"))
+    /** The recording of the session going on, and the user's own side of a call for it. */
+    @Volatile private var recorder: Recorder? = null
+    /** One thread for the history's files: a session's last save is never overtaken by an earlier one. */
+    private val disk = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     // the session
     private var session: History.Session? = null
@@ -98,6 +103,7 @@ class Core(private val app: Application) : AppActions {
         state.version = BuildConfig.VERSION_NAME
         readPrefs()
         state.history.addAll(history.all())
+        refreshSounds()
         CallWatch.onMuted = { m -> main.post { if (state.micOff != m) { state.micOff = m; changed() } } }
         refreshAll()
         main.postDelayed(object : Runnable {
@@ -153,6 +159,8 @@ class Core(private val app: Application) : AppActions {
         session?.let {
             state.elapsed = (System.currentTimeMillis() - it.startMs) / 1000
             // the other side's name or number as soon as Telecom has the call (it may come a moment after the start)
+            // the phone may stop the app at any moment: what was said so far is beside its sound
+            if (recorder != null && state.elapsed % 30 == 0L) { it.endMs = System.currentTimeMillis(); write(it) }
             if (it.kind == "call") CallWatch.who?.let { who -> if (state.session?.title != who) state.session = state.session?.copy(title = who) }
         }
         metrics()
@@ -182,6 +190,7 @@ class Core(private val app: Application) : AppActions {
         // nothing is written unless the user asked for it
         state.keepTalks = prefs.getBoolean("keep_talks", false)
         state.journal = prefs.getBoolean("journal", false)
+        state.record = prefs.getBoolean("record", false)
         Trace.writing = state.journal
         // the beta has no Mac: «На телефоне» is the only place, and the default of the owner's own build
         state.place = if (state.macMode) prefs.getString("place", "phone") ?: "phone" else "phone"
@@ -312,6 +321,8 @@ class Core(private val app: Application) : AppActions {
             // from the next session on: a running one keeps its microphone
             "listen" -> { prefs.edit().putString(name, value).apply(); state.listen = Listen.of(value); ListenInput.choice = state.listen }
             "keep_talks" -> { prefs.edit().putBoolean(name, value.toBoolean()).apply(); state.keepTalks = value.toBoolean() }
+            // from the next session on
+            "record" -> { prefs.edit().putBoolean(name, value.toBoolean()).apply(); state.record = value.toBoolean() }
             "journal" -> { prefs.edit().putBoolean(name, value.toBoolean()).apply(); state.journal = value.toBoolean(); Trace.writing = state.journal }
             "text_size" -> { prefs.edit().putString(name, value).apply(); state.textSize = value }
             "speak_ru" -> {
@@ -513,10 +524,72 @@ class Core(private val app: Application) : AppActions {
         // recognizer no longer takes the call's audio, so the call's screen shows what the Mac sends
         ruVoice.reset(); macVoice.reset(); forgetMacVoice()
         if (kind == "call" && state.relayOut != "off") relay(s, state.relayOut)
-        MacLink.start(app, if (kind == "call") MacLink.Source.CALL else MacLink.Source.MIC, macSink(s))
+        if (state.record) record(s)
+        MacLink.start(app, if (kind == "call") MacLink.Source.CALL else MacLink.Source.MIC, macSink(s), recorder)
         exactMode()
         Trace.event("session_begin", "id" to id, "kind" to kind, "on" to state.place)
         changed()
+    }
+
+    // ---------- the recording ----------
+
+    private fun record(s: History.Session) {
+        recorder = Recorder(recordings, s.id, stereo = s.kind == "call") { noRoom ->
+            main.post { if (session === s) { state.recording = false; state.note = tr(if (noRoom) R.string.rec_no_room else R.string.rec_failed) } }
+        }.also { if (s.kind == "call") uplink(it) }
+        state.recording = true
+        write(s)
+    }
+
+    /** The user's own side of a call: opened after the other side's, since Android gives the second stream only then. */
+    private fun uplink(r: Recorder) = thread(name = "uplink") {
+        val block = ShortArray(AudioInput.RATE / 10)
+        var tries = 0
+        while (recorder !== r && tries++ < 20) Thread.sleep(50)      // the caller has not kept it yet
+        tries = 0
+        while (recorder === r && tries < 10) {
+            val own = if (MacLink.input != null) calls.openSecond() else null
+            if (own == null) { if (MacLink.input != null) tries++; Thread.sleep(1000); continue }
+            Trace.event("uplink", "open" to true)
+            try {
+                while (recorder === r) { val n = own.read(block); if (n < 0) break; r.right(block, n) }
+            } finally { own.close() }
+            if (recorder === r) { tries++; Thread.sleep(1000) }
+        }
+        if (recorder === r) Trace.event("uplink", "open" to false, "why" to calls.lastError)
+    }
+
+    private fun refreshSounds() { val now = recordings.all(); state.sounds.keys.retainAll(now.keys); state.sounds.putAll(now) }
+
+    /** Writes the session's text as it is now. */
+    private fun write(s: History.Session) {
+        val json = s.toJson().toString()
+        disk.execute { runCatching { history.save(s, json) }.onFailure { Trace.error("history_save", it) } }
+    }
+
+    override fun soundFile(id: String): File? = recordings.file(id)
+
+    private fun shared(f: File): Uri = androidx.core.content.FileProvider.getUriForFile(app, "${app.packageName}.files", f)
+
+    override fun shareSound(id: String) {
+        val f = recordings.file(id) ?: return
+        shareFile?.invoke(shared(f), Recordings.mime(f), tr(R.string.rec_share))
+    }
+
+    override fun saveSound(id: String) {
+        val f = recordings.file(id) ?: return
+        thread(name = "sound-copy") {
+            val r = runCatching { Trace.copySound(f, "tirgum-$id.${f.extension}", Recordings.mime(f)) }
+            r.onFailure { Trace.error("sound_copy", it) }
+            main.post { state.note = r.fold({ tr(R.string.rec_saved, "tirgum-$id.${f.extension}") }, { tr(R.string.file_failed, it.message.orEmpty()) }) }
+        }
+    }
+
+    override fun deleteSound(id: String) {
+        if (session?.id == id) return
+        recordings.delete(id)
+        refreshSounds()
+        Trace.event("sound_delete", "id" to id)
     }
 
     /**
@@ -693,11 +766,15 @@ class Core(private val app: Application) : AppActions {
         state.lastTitle = state.session?.title ?: tr(R.string.call)
         state.session = null
         MacLink.stop()
+        val sound = recorder
+        recorder = null
+        state.recording = false
         thread(name = "gemma-free") { if (session == null) GemmaMt.unload() }
         MacLink.chooseOtherGender(MacLink.NEW_CALL_GENDER)   // the next call starts afresh; this one keeps its gender in history
         changed()
         thread(name = "session-stop") {
             s.endMs = System.currentTimeMillis()
+            sound?.finish()
             Trace.event("session_end", "id" to s.id, "kind" to s.kind, "seconds" to s.seconds, "lines" to s.lines.size)
             main.post {
                 if (state.testArmed && s.kind == "call") {
@@ -712,10 +789,17 @@ class Core(private val app: Application) : AppActions {
     }
 
     private fun keep(s: History.Session) {
-        if (s.lines.isEmpty() && s.seconds < 3) return   // nothing was heard: no history line
+        if (s.lines.isEmpty() && s.seconds < 3) {   // nothing was heard: no history line
+            recordings.delete(s.id)
+            disk.execute { history.delete(s.id) }
+            return
+        }
+        refreshSounds()
+        val recorded = s.id in state.sounds
+        if (state.sounds.values.sum() > Recordings.MUCH) state.note = tr(R.string.rec_much_short)
         // on the phone's storage only when the user asked for it; else until the app closes
         history.hold(s)
-        if (state.keepTalks) thread(name = "history-save") { runCatching { history.save(s) }.onFailure { Trace.error("history_save", it) } }
+        if (state.keepTalks || recorded) write(s) else disk.execute { history.forget(s.id) }
         val at = state.history.indexOfFirst { it.id == s.id }
         if (at >= 0) state.history[at] = s else state.history.add(0, s)
         // the same object set again is no change to the list: the call's screen would keep the old lines
@@ -823,7 +907,9 @@ class Core(private val app: Application) : AppActions {
 
     override fun deleteCall(id: String) {
         val s = history.get(id) ?: return
-        history.delete(id)
+        recordings.delete(id)
+        refreshSounds()
+        disk.execute { history.delete(id) }
         state.history.removeAll { it.id == id }
         Trace.event("history_delete", "id" to id)
     }
@@ -842,13 +928,16 @@ class Core(private val app: Application) : AppActions {
             phrases = s?.lines.orEmpty().toList().map { it.original to it.ru },
             memory = tr(R.string.report_memory_values, android.os.Debug.getPss() / 1024, gb(memory.availMem), gb(memory.totalMem)),
             errors = Trace.errors(),
+            sound = s?.takeIf { it !== session }?.let { recordings.file(it.id)?.length() },
+            going = session != null,
         )
     }
 
     var mail: ((android.content.Intent) -> Unit)? = null
 
-    override fun openMail(text: String) {
-        val letter = Report.mail(tr(R.string.report_subject, BuildConfig.VERSION_NAME), text)
+    override fun openMail(text: String, withSound: Boolean) {
+        val sound = if (withSound) history.all().maxByOrNull { it.startMs }?.let { recordings.file(it.id) } else null
+        val letter = Report.mail(tr(R.string.report_subject, BuildConfig.VERSION_NAME), text, sound?.let(::shared), sound?.let(Recordings::mime))
         runCatching { mail?.invoke(letter) }.onFailure { state.note = tr(R.string.report_no_mail, Report.TO) }
     }
 
