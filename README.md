@@ -103,6 +103,7 @@ Further details:
 
 - [INSTALL.ru.md](INSTALL.ru.md): how to install the APK, the restricted-settings step and Shizuku (in Russian).
 - [PRIVACY.md](PRIVACY.md): what the app keeps on the phone and what goes over the network.
+- [LICENSE](LICENSE): the app's own code is under the Apache License 2.0, like the Tirgum core ([tirgum-live](https://github.com/igor-markin/tirgum-live)).
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [NOTICE](NOTICE): the libraries with their licences.
 
 ## Build
