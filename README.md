@@ -10,8 +10,13 @@ Up to 0.37.0 the phone recognized and translated by itself, with Mozilla's compa
 - it sends the audio to the Tirgum core server on the owner's Mac over Tailscale;
 - it shows the Hebrew and the Russian the Mac sends back.
 
-Since 0.55.0 the phone can do it alone again, as a trial: «Где переводить» has a switch, «На Маке» (the default) or
-«На телефоне» (see [The phone mode](#the-phone-mode-phoneenginekt)).
+The phone does it alone by default, in one of two modes (see [The phone mode](#the-phone-mode-phoneenginekt)):
+
+- ⚡ Fast: Mozilla's Bergamot gives the draft and the final text at once.
+- 🎯 Accurate: the same drafts, then Gemma 4 E4B (LiteRT-LM, on the CPU) writes the final text of each phrase a few seconds
+  later. It needs a phone with 12 GB of memory. A phrase it is late with, or answers badly, keeps Bergamot's text.
+
+The Mac mode is hidden in the public build; `-PmacMode=true` builds the app with it.
 
 ```text
 call audio (shell process) ─┐
