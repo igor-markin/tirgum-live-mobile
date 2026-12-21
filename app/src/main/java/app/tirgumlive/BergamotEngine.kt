@@ -164,7 +164,7 @@ class BergamotEngine(dirs: Map<String, File>, engine: Map<String, Map<String, St
 
         private val SETTINGS = linkedMapOf(
             "beam-size" to "1", "normalize" to "1.0", "word-penalty" to "0", "max-length-break" to "128",
-            "mini-batch-words" to "1024", "workspace" to "128", "max-length-factor" to "3.0", "skip-cost" to "true",
+            "mini-batch-words" to "1024", "workspace" to "32", "max-length-factor" to "3.0", "skip-cost" to "true",
             "cpu-threads" to "0", "quiet" to "true", "quiet-translation" to "true", "gemm-precision" to "int8shiftAlphaAll",
             "alignment" to "soft",
         )

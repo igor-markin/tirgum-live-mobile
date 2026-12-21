@@ -69,6 +69,27 @@ class FinalsTest {
         assertTrue(m.cancels >= 1)
     }
 
+    @Test fun aFastTalkBuildsNoQueue() {
+        val hold = CountDownLatch(1)
+        val good = "Мне нужно записаться к врачу на завтра"
+        val got = run(Model { hold.await(3, TimeUnit.SECONDS); good }) { f ->
+            f.submit(1, he, draft); Thread.sleep(100)          // in work
+            for (i in 2..5) f.submit(i, he, draft)
+            hold.countDown()
+        }
+        assertEquals(listOf(2 to draft, 3 to draft, 4 to draft), got.take(3))
+        assertEquals(setOf(1 to good, 5 to good), got.drop(3).toSet())
+    }
+
+    @Test fun backToFastLeavesNothingWaiting() {
+        val hold = CountDownLatch(1)
+        val m = Model { hold.await(3, TimeUnit.SECONDS); "Мне нужно записаться к врачу на завтра" }
+        val got = run(m) { it.submit(1, he, draft); Thread.sleep(100); it.submit(2, he, draft); it.giveUp() }
+        hold.countDown()
+        assertEquals(setOf(1 to draft, 2 to draft), got.toSet())
+        assertTrue(m.cancels >= 1)
+    }
+
     @Test fun aBrokenModelAndADictatedNumberKeepTheDraft() {
         assertEquals(listOf(1 to draft), run(Model { throw IllegalStateException("no memory") }) { it.submit(1, he, draft) })
         val m = Model { throw AssertionError("not asked") }

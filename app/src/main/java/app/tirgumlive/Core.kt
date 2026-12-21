@@ -83,6 +83,8 @@ class Core(private val app: Application) : AppActions {
     @Volatile private var recorder: Recorder? = null
     /** One thread for the history's files: a session's last save is never overtaken by an earlier one. */
     private val disk = java.util.concurrent.Executors.newSingleThreadExecutor()
+    /** Loads and frees the model of «Точный»: one thread, so the last choice is the one that stays. */
+    private val exactLoader = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "exact-load") }
 
     // the session
     private var session: History.Session? = null
@@ -91,6 +93,10 @@ class Core(private val app: Application) : AppActions {
 
     /** The activity is in front: the panel over the dialer hides. */
     @Volatile var activityVisible = false
+        set(value) { field = value; if (value) keepModels() }
+    /** When the standard models were needed last ([keepModels]); they are being loaded now. */
+    private var neededAt = 0L
+    @Volatile private var loading = false
         set(value) { field = value; changed() }
     /** Asks the activity to step back so that the dialer is in front (set by the activity). */
     var sendToBack: (() -> Unit)? = null
@@ -152,7 +158,21 @@ class Core(private val app: Application) : AppActions {
         refreshCallAccess()
     }
 
+    /**
+     * The recognizer and the translator stay in memory while they may be needed at once: the app in front, a session,
+     * a call. [IDLE_MS] after that they go; loading them again begins when the phone rings or the app opens.
+     */
+    private fun keepModels() {
+        if (state.place != "phone" || !state.phoneReady) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (activityVisible || MacLink.phoneSession || CallWatch.ringing || inCall(audio.mode)) {
+            neededAt = now
+            if (!PhoneModels.isLoaded && !loading) { loading = true; thread(name = "phone-models") { PhoneModels.get(app); loading = false } }
+        } else if (PhoneModels.isLoaded && now - neededAt > IDLE_MS) thread(name = "phone-unload") { PhoneModels.unload { !MacLink.phoneSession } }
+    }
+
     private fun everySecond() {
+        keepModels()
         refreshCallAccess()
         callsChanged()
         state.overlayAllowed = Settings.canDrawOverlays(app)
@@ -163,7 +183,8 @@ class Core(private val app: Application) : AppActions {
             if (recorder != null && state.elapsed % 30 == 0L) { it.endMs = System.currentTimeMillis(); write(it) }
             if (it.kind == "call") CallWatch.who?.let { who -> if (state.session?.title != who) state.session = state.session?.copy(title = who) }
         }
-        metrics()
+        // «Для отладки» only: reading the memory of a process with the big model holds the main thread long enough to see
+        if (state.macMode) metrics()
         state.tick++
     }
 
@@ -230,18 +251,18 @@ class Core(private val app: Application) : AppActions {
         state.exactRam = GemmaMt.enoughRam(app)
         refreshPacks()
         exactMode()
-        if (state.place == "phone" && state.phoneReady) thread(name = "phone-models") { PhoneModels.get(app) }
+        keepModels()
     }
 
     /** «Точный» works where its model is here and the phone has the memory; else a session is «Быстрый». */
     private fun exactMode() {
         MacLink.exact = state.phoneMode == "exact" && state.exactReady && state.exactRam
-        if (MacLink.exact && MacLink.phoneSession) loadExact()
+        wantExact(MacLink.exact && MacLink.phoneSession)
     }
 
-    /** 3.5 GB of memory, only while a session runs. */
-    private fun loadExact() = thread(name = "gemma-load") {
-        if (!GemmaMt.load(app)) main.post {
+    /** 3.5 GB of memory, only while a session in «Точный» runs. */
+    private fun wantExact(on: Boolean) = exactLoader.execute {
+        if (!GemmaMt.want(app, on)) main.post {
             state.note = tr(R.string.exact_failed, GemmaMt.error)
             changed()
         }
@@ -316,7 +337,7 @@ class Core(private val app: Application) : AppActions {
                 // a running session stays where it began
                 prefs.edit().putString(name, value).apply(); state.place = value
                 MacLink.onPhone = value == "phone"
-                if (value == "phone") readyPhone() else if (!MacLink.phoneSession) thread(name = "phone-unload") { PhoneModels.unload() }
+                if (value == "phone") readyPhone() else if (!MacLink.phoneSession) thread(name = "phone-unload") { PhoneModels.unload { !MacLink.phoneSession } }
             }
             // at once, also in a session: the next phrases get their last text from the other translator
             "phone_mode" -> { prefs.edit().putString(name, value).apply(); state.phoneMode = value; exactMode() }
@@ -771,7 +792,7 @@ class Core(private val app: Application) : AppActions {
         val sound = recorder
         recorder = null
         state.recording = false
-        thread(name = "gemma-free") { if (session == null) GemmaMt.unload() }
+        wantExact(false)
         MacLink.chooseOtherGender(MacLink.NEW_CALL_GENDER)   // the next call starts afresh; this one keeps its gender in history
         changed()
         thread(name = "session-stop") {
@@ -1003,6 +1024,7 @@ class Core(private val app: Application) : AppActions {
         val PREF_KNOBS = setOf("me_chosen")
         /** After so many phrases in a row without the Mac's voice the phone's voice reads the rest of the call. */
         const val MAC_VOICE_MISSES = 2
+        const val IDLE_MS = 5 * 60_000L
         /** How loud the other side through the app is while the voice reads. */
         const val RELAY_DUCK = 0.2f   // 0.3 until 0.53.5
         fun clock(seconds: Double): String {

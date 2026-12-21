@@ -65,10 +65,13 @@ android {
         }
     }
 
+    // -Pbench: the tests on a phone (SessionBench) measure the release build, not the slower debug one
+    if (project.hasProperty("bench")) testBuildType = "release"
+
     buildTypes {
         release {
             // R8 shrinking without renaming (0.19.1.6)
-            isMinifyEnabled = true
+            isMinifyEnabled = !project.hasProperty("bench")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName(if (project.hasProperty("debugSigned")) "debug" else "release")
         }

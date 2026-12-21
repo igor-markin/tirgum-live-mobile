@@ -30,7 +30,7 @@ class PhoneReplayTest {
         // the app in front, as in a call: without it Android gives the process fewer and slower cores
         context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(MainActivity.EXTRA_SCREEN, "live"))
         val store = ModelStore(context)
-        for (p in LangPacks.LIVE) if (!store.isReady(p)) store.download(p) { _, _ -> }
+        assumeTrue("the standard pack is not downloaded", LangPacks.LIVE.all(store::isReady))
         val t0 = SystemClock.elapsedRealtime()
         val models = checkNotNull(PhoneModels.get(context)) { PhoneModels.error }
         val loadMs = SystemClock.elapsedRealtime() - t0
@@ -46,7 +46,7 @@ class PhoneReplayTest {
         val finals = CopyOnWriteArrayList<JSONObject>()
         val genders = JSONArray()
         var drafts = 0
-        val engine = PhoneEngine(models, call, object : PhoneEngine.Out {
+        val engine = PhoneEngine(models, call, out = object : PhoneEngine.Out {
             override fun partial(he: String, ru: String) { if (ru.isNotEmpty()) drafts++ }
             override fun draft(id: Int, he: String, ru: String) {}
             override fun settled(id: Int) {}
