@@ -109,6 +109,7 @@ fun TirgumApp(state: AppState, actions: AppActions, start: String = "home") {
                 top == "settings" -> SettingsScreen(state, actions, ::go, ::back)
                 top.startsWith("settings/") -> SettingsPage(state, actions, top.removePrefix("settings/"), ::go, ::back)
                 top == "packs" -> PacksScreen(state, actions, ::back)
+                top == "about" -> AboutScreen(state, ::back)
                 top == "report" -> ReportScreen(state, actions, ::back)
                 top == "setup" -> SetupScreen(state, actions, ::back)
                 top == "debug" -> DebugScreen(state, actions, ::back)
@@ -274,6 +275,7 @@ fun SettingsScreen(state: AppState, actions: AppActions, go: (String) -> Unit, b
             SectionRow(Icons.Lock, tr(R.string.setup_row), tr(R.string.setup_row_hint)) { go("setup") }
             if (state.macMode) SectionRow(Icons.Translate, "Где переводить", if (state.place == "phone") "📱 На телефоне" else "💻 На Маке") { go("mac") }
             if (state.macMode) SectionRow(Icons.Gear, "Для отладки", "Связь с Маком, память, меню звонка") { go("debug") }
+            SectionRow(Icons.Doc, stringResource(R.string.about_title), stringResource(R.string.about_hint)) { go("about") }
             T(tr(R.string.version_line, state.version), 12.sp, p.muted, modifier = Modifier.padding(16.dp))
         }
     }

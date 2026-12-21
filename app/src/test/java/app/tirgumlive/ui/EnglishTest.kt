@@ -43,7 +43,7 @@ class EnglishTest {
             blank().apply { lastCall = talk.id },
             blank().apply { record = true; recording = true; sounds[talk.id] = 2_100_000_000L; session = SessionUi("mic", "Microphone", 0L) },
         )
-        val routes = listOf("home", "live", "menu", "packs", "history", "call:${talk.id}", "settings", "settings/calls", "settings/translation", "settings/log", "setup", "report")
+        val routes = listOf("home", "live", "menu", "packs", "history", "call:${talk.id}", "settings", "settings/calls", "settings/translation", "settings/log", "setup", "report", "about")
         var now by mutableStateOf(states[0] to routes[0])
         rule.setContent { androidx.compose.runtime.key(now) { TirgumApp(now.first, object : AppActions { override fun ruVoices() = listOf("a", "b") }, now.second) } }
         val left = sortedSetOf<String>()

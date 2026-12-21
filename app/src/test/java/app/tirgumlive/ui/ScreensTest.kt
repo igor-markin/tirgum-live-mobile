@@ -482,6 +482,13 @@ class ScreensTest {
         val y = listOf("Сохранить", "Отправить", "Очистить").map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }
         assertEquals(1, y.distinct().size)
     }
+    @Test fun about() {
+        shot("about", ready(), "about")
+        rule.onNodeWithText("Ищу работу AI Engineer — пишите").assertExists()
+        rule.onNodeWithText("igor.markin.se@gmail.com").assertExists()
+    }
+    @Test fun aboutXl() = shot("about-xl", ready(), "about", dark = true, font = 2f)
+
     /** Recording is asked about before it is on; what it takes is in words, a warning over 2 GB. */
     @Test fun historyRecordings() {
         var set = ""
