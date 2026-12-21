@@ -186,6 +186,7 @@ fun MacScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back: 
                     }
                 }
                 T("На звонке перевод включают кнопки «Ответить с Тиргум» и «Перевести» поверх звонилки.", 13.sp, p.muted, line = 18.sp)
+                ListenPicker(state, actions)
                 if (state.place == "mac") Btn("🎚 Звуковая лаборатория", Modifier.fillMaxWidth(), minHeight = 48.dp, container = p.secondaryBox,
                     content = p.onSecondaryBox) { MacLink.setUrl(context, url); go("lab") }
                 OtherGenderPicker(actions)

@@ -21,8 +21,9 @@ translation, no account, no analytics and no crash reporting.
 | --- | --- | --- |
 | The history: transcripts and translations of each call or microphone session | the app's private folder (`files/history`) | every session with text |
 | The journal (events, no audio) | the app's folder (`files/logs`) | always |
+| «Проверить микрофоны»: WAV recordings of each microphone and their levels | the app's folder (`files/mic_check`) | only while the owner records, from «Записать» to «Стоп», 10 minutes at most; kept until «Удалить записи» |
 
-Since 0.46.0 the phone records no sound: the Mac keeps the recordings.
+Since 0.46.0 the phone records no sound of a session: the Mac keeps the recordings.
 
 Nothing is backed up by Android (`allowBackup=false`).
 

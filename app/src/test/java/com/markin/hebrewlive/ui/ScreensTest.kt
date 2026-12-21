@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
@@ -139,6 +140,65 @@ class ScreensTest {
         rule.onNodeWithText("Собеседник говорит:").assertDoesNotExist()
         rule.onNodeWithText("черновик").assertExists()
         rule.onNodeWithText("перевожу").assertDoesNotExist()
+    }
+    /** 0.56.0: the check of each microphone; the back one can be chosen where Android lists it. */
+    @Test fun mics() {
+        val got = mutableListOf<String>()
+        val acts = object : AppActions by actions { override fun setPref(name: String, value: String) { got += "$name=$value" } }
+        val state = ready()
+        val mic = com.markin.hebrewlive.MicCheck.Mic(3, com.markin.hebrewlive.MicCheck.Place.BACK, "№ 3 · адрес «back»")
+        rule.setContent { Frame(false, 1f) { HebrewLiveApp(state, acts, "mics") } }
+        rule.waitForIdle()
+        rule.onNodeWithText("Задний микрофон").assertDoesNotExist()
+        rule.onNodeWithText("Слушать собеседника").performScrollTo().performClick()
+        assertEquals(listOf("listen=away"), got)
+        state.backMic = true
+        com.markin.hebrewlive.MicCheck.mics += mic
+        com.markin.hebrewlive.MicCheck.takes += com.markin.hebrewlive.MicCheck.Take(mic, com.markin.hebrewlive.MicCheck.Mode.RAW, "UNPROCESSED",
+            false, "нижний, у зарядки", com.markin.hebrewlive.MicCheck.Level(-30.0, -52.0), File("x"), seconds = 12.4)
+        rule.waitForIdle()
+        rule.onNodeWithText("Задний микрофон").assertExists()
+        rule.onNodeWithText("⚠ Android не дал выбрать этот микрофон. Писал: нижний, у зарядки").assertExists()
+        rule.onNodeWithText("Длина 0:12 · речь над фоном 22 дБ").assertExists()
+        rule.onAllNodesWithText("⏺ Записать").assertCountEquals(2)          // a line for each mode, one of them recorded
+        rule.onAllNodesWithText("▶ Прослушать").assertCountEquals(1)
+        save("mics")
+        com.markin.hebrewlive.MicCheck.mics.clear(); com.markin.hebrewlive.MicCheck.takes.clear()
+    }
+    /** 0.56.1: a recording is found again by its log line; deleting asks first and takes the files and the log. */
+    @Test fun micRecordings() {
+        val check = com.markin.hebrewlive.MicCheck
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val dir = File(app.getExternalFilesDir(null), "mic_check").apply { mkdirs() }
+        val mic = com.markin.hebrewlive.MicCheck.Mic(3, com.markin.hebrewlive.MicCheck.Place.BACK, "№ 3")
+        val f = File(dir, "a.wav").apply { writeBytes(com.markin.hebrewlive.MicCheck.header(0)) }
+        val t = com.markin.hebrewlive.MicCheck.Take(mic, com.markin.hebrewlive.MicCheck.Mode.USUAL, "VOICE_RECOGNITION", true, "канал 3 из 3",
+            com.markin.hebrewlive.MicCheck.Level(-30.5, -52.0), f, seconds = 7.5)
+        val line = check.write(t, java.util.Date(), "back", "bottom 0:1")
+        assertEquals(t, check.read(line, dir))
+        assertEquals(null, check.read(check.write(t.copy(file = File(dir, "gone.wav")), java.util.Date(), "back", "bottom 0:1"), dir))
+        assertEquals(null, check.read(check.write(t.copy(level = null), java.util.Date(), "back", "bottom 0:1"), dir)!!.level)
+        assertEquals(null, check.read(line.replace("\"routed\"", "\"old\"").replace("\"chosen\":true", "\"chosen\":false"), dir))
+        val all = com.markin.hebrewlive.MicCheck.All(listOf(com.markin.hebrewlive.MicCheck.Channel(1, com.markin.hebrewlive.MicCheck.Level(-30.0, -45.0), f),
+            com.markin.hebrewlive.MicCheck.Channel(2, com.markin.hebrewlive.MicCheck.Level(-30.0, -50.0), f),
+            com.markin.hebrewlive.MicCheck.Channel(3, null, null, "пусто или копия другого канала")), 9.0)
+        val allLine = check.writeAll(all, java.util.Date(), f, "routed" to "bottom")
+        assertEquals(all, check.readAll(allLine, dir)); assertEquals(null, check.readAll(line, dir)); assertEquals(null, check.read(allLine, dir))
+        File(dir, "log.jsonl").writeText(line + "\n" + allLine + "\n")
+        rule.setContent { Frame(false, 1f) { HebrewLiveApp(ready(), actions, "mics") } }
+        rule.waitForIdle()
+        assertEquals(listOf(t), check.takes.toList()); assertEquals(all, check.all)
+        check.mics += mic; rule.waitForIdle()
+        rule.onNodeWithText("Канал 2: 20 дБ ★ больше всех").assertExists()
+        save("mics-all")
+        check.mics.clear()
+        rule.onNodeWithText("Удалить записи (1)").performScrollTo().performClick()
+        rule.onNodeWithText("Оставить").performClick()
+        assertEquals(true, f.exists())
+        rule.onNodeWithText("Удалить записи (1)").performScrollTo().performClick()
+        rule.onNodeWithText("Удалить").performClick()
+        rule.waitForIdle()
+        assertEquals(false, dir.exists()); assertEquals(0, check.takes.size)
     }
     /** 16.12: scrolling up by hand stops following the last phrase; «К последней фразе» brings it back and follows again. */
     @Test fun liveScrollByHand() {

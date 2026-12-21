@@ -23,6 +23,12 @@ screen of the call / microphone ◄── {"t":"partial"} Hebrew heard so far + 
 history                              {"t":"final"} a phrase: Hebrew + Russian (replaces its draft)
 ```
 
+Since 0.56.0 «Микрофон» can ask Android to listen away from the owner («Слушать собеседника») or with the back microphone, and
+«Звуковая лаборатория» → «Проверить микрофоны» records each built-in microphone without processing and as the app records,
+from «Записать» to «Стоп», shows the length and the speech over the background in dB, and says which input Android opened
+(`MicCheck.kt`). «Записать все сразу» records the microphones as the channels of one 48 kHz record, for a fair comparison. Each recording is a WAV in `files/mic_check` with a line in its `log.jsonl`:
+`adb pull /sdcard/Android/data/com.markin.hebrewlive/files/mic_check`.
+
 The app shows text only. It plays nothing into a call and speaks no translation aloud.
 
 ## The Mac link (`MacLink.kt`)
