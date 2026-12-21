@@ -60,18 +60,19 @@ fun ModeSwitch(state: AppState, actions: AppActions, modifier: Modifier = Modifi
 
 /** On the first page: how the phone translates, what the choice means, and the download it still needs. */
 @Composable
-fun PhoneModeCard(state: AppState, actions: AppActions) {
+fun PhoneModeCard(state: AppState, actions: AppActions, go: (String) -> Unit) {
     val p = LocalPalette.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ModeSwitch(state, actions)
+        ModeSwitch(state, actions) { go("packs") }
         T(stringResource(when {
             state.exactOn -> R.string.mode_exact_hint
             !state.exactRam -> R.string.mode_exact_no_ram
             !state.exactReady -> R.string.mode_exact_no_model
             else -> R.string.mode_fast_hint
         }), 13.sp, p.muted, line = 18.sp)
-        state.phoneLine?.let { T(it, 13.sp, p.text, line = 18.sp) }
-        if (!state.phoneReady) Btn(stringResource(if (state.phoneLoading) R.string.stop else R.string.download_fast), Modifier.fillMaxWidth(),
-            minHeight = 48.dp, container = p.secondaryBox, content = p.onSecondaryBox) { actions.phoneModels() }
+        val d = state.download
+        if (d != null) T(downloadLine(d), 13.sp, p.text, line = 18.sp)
+        if (!state.phoneReady || d != null) Btn(stringResource(R.string.packs_open), Modifier.fillMaxWidth(),
+            minHeight = 48.dp, container = p.secondaryBox, content = p.onSecondaryBox) { go("packs") }
     }
 }

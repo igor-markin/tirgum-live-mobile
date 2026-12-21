@@ -16,6 +16,10 @@ The phone does it alone by default, in one of two modes (see [The phone mode](#t
 - 🎯 Accurate: the same drafts, then Gemma 4 E4B (LiteRT-LM, on the CPU) writes the final text of each phrase a few seconds
   later. It needs a phone with 12 GB of memory. A phrase it is late with, or answers badly, keeps Bergamot's text.
 
+The models come as two packs (`Packs.kt`): Standard (Bergamot, 69 MB) and Full (Bergamot and Gemma, 3.56 GB). A download
+uses an unmetered network only, unless the user allows mobile data, checks the free space first, goes on from its place
+after a break, and checks each file's SHA-256.
+
 The Mac mode is hidden in the public build; `-PmacMode=true` builds the app with it.
 
 ```text

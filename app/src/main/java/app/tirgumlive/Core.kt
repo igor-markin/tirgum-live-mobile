@@ -17,6 +17,7 @@ import app.tirgumlive.live.LiveSettings
 import app.tirgumlive.ui.AppActions
 import app.tirgumlive.ui.AppState
 import app.tirgumlive.ui.CardUi
+import app.tirgumlive.ui.DownloadUi
 import app.tirgumlive.ui.MenuItemUi
 import app.tirgumlive.ui.Offer
 import app.tirgumlive.ui.SessionUi
@@ -42,6 +43,9 @@ class Core(private val app: Application) : AppActions {
     private val audio = app.getSystemService(AudioManager::class.java)
     /** The translator of the phone mode, as downloaded (0.55.0). */
     private val models = ModelStore(app)
+    @Volatile private var stopDownload = false
+    private val nets = Nets(app)
+    private val packs = PackDownload(models, nets::unmetered, nets::any, { models.folder.usableSpace }, { stopDownload })
     val calls = CallAudio(app)
     private val ruVoice = RuVoice(app).also { v -> v.start { main.post { state.tick++ } } }.also { it.onSpeaking = ::duck }
     /** The voice from the Mac, in a call too since 0.54.0. */
@@ -110,6 +114,7 @@ class Core(private val app: Application) : AppActions {
     // ---------- readiness ----------
 
     fun refreshAll() {
+        refreshPacks()
         state.micAllowed = app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         state.callLogAllowed = app.checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
         // Android 12 has no such permission: there a switch in the phone's settings decides
@@ -208,6 +213,7 @@ class Core(private val app: Application) : AppActions {
         state.phoneReady = LangPacks.LIVE.all { models.isReady(it) }
         state.exactReady = models.isReady(LangPacks.EXACT)
         state.exactRam = GemmaMt.enoughRam(app)
+        refreshPacks()
         exactMode()
         if (state.place == "phone" && state.phoneReady) thread(name = "phone-models") { PhoneModels.get(app) }
     }
@@ -226,31 +232,52 @@ class Core(private val app: Application) : AppActions {
         }
     }
 
-    override fun phoneModels() {
-        if (state.phoneLoading) { LangPacks.LIVE.forEach { models.cancelled[it.lang] = true }; return }
-        if (state.phoneReady) return
-        state.phoneLoading = true
-        state.phoneLine = "Подключаюсь к серверу Mozilla"
-        Trace.event("phone_download", "bytes" to LangPacks.LIVE.sumOf { it.size })
-        thread(name = "phone-download") {
-            val total = LangPacks.LIVE.sumOf { it.size }
+    fun refreshPacks() {
+        state.standardLeft = packs.left(Pack.STANDARD)
+        state.fullLeft = packs.left(Pack.FULL)
+        state.freeBytes = models.folder.usableSpace
+    }
+
+    override fun downloadPack(pack: Pack, mobile: Boolean) {
+        if (state.download?.running == true || packs.left(pack) == 0L && pack.sets.all { models.isReady(it) }) return
+        stopDownload = false
+        state.download = DownloadUi(pack, pack.size - packs.left(pack), pack.size)
+        Trace.event("pack_download", "pack" to pack.name, "left" to packs.left(pack), "mobile" to mobile)
+        changed()
+        thread(name = "pack-download") {
+            // the processor stays awake with the screen off; the call service keeps the process
+            val lock = app.getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "tirgum:download")
+            lock.acquire(6 * 3_600_000L)
+            var percent = -1L
             val r = runCatching {
-                var before = 0L
-                for (p in LangPacks.LIVE) {
-                    if (!models.isReady(p)) models.download(p) { done, _ ->
-                        val at = before + done
-                        main.post { state.phoneLine = "Скачано ${at / 1_000_000} из ${total / 1_000_000} МБ" }
+                packs.run(pack, mobile, checking = { main.post { state.download = state.download?.copy(checking = true) } }) { done, total ->
+                    main.post {
+                        state.download = DownloadUi(pack, done, total)
+                        if (done * 100 / total != percent) { percent = done * 100 / total; changed() }
                     }
-                    before += p.size
                 }
             }
-            r.exceptionOrNull()?.let { Trace.error("phone_download", it) }
+            runCatching { lock.release() }
+            val problem = r.exceptionOrNull()?.let { it as? PackProblem ?: PackProblem.NoNetwork(it.message ?: it.javaClass.simpleName) }
+            Trace.event("pack_download", "pack" to pack.name, "ok" to r.isSuccess, "problem" to problem?.message)
             main.post {
-                state.phoneLoading = false
-                state.phoneLine = r.exceptionOrNull()?.let { if (it is InterruptedException) "Остановлено" else "Не скачалось: ${it.message}" }
+                state.download = problem?.let { DownloadUi(pack, pack.size - packs.left(pack), pack.size, problem = it) }
+                // the full pack was asked for: its mode is what the user wants
+                if (problem == null && pack == Pack.FULL && GemmaMt.enoughRam(app)) setPref("phone_mode", "exact")
                 readyPhone()
+                changed()
             }
         }
+    }
+
+    override fun stopDownload() { stopDownload = true }
+
+    override fun deleteExact() {
+        if (session != null || state.download?.running == true) return
+        val freed = models.delete(LangPacks.EXACT)
+        Trace.event("pack_delete", "bytes" to freed)
+        setPref("phone_mode", "fast")
+        readyPhone()
     }
 
     /** The Mac reads only while its voice is wanted: it takes the Mac's processor and 0.7 GB of its memory. */

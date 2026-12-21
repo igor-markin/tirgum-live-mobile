@@ -129,7 +129,7 @@ fun MacPartial(modifier: Modifier = Modifier, big: Boolean = false) {
 
 /** Where the next session is heard and translated (0.55.0, T-790), and the download the phone mode needs. */
 @Composable
-private fun PlacePicker(state: AppState, actions: AppActions) {
+private fun PlacePicker(state: AppState, actions: AppActions, go: (String) -> Unit) {
     val p = LocalPalette.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         T("Где переводить", 12.sp, p.muted, FontWeight.Medium)
@@ -150,9 +150,8 @@ private fun PlacePicker(state: AppState, actions: AppActions) {
         }
         if (state.place == "phone") {
             T("Проба: без Мака и без интернета. Распознаёт и переводит проще, чем Мак. Если это не иврит, так и напишет.", 13.sp, p.muted, line = 18.sp)
-            state.phoneLine?.let { T(it, 13.sp, p.text, line = 18.sp) }
-            if (!state.phoneReady) Btn(if (state.phoneLoading) "Остановить" else "⬇ Скачать переводчик (69 МБ)", Modifier.fillMaxWidth(), minHeight = 48.dp,
-                container = p.secondaryBox, content = p.onSecondaryBox) { actions.phoneModels() }
+            if (!state.phoneReady) Btn("Скачать переводчик", Modifier.fillMaxWidth(), minHeight = 48.dp,
+                container = p.secondaryBox, content = p.onSecondaryBox) { go("packs") }
         }
     }
 }
@@ -174,7 +173,7 @@ fun MacScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back: 
             MacStatus()
             val s = state.session
             if (s == null) {
-                PlacePicker(state, actions)
+                PlacePicker(state, actions, go)
                 if (state.place == "mac") OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { T("Адрес Мака (wss://…/ws)", 12.sp, p.muted) })
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
