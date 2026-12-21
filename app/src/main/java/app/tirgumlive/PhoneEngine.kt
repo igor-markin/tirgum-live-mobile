@@ -240,11 +240,11 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         if (!c.notHebrew && MadeUp.onlyThanks(he)) {
             val (a, b) = c.span()
             val sound = loudness.of(a, b + .3)
-            if (MadeUp.thanks(he, sound, c.logProb())) {
-                if (done.add(c.id)) {
-                    trace("made_up", mapOf("card" to c.id, "he" to he, "over_db" to sound!!.over, "voiced_s" to sound.voiced, "log_prob" to c.logProb()))
-                    out.settled(c.id)
-                }
+            val drop = MadeUp.thanks(he, sound, c.logProb())
+            if (c.id !in done && (c.settled || drop)) trace("thanks", mapOf("card" to c.id, "he" to he, "dropped" to drop, "over_db" to sound?.over, "voiced_s" to sound?.voiced,
+                "log_prob" to c.logProb(), "from" to a, "to" to b))
+            if (drop) {
+                if (done.add(c.id)) out.settled(c.id)
                 return open()
             }
         }

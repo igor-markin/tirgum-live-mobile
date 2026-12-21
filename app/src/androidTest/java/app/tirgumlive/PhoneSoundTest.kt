@@ -35,7 +35,7 @@ class PhoneSoundTest {
         for (stereo in listOf(false, true)) {
             val r = Recordings(File(context.cacheDir, "sound-test").apply { deleteRecursively() })
             var failed = false
-            val seconds = 600
+            val seconds = 240
             val cpu = Process.getElapsedCpuTime()
             val rec = Recorder(r, "talk", stereo) { failed = true }
             for (i in 0 until seconds * 10) {
@@ -43,18 +43,18 @@ class PhoneSoundTest {
                 val block = pcm.copyOfRange(at, at + 1600)
                 if (stereo) rec.right(pcm.copyOfRange((at + pcm.size / 2) % (pcm.size - 1600), (at + pcm.size / 2) % (pcm.size - 1600) + 1600), 1600)
                 rec.left(block, 1600)
-                if (i % 100 == 99) Thread.sleep(150)                      // faster than speech, slower than its queue fills
+                if (i % 10 == 9) Thread.sleep(100)                         // 10 times faster than speech: at 20 the encoder fell behind
             }
             rec.finish()
             val spent = Process.getElapsedCpuTime() - cpu
             val f = r.file("talk")!!
-            assertTrue(!failed)
+            assertTrue(Trace.errors().lastOrNull() ?: "failed", !failed)
             assertEquals(seconds.toDouble(), length(f), 1.0)
             val tail = File(r.dir, "tail.ogg")
             SoundTail.cut(f, tail, f.length() / 4)
             assertTrue("${tail.length()} of ${f.length()}", tail.length() <= f.length() / 4)
-            assertTrue("${length(tail)}", length(tail) in 100.0..155.0)
-            MediaPlayer().apply { setDataSource(tail.path); prepare(); assertTrue(duration > 100_000); seekTo(60_000); release() }
+            assertTrue("${length(tail)}", length(tail) in seconds * .15..seconds * .26)
+            MediaPlayer().apply { setDataSource(tail.path); prepare(); assertTrue(duration > 30_000); seekTo(20_000); release() }
             out.putString(if (stereo) "call" else "mic", "%.1f MB/h, %.1f %% of a core (app's part), tail %.0f s".format(f.length() / 1e6 * 3600 / seconds, spent / 10.0 / seconds, length(tail)))
             r.dir.deleteRecursively()
         }

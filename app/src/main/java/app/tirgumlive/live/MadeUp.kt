@@ -50,8 +50,9 @@ class Loudness {
 /**
  * «תודה רבה» that nobody said. The recognizer makes it up where there is no speech (21.12): once in 10 s of digital silence, and 18
  * of the 32 phrases it wrote in 5 minutes of an empty hall's hum. A phrase of nothing but thanks is dropped when its sound hardly
- * rises over the room, or rises a little, is shorter than a word and the recognizer doubts it. On that hum 17 of 18 go; thanks
- * said 15 dB over it all stay, at 10 dB 21 of 23. Other quiet phrases stay: a far speaker's real ones look the same.
+ * rises over the room, or rises a little, is shorter than a word and the recognizer doubts it. On the Pixel 12 of the 13 on that hum
+ * go and the one real «תודה» of a 10-minute talk stays; synthetic thanks 15 dB over the hum all stay, at 10 dB 21 of 23. Other
+ * quiet phrases stay: a far speaker's real ones look the same.
  * The server has the same check with a second hearing (invented.py).
  */
 object MadeUp {
@@ -65,5 +66,5 @@ object MadeUp {
 
     /** [logProb]: how sure the recognizer is ([Card.logProb]); 0: not known. */
     fun thanks(he: String, sound: Loudness.Of?, logProb: Double = 0.0): Boolean =
-        sound != null && onlyThanks(he) && (sound.over < 8 || sound.over < 11 && sound.voiced < .35 && logProb < -1.2)
+        sound != null && onlyThanks(he) && (sound.over < 8 || sound.over < 11 && sound.voiced < .45 && logProb < -1.2)
 }
