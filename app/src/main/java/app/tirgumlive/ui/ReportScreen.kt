@@ -38,14 +38,20 @@ fun ReportScreen(state: AppState, actions: AppActions, back: () -> Unit) {
     val report = remember { actions.report() }
     var what by rememberSaveable { mutableStateOf("") }
     var phrases by rememberSaveable { mutableStateOf(true) }
-    val letter = report.text(what, phrases)
+    // people's voices: never ticked by itself
+    var sound by rememberSaveable { mutableStateOf(false) }
+    val letter = report.text(what, phrases, sound)
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
         Header(stringResource(R.string.report_title), back = back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(what, { what = it }, Modifier.fillMaxWidth(), minLines = 3, label = { T(stringResource(R.string.report_what), 14.sp, p.muted) })
             Tick(stringResource(R.string.report_with_text), if (report.phrases.isEmpty()) stringResource(R.string.report_text_none) else null,
                 phrases && report.phrases.isNotEmpty(), report.phrases.isNotEmpty()) { phrases = it }
-            Tick(stringResource(R.string.report_with_audio), stringResource(R.string.report_audio_none), checked = false, enabled = false) {}
+            Tick(stringResource(R.string.report_with_audio), when {
+                report.going -> stringResource(R.string.report_audio_going)
+                report.sound == null -> stringResource(R.string.report_audio_none)
+                else -> stringResource(R.string.report_audio_size, "%.1f".format(report.sound / 1e6))
+            }, sound && report.sound != null, report.sound != null) { sound = it }
             BoxCard {
                 T(stringResource(R.string.report_check), 16.sp, weight = FontWeight.Medium, line = 22.sp)
                 T(stringResource(R.string.report_to, app.tirgumlive.Report.TO), 14.sp, p.muted, line = 20.sp)
@@ -55,7 +61,7 @@ fun ReportScreen(state: AppState, actions: AppActions, back: () -> Unit) {
         }
         Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             state.note?.let { Notice(it) }
-            Btn(stringResource(R.string.report_open_mail), Modifier.fillMaxWidth()) { actions.openMail(letter) }
+            Btn(stringResource(R.string.report_open_mail), Modifier.fillMaxWidth()) { actions.openMail(letter, sound) }
         }
     }
 }

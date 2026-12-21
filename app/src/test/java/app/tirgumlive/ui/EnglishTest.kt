@@ -41,6 +41,7 @@ class EnglishTest {
             blank().apply { session = SessionUi("mic", "Microphone", 0L); cards += CardUi(1, listOf("שלום"), 1, "Hi") },
             blank().apply { session = SessionUi("call", "Call", 0L); cards += CardUi(1, listOf("שלום"), 1, "Hi"); menu += MenuItemUi('1', "", "", true) },
             blank().apply { lastCall = talk.id },
+            blank().apply { record = true; recording = true; sounds[talk.id] = 2_100_000_000L; session = SessionUi("mic", "Microphone", 0L) },
         )
         val routes = listOf("home", "live", "menu", "packs", "history", "call:${talk.id}", "settings", "settings/calls", "settings/translation", "settings/log", "setup", "report")
         var now by mutableStateOf(states[0] to routes[0])

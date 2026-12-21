@@ -18,9 +18,12 @@ data class Report(
     val phrases: List<Pair<String, String>> = emptyList(),
     val memory: String = "",
     val errors: List<String> = emptyList(),
+    /** The bytes of that session's sound file; null: it was not recorded, or the session still goes on ([going]). */
+    val sound: Long? = null,
+    val going: Boolean = false,
 ) {
     /** The letter's text, exactly as the screen shows it. */
-    fun text(what: String, withPhrases: Boolean): String = buildString {
+    fun text(what: String, withPhrases: Boolean, withSound: Boolean = false): String = buildString {
         appendLine(what.trim().ifEmpty { tr(R.string.report_no_words) })
         appendLine()
         appendLine(tr(R.string.report_version, version))
@@ -32,6 +35,7 @@ data class Report(
         appendLine(tr(R.string.report_memory, memory))
         appendLine(if (errors.isEmpty()) tr(R.string.report_no_errors) else tr(R.string.report_errors, errors.size))
         errors.takeLast(MAX_ERRORS).forEach { appendLine("· $it") }
+        if (withSound && sound != null) appendLine(tr(R.string.report_sound, "%.1f".format(sound / 1e6)))
         if (withPhrases && phrases.isNotEmpty()) {
             appendLine()
             appendLine(tr(R.string.report_phrases))
@@ -49,8 +53,9 @@ data class Report(
         const val MAX_ERRORS = 10
 
         /** Opens the letter in a mail app: the selector keeps every other app out of the choice. */
-        fun mail(subject: String, text: String): Intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
+        fun mail(subject: String, text: String, sound: Uri? = null, mime: String? = null): Intent = Intent(Intent.ACTION_SEND).apply {
+            type = mime ?: "text/plain"
+            if (sound != null) { putExtra(Intent.EXTRA_STREAM, sound); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             putExtra(Intent.EXTRA_EMAIL, arrayOf(TO))
             putExtra(Intent.EXTRA_SUBJECT, subject)
             putExtra(Intent.EXTRA_TEXT, text)

@@ -289,6 +289,25 @@ object Trace {
         system("log_cleared")
     }
 
+    /** A copy of a talk's sound in Recordings/Tirgum. */
+    fun copySound(f: File, name: String, mime: String): Uri {
+        val values = ContentValues().apply {
+            put(MediaStore.Audio.Media.DISPLAY_NAME, name)
+            put(MediaStore.Audio.Media.MIME_TYPE, mime)
+            put(MediaStore.Audio.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_RECORDINGS + "/" + LOG_FOLDER)
+            put(MediaStore.Audio.Media.IS_PENDING, 1)
+        }
+        val resolver = app.contentResolver
+        val uri = resolver.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values) ?: throw IllegalStateException("Recordings")
+        try {
+            resolver.openOutputStream(uri)!!.use { out -> f.inputStream().use { it.copyTo(out) } }
+        } catch (e: Throwable) {
+            resolver.delete(uri, null, null); throw e
+        }
+        resolver.update(uri, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null)
+        return uri
+    }
+
     /** A file in Downloads with these bytes, as the owner shares a call's text or subtitles. */
     fun download(name: String, mime: String, bytes: ByteArray): Uri {
         val values = ContentValues().apply {
