@@ -1,6 +1,7 @@
 package app.tirgumlive
 
 import android.Manifest
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -14,6 +15,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import app.tirgumlive.adb.PairingService
+import app.tirgumlive.adb.PhoneSettings
 import app.tirgumlive.ui.AppActions
 import app.tirgumlive.ui.TirgumApp
 
@@ -58,29 +60,16 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun pairCallAccess() {
-            if (!core.state.notificationsAllowed) {
-                // the code is typed into a notification: without them there is nowhere to type it
-                requestNotifications()
-                core.state.note = tr(R.string.pair_needs_notifications)
-                return
-            }
             runCatching { PairingService.start(this@MainActivity) }
                 .onFailure { core.state.note = tr(R.string.pair_not_started, it.message.orEmpty()) }
-            openWirelessDebugging()
+            PhoneSettings.wirelessPages(this@MainActivity).firstOrNull { runCatching { startActivity(it) }.isSuccess }
+                .also { Trace.event("pair_guide", "opened" to (it?.action ?: "nothing")) }
         }
 
-        override fun openWirelessDebugging() {
-            // the Wireless debugging page itself where Settings allows it, else the developer options
-            val direct = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).apply {
-                putExtra(":settings:fragment_args_key", "toggle_adb_wireless")
-                putExtra(":settings:show_fragment_args", Bundle().apply { putString(":settings:fragment_args_key", "toggle_adb_wireless") })
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            val on = Settings.Global.getInt(contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 1) != 0
-            if (!on || runCatching { startActivity(direct) }.isFailure) {
-                core.state.note = tr(R.string.dev_options_off)
-                runCatching { startActivity(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)) }
-            }
+        override fun openWifi() { runCatching { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) } }
+        override fun openAboutPhone() {
+            runCatching { startActivity(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)) }
+                .onFailure { runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) } }
         }
 
         override fun toDialer() {
@@ -126,6 +115,7 @@ class MainActivity : ComponentActivity() {
         core.listeners += language
         val start = when {
             intent?.getStringExtra(EXTRA_SCREEN) == "live" -> "live"
+            intent?.getStringExtra(EXTRA_SCREEN) == "pair" -> "pair"
             // the first run: nothing works before a pack is here
             core.state.place == "phone" && !core.state.phoneReady -> "packs"
             !core.setupWasDone && !core.state.ready -> "setup"
@@ -144,6 +134,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         core.refreshAll()
         core.activityVisible = true
+        core.tryCallSound()
         keepScreen()
     }
 
@@ -169,5 +160,10 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_SCREEN = "screen"
+
+        /** Opens the app on a screen, from a notification. */
+        fun open(context: Context, screen: String): PendingIntent = PendingIntent.getActivity(context, screen.hashCode(),
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(EXTRA_SCREEN, screen),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 }

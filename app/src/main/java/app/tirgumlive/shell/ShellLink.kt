@@ -67,6 +67,10 @@ object ShellLink {
     fun canSwitchWireless(context: Context): Boolean = !switchRefused &&
         context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
+    /** Paired, not running, and the app cannot bring it back alone: the user has to switch Wireless debugging on. */
+    fun needsUser(context: Context): Boolean = state(context) == State.OFF && !wirelessOn(context) &&
+        (!canSwitchWireless(context) || failures > 0) && SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime() > HANDOVER_MS
+
     /** False also when Android does not let the app read it. */
     fun wirelessOn(context: Context): Boolean =
         runCatching { Settings.Global.getInt(context.contentResolver, ADB_WIFI, 0) == 1 }.getOrDefault(false)

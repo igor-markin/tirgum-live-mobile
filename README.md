@@ -101,7 +101,9 @@ delays, the processor by threads, the memory and the frames. How to run it is in
 During a call Android silences the microphone of every ordinary app, so the app cannot hear the call by itself. The
 shell user may, so the app starts a process of its own as the shell user. No other app and no computer are needed:
 
-1. `PairingService` pairs the app with Wireless debugging once: the user types the six digits into its notification.
+1. `CallGuideScreen` leads the user through it, one screen a step. The step is read off the phone (Wi-Fi, developer options,
+   the pairing window), not remembered, and the names of the settings come from the phone's own Settings app.
+   `PairingService` pairs the app with Wireless debugging once: the user types the six digits into its notification.
 2. `ShellLink` finds the Wireless debugging port on this phone (mDNS), connects with the app's own adb client (`adb/`)
    and starts `ShellMain` from the app's APK with `app_process`, as the shell user (uid 2000).
 3. `ShellMain` hands the `ICallAudio` binder of `CallAudioService` to the app through `ShellProvider`, which takes it only
@@ -120,7 +122,8 @@ Further details:
 - After an app update the running process starts the new version's one; Wireless debugging is not needed.
 - The process lives until the phone restarts, also with Wireless debugging off. After a restart it has to be started
   again: by itself where Android lets the app switch Wireless debugging on (the first start grants
-  `WRITE_SECURE_SETTINGS`), by the user on Android 17, which refuses that.
+  `WRITE_SECURE_SETTINGS`), by the user on Android 17, which refuses that: a notification opens the guide, and
+  `PairingService` starts the process as soon as Wireless debugging is on, with no code.
 - Every connect and disconnect goes to the journal as `shell_link`.
 
 ## Install, privacy, licences

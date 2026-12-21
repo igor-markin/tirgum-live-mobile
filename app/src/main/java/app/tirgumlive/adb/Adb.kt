@@ -134,14 +134,16 @@ object Adb {
      * phone count (adbd advertises with the phone's own addresses); on a shared Wi-Fi another phone's Wireless
      * debugging can show up too, so a service is taken only if its address is one of ours.
      */
-    class Watcher(private val nsd: NsdManager, private val type: String, private val onFound: (InetAddress, Int) -> Unit) {
+    class Watcher(private val nsd: NsdManager, private val type: String, private val onLost: () -> Unit = {}, private val onFound: (InetAddress, Int) -> Unit) {
         @Volatile private var running = false
+        /** The name of this phone's service, once found: only its end counts. */
+        @Volatile private var mine: String? = null
         private val listener = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(serviceType: String) {}
             override fun onDiscoveryStopped(serviceType: String) {}
             override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) { Log.w(TAG, "discovery $type failed: $errorCode") }
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
-            override fun onServiceLost(info: NsdServiceInfo) {}
+            override fun onServiceLost(info: NsdServiceInfo) { if (running && info.serviceName == mine) { mine = null; onLost() } }
             override fun onServiceFound(info: NsdServiceInfo) {
                 if (running) resolve(info)
             }
@@ -167,7 +169,7 @@ object Adb {
                     override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) {}
                     override fun onServiceUpdated(s: NsdServiceInfo) {
                         runCatching { nsd.unregisterServiceInfoCallback(this) }
-                        report(s.hostAddresses, s.port)
+                        report(s.serviceName, s.hostAddresses, s.port)
                     }
                     override fun onServiceLost() {}
                     override fun onServiceInfoCallbackUnregistered() {}
@@ -176,19 +178,20 @@ object Adb {
             } else {
                 nsd.resolveService(info, object : NsdManager.ResolveListener {
                     override fun onResolveFailed(s: NsdServiceInfo, errorCode: Int) {}
-                    override fun onServiceResolved(s: NsdServiceInfo) = report(listOfNotNull(s.host), s.port)
+                    override fun onServiceResolved(s: NsdServiceInfo) = report(s.serviceName, listOfNotNull(s.host), s.port)
                 })
             }
         }
 
-        private fun report(addresses: List<InetAddress>, port: Int) {
+        private fun report(name: String?, addresses: List<InetAddress>, port: Int) {
             if (!running || port <= 0) return
-            val mine = ownAddresses()
-            val host = addresses.firstOrNull { it in mine } ?: addresses.firstOrNull { it.isLoopbackAddress }
+            val own = ownAddresses()
+            val host = addresses.firstOrNull { it in own } ?: addresses.firstOrNull { it.isLoopbackAddress }
             if (host == null) {
                 Log.i(TAG, "$type at $addresses:$port is not this phone")
                 return
             }
+            mine = name
             onFound(host, port)
         }
 
