@@ -1027,8 +1027,14 @@ class Core(private val app: Application) : AppActions {
 
     override fun openMail(text: String, withSound: Boolean) {
         val sound = if (withSound) history.all().maxByOrNull { it.startMs }?.let { recordings.file(it.id) } else null
-        val letter = Report.mail(tr(R.string.report_subject, BuildConfig.VERSION_NAME), text, sound?.let(::shared), sound?.let(Recordings::mime))
-        runCatching { mail?.invoke(letter) }.onFailure { state.note = tr(R.string.report_no_mail, Report.TO) }
+        val none = tr(R.string.report_no_mail, Report.TO)
+        runCatching {
+            mail?.invoke(Report.mail(tr(R.string.report_subject, BuildConfig.VERSION_NAME), text, sound?.let(::shared), sound?.let(Recordings::mime), Report.mailApps(app)))
+        }.onSuccess { if (state.note == none) state.note = null }.onFailure {
+            Trace.event("report_mail", "error" to it.javaClass.simpleName)
+            state.note = none
+            main.postDelayed({ if (state.note == none) state.note = null }, 10_000) // or it stays over the next talk
+        }
     }
 
     override fun armTest() {

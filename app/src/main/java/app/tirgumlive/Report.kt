@@ -1,5 +1,8 @@
 package app.tirgumlive
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 
@@ -52,14 +55,35 @@ data class Report(
         const val MAX_CHARS = 100_000
         const val MAX_ERRORS = 10
 
-        /** Opens the letter in a mail app: the selector keeps every other app out of the choice. */
-        fun mail(subject: String, text: String, sound: Uri? = null, mime: String? = null): Intent = Intent(Intent.ACTION_SEND).apply {
-            type = mime ?: "text/plain"
-            if (sound != null) { putExtra(Intent.EXTRA_STREAM, sound); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            putExtra(Intent.EXTRA_EMAIL, arrayOf(TO))
-            putExtra(Intent.EXTRA_SUBJECT, subject)
-            putExtra(Intent.EXTRA_TEXT, text)
-            selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+        /**
+         * The letter for a mail app. Without the sound it is a mailto: letter, which only mail apps take. A file needs
+         * ACTION_SEND, which every messenger takes too, so it goes to one of [mailApps]: with none it cannot be sent.
+         * (ACTION_SEND with a mailto: selector finds no app on Android 17: the type of the letter joins the selector.)
+         */
+        fun mail(subject: String, text: String, sound: Uri? = null, mime: String? = null, mailApps: List<String> = emptyList()): Intent {
+            fun Intent.letter() = apply {
+                putExtra(Intent.EXTRA_EMAIL, arrayOf(TO))
+                putExtra(Intent.EXTRA_SUBJECT, subject)
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            if (sound == null) return Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$TO")).letter()
+            if (mailApps.isEmpty()) throw ActivityNotFoundException("no mail app")
+            val each = mailApps.map { app ->
+                Intent(Intent.ACTION_SEND).letter().apply {
+                    type = mime ?: "application/octet-stream"
+                    putExtra(Intent.EXTRA_STREAM, sound)
+                    clipData = ClipData.newRawUri(null, sound)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    setPackage(app)
+                }
+            }
+            if (each.size == 1) return each[0]
+            return Intent.createChooser(each[0], null).putExtra(Intent.EXTRA_INITIAL_INTENTS, each.drop(1).toTypedArray())
         }
+
+        /** The apps that take a mailto: letter (the manifest's queries let the app see them). */
+        fun mailApps(context: Context): List<String> = context.packageManager
+            .queryIntentActivities(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")), 0)
+            .map { it.activityInfo.packageName }.distinct()
     }
 }

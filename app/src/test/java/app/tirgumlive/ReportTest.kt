@@ -5,6 +5,8 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -37,7 +39,7 @@ class ReportTest {
         assertFalse("Звук сеанса" in with.text("", true))
         assertTrue("Звук сеанса: приложен, 11,0 МБ" in with.text("", true, withSound = true))
         assertFalse(Report.mail("s", "t").hasExtra(Intent.EXTRA_STREAM))
-        val i = Report.mail("s", "t", android.net.Uri.parse("content://x/1"), "audio/ogg")
+        val i = Report.mail("s", "t", android.net.Uri.parse("content://x/1"), "audio/ogg", listOf("mail.app"))
         assertEquals("audio/ogg", i.type)
         assertTrue(i.hasExtra(Intent.EXTRA_STREAM) && i.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
     }
@@ -53,8 +55,19 @@ class ReportTest {
 
     @Test fun onlyMailAppsAreAsked() {
         val i = Report.mail("s", "t")
-        assertEquals(Intent.ACTION_SEND, i.action)
-        assertArrayEquals(arrayOf("igor.markin.se@gmail.com"), i.getStringArrayExtra(Intent.EXTRA_EMAIL))
-        assertEquals("mailto", i.selector!!.data!!.scheme)
+        assertEquals(Intent.ACTION_SENDTO, i.action)
+        assertEquals("mailto:igor.markin.se@gmail.com", i.dataString)
+        assertNull(i.type)
+        assertNull(i.selector)
+        assertEquals("t", i.getStringExtra(Intent.EXTRA_TEXT))
+    }
+
+    @Test fun soundGoesToMailAppsOnly() {
+        val uri = android.net.Uri.parse("content://x/1")
+        assertThrows(android.content.ActivityNotFoundException::class.java) { Report.mail("s", "t", uri, "audio/ogg") }
+        assertEquals("a.mail", Report.mail("s", "t", uri, "audio/ogg", listOf("a.mail")).`package`)
+        val two = Report.mail("s", "t", uri, "audio/ogg", listOf("a.mail", "b.mail"))
+        assertEquals(Intent.ACTION_CHOOSER, two.action)
+        assertEquals(listOf("b.mail"), two.getParcelableArrayExtra(Intent.EXTRA_INITIAL_INTENTS)!!.map { (it as Intent).`package` })
     }
 }
