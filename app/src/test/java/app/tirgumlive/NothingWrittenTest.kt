@@ -43,7 +43,7 @@ class NothingWrittenTest {
         Trace.clear()
         Trace.error("test", IllegalStateException("boom"))
         assertTrue(Trace.dir.list().orEmpty().isEmpty())
-        assertTrue(Trace.errors().single { " test: " in it }.endsWith("java.lang.IllegalStateException: boom"))
+        assertTrue(Trace.errors().single { " test: " in it }.lines()[0].endsWith("java.lang.IllegalStateException: boom"))
         Trace.writing = true
         assertTrue(Trace.file!!.readText().contains("boom"))
         Trace.writing = false
@@ -55,6 +55,7 @@ class NothingWrittenTest {
     /** The whole app, as installed: no switch is on, no folder of talks, no notification waiting for calls. */
     @Test @Config(application = App::class) fun aNewInstallKeepsNothing() {
         val app = ApplicationProvider.getApplicationContext<App>()
+        assertEquals("fast", App.core.state.phoneMode)
         assertFalse(App.core.state.keepTalks || App.core.state.journal || Trace.writing)
         assertFalse(File(app.filesDir, "history").exists())
         assertNull(Shadows.shadowOf(app).nextStartedService)

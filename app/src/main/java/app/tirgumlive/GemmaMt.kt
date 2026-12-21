@@ -60,7 +60,7 @@ object GemmaMt : PhraseModel {
                 speculativeDecodingConfig = SpeculativeDecodingConfig(SpeculativeDecodingMode.OFF)))
             try { e.initialize() } catch (x: Throwable) { runCatching { e.close() }; throw x }
             engine = e; loaded = true; error = ""
-        }.onSuccess { Trace.event("gemma", "load_ms" to SystemClock.elapsedRealtime() - t0) }
+        }.onSuccess { SessionStats.loads["gemma"] = SystemClock.elapsedRealtime() - t0; Trace.event("gemma", "load_ms" to SystemClock.elapsedRealtime() - t0) }
             .onFailure { error = it.message ?: it.javaClass.simpleName; Trace.error("gemma", it) }.isSuccess
     }
 

@@ -366,8 +366,6 @@ class Core(private val app: Application) : AppActions {
             Trace.event("pack_download", "pack" to pack.name, "ok" to r.isSuccess, "problem" to problem?.message)
             main.post {
                 state.download = problem?.let { DownloadUi(pack, pack.size - packs.left(pack), pack.size, problem = it) }
-                // the full pack was asked for: its mode is what the user wants
-                if (problem == null && pack == Pack.FULL && GemmaMt.enoughRam(app)) setPref("phone_mode", "exact")
                 readyPhone()
                 changed()
                 CallService.update(app)
@@ -607,6 +605,7 @@ class Core(private val app: Application) : AppActions {
         state.cards.clear()
         state.menu.clear()
         state.elapsed = 0
+        SessionStats.begin()
         state.session = SessionUi(kind, if (kind == "call") tr(R.string.call) else tr(R.string.microphone), s.startMs)
         if (state.testArmed && kind == "call") Trace.event("test_call", "armed" to true)
         CallService.update(app, mic = kind == "mic")
@@ -850,6 +849,7 @@ class Core(private val app: Application) : AppActions {
     override fun stopSession() {
         val s = session ?: return
         session = null
+        SessionStats.end()
         ruVoice.stop(); macVoice.stop()
         if (state.relayOut != "off") thread { Trace.event("relay", "result" to calls.redirect(false, 0), "why" to "session end") }
         state.lastCall = if (s.kind == "call") s.id else null
@@ -1012,7 +1012,7 @@ class Core(private val app: Application) : AppActions {
             version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
             android = "${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
             phone = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
-            mode = tr(if (state.phoneMode == "exact") R.string.mode_exact else R.string.mode_fast),
+            mode = tr(if (state.phoneMode == "exact") R.string.mode_exact_full else R.string.mode_fast),
             pack = tr(if (state.exactReady) R.string.packs_hint_full else if (state.phoneReady) R.string.packs_hint_standard else R.string.packs_hint_none),
             seconds = s?.let { if (it === session) (System.currentTimeMillis() - it.startMs) / 1000 else it.seconds },
             phrases = s?.lines.orEmpty().toList().map { it.original to it.ru },
@@ -1020,6 +1020,10 @@ class Core(private val app: Application) : AppActions {
             errors = Trace.errors(),
             sound = s?.takeIf { it !== session }?.let { recordings.file(it.id)?.length() },
             going = session != null,
+            details = Diagnostics.lines(app, state, models),
+            session = Diagnostics.session(),
+            log = Trace.log(Report.LOG_LINES),
+            contact = s?.takeIf { it.kind == "call" }?.let(::nameOf),
         )
     }
 
@@ -1027,13 +1031,26 @@ class Core(private val app: Application) : AppActions {
 
     override fun openMail(text: String, withSound: Boolean) {
         val sound = if (withSound) history.all().maxByOrNull { it.startMs }?.let { recordings.file(it.id) } else null
-        val none = tr(R.string.report_no_mail, Report.TO)
-        runCatching {
-            mail?.invoke(Report.mail(tr(R.string.report_subject, BuildConfig.VERSION_NAME), text, sound?.let(::shared), sound?.let(Recordings::mime), Report.mailApps(app)))
-        }.onSuccess { if (state.note == none) state.note = null }.onFailure {
+        if (sound == null || sound.length() <= SoundTail.MAX) return sendMail(text, sound)
+        thread(name = "report-sound") {
+            val tail = File(app.cacheDir, "report/" + sound.name)
+            val cut = runCatching { SoundTail.cut(sound, tail) }.onFailure { Trace.error("report_sound", it) }.isSuccess
+            main.post { sendMail(text, if (cut) tail else sound) }
+        }
+    }
+
+    private fun sendMail(text: String, sound: File?) {
+        val subject = tr(R.string.report_subject, BuildConfig.VERSION_NAME)
+        val uri = sound?.let(::shared)
+        val mime = sound?.let(Recordings::mime)
+        runCatching { mail?.invoke(Report.mail(subject, text, uri, mime, Report.mailApps(app))) }.onFailure {
+            // no mail app: the letter is copied, and any app the user picks can take it
             Trace.event("report_mail", "error" to it.javaClass.simpleName)
-            state.note = none
-            main.postDelayed({ if (state.note == none) state.note = null }, 10_000) // or it stays over the next talk
+            app.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText(subject, text))
+            runCatching { mail?.invoke(Report.share(subject, text, uri, mime)) }.onFailure { e -> Trace.error("report_share", e) }
+            val note = tr(R.string.report_no_mail, Report.TO)
+            state.note = note
+            main.postDelayed({ if (state.note == note) state.note = null }, 20_000) // or it stays over the next talk
         }
     }
 

@@ -33,6 +33,7 @@ object Trace {
     private const val TAG = "TirgumTrace"
     private const val KEEP_FILES = 30
     private const val KEEP_LINES = 400
+    private const val STACK_LINES = 12
     private val recent = ArrayDeque<String>()
     private val t0 = SystemClock.elapsedRealtime()
     private val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
@@ -88,10 +89,34 @@ object Trace {
         out = file!!.bufferedWriter()
     }
 
+    /** Fields that name a state of the app; every other text goes into a report as its length. */
+    private val SHOWN get() = STATES + setOf("pack", "problem", "how", "offer", "changed", "source", "mime", "audio_mode", "access", "pairing", "on", "low_memory", "engine")
+    private val LETTERS = Regex("[\\u0400-\\u04FF\\u0590-\\u05FF][\\u0400-\\u04FF\\u0590-\\u05FF '\"׳״.,!?-]*")
+    private val LONG_NUMBER = Regex("\\+?\\d[\\d ()-]{5,}\\d")
+    private val ADDRESS = Regex("\\b(?:https?|wss?)://\\S+|[\\w.+-]+@[\\w.-]+")
+
+    /** An error's text without anything a person could have said: no Hebrew or Russian words, long numbers, addresses. */
+    fun scrub(s: String): String = LONG_NUMBER.replace(ADDRESS.replace(LETTERS.replace(s, "…"), "…"), "…")
+
+    /** The last [most] events for a report, one line each: names, numbers and states. */
+    fun log(most: Int): List<String> = synchronized(this) { recent.toList().takeLast(most) }.map { l ->
+        val o = JSONObject(l)
+        fun short(v: Any?): String = when (v) {
+            is String -> "(${v.length})"
+            is JSONArray -> if (v.length() > 8) "[${v.length()}]" else (0 until v.length()).joinToString(",", "[", "]") { short(v.get(it)) }
+            is JSONObject -> v.keys().asSequence().joinToString(",", "{", "}") { "$it=" + short(v.get(it)) }
+            else -> v.toString()
+        }
+        (o.optString("at").substringAfter(' ') + " " + o.optString("ev") + o.keys().asSequence().filter { it !in setOf("t", "at", "ev", "stack", "native") && !o.isNull(it) }
+            .joinToString("") { k -> " $k=" + (o.get(k).let { if (it is String && k in SHOWN) scrub(it).take(120) else short(it) }) }).take(300)
+    }
+
     /** The errors of this launch and how the last one ended, newest last: for a report. */
     fun errors(): List<String> = synchronized(this) { recent.filter { "\"error\":\"" in it || "\"ev\":\"last_exit\"" in it } }.map { l ->
         val o = JSONObject(l)
-        "${o.optString("at")} ${o.optString("ev")}: " + o.optString("error").ifEmpty { "reason ${o.optInt("reason")} ${o.optString("description")}" }.take(300)
+        val stack = o.optString("stack").lines().drop(1).filter { it.isNotBlank() }.take(STACK_LINES).joinToString("") { "\n   " + it.trim() } +
+            o.optString("native").take(1500).let { if (it.isEmpty()) "" else "\n   $it" }
+        "${o.optString("at")} ${o.optString("ev")}: " + scrub(o.optString("error").ifEmpty { "reason ${o.optInt("reason")} ${o.optString("description")}" }.take(300) + stack)
     }
 
     /** The engine's fields that name a state and never hold speech. */

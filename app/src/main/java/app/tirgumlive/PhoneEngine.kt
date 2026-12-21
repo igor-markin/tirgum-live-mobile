@@ -67,6 +67,7 @@ class PhoneModels private constructor(val recognizer: OnlineRecognizer, val tran
                 PhoneModels(OnlineRecognizer(assets, config()), BergamotEngine(store), text("lex/he.txt")?.let { Lexicon.parse(it) } ?: Lexicon.EMPTY).also { it.warmUp() }
             }.onSuccess {
                 loaded = it; error = ""
+                SessionStats.loads["speech"] = SystemClock.elapsedRealtime() - t0
                 Trace.event("phone_models", "ms" to SystemClock.elapsedRealtime() - t0, "terms" to SharedTerms.isLoaded(),
                     "vocabulary" to Terms.vocabulary.entries.size)
             }.onFailure {
@@ -147,7 +148,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
     /** The end of each phrase that waits for its final text, by the audio clock. */
     private val waiting = java.util.concurrent.ConcurrentHashMap<Int, Pair<String, Double>>()
     private val finals = Finals(GemmaMt, polish = { he, ru -> mt.polish(he, ru) }, trace = { f -> trace(f["ev"] as String, f - "ev") }) { id, ru ->
-        waiting.remove(id)?.let { (he, end) -> out.final(id, he, ru, (live.audioNow() - end).coerceAtLeast(0.0)) }
+        waiting.remove(id)?.let { (he, end) -> final(id, he, ru, end) }
     }
 
     private val live: AppendLive = AppendLive(
@@ -163,9 +164,17 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         join = if (call) AppendLive.CALL_JOIN else AppendLive.MEETING_JOIN, hold = AppendLive.JOIN_HOLD,
     ).also { it.hebrewScore = models.lexicon::hebrew }
 
-    private fun trace(event: String, fields: Map<String, Any?>) =
+    private fun trace(event: String, fields: Map<String, Any?>) {
+        SessionStats.event(event, fields)
         // the owner's own build tunes on the words; everybody else's journal has none
         Trace.event("phone_$event", *(if (BuildConfig.MAC_MODE) fields else Trace.words(fields)).plus("audio_s" to audioS).toList().toTypedArray())
+    }
+
+    private fun final(id: Int, he: String, ru: String, end: Double) {
+        val s = (live.audioNow() - end).coerceAtLeast(0.0)
+        SessionStats.time(SessionStats.Stage.FINAL, s * 1000)
+        out.final(id, he, ru, s)
+    }
 
     /** 100 ms of 16 kHz mono audio. */
     fun audio(x: FloatArray) {
@@ -249,8 +258,9 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
             else if (!c.notHebrew && exact()) {
                 out.draft(c.id, he, c.russianText())
                 waiting[c.id] = he to c.span().second
+                SessionStats.queue(waiting.size)
                 finals.submit(c.id, he, c.russianText())
-            } else out.final(c.id, he, c.russianText(), (live.audioNow() - c.span().second).coerceAtLeast(0.0))
+            } else final(c.id, he, c.russianText(), c.span().second)
             open()
         }
     }

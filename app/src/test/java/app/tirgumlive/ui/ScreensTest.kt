@@ -136,6 +136,7 @@ class ScreensTest {
         rule.setContent { Frame(false, 1f) { TirgumApp(state, acts, "home") } }
         rule.waitForIdle(); save("cards")
         rule.onNodeWithText("✓ 🎯 Точный").assertExists()
+        rule.onNodeWithText("экспериментальный").assertExists()
         rule.onNodeWithText("⋯ черновик").assertExists()
         rule.onAllNodesWithText("✓ готово").assertCountEquals(2)
         rule.onNodeWithText("קחו מספר וחכו, יקראו לכם").assertExists()
@@ -517,11 +518,15 @@ class ScreensTest {
             override fun openMail(text: String, withSound: Boolean) { sent = text }
         }
         shot("report", ready(), "report", with = with)
-        rule.onNodeWithText("Клиники и центр", substring = true).assertExists()
-        rule.onNodeWithText("Приложить текст фраз").performClick()
         rule.onNodeWithText("Клиники и центр", substring = true).assertDoesNotExist()
         rule.onNodeWithText("✉ Открыть письмо").performClick()
         assertTrue("Сеанс: 2:14, фраз: 3" in sent && "Клиники" !in sent)
+        rule.onNodeWithText("Приложить текст разговора (иврит и перевод)").performClick()
+        rule.onNodeWithText("✉ Открыть письмо").performClick()
+        assertTrue("Клиники" in sent)
+        // the next letter starts without it
+        rule.onNodeWithText("✉ Открыть письмо").performClick()
+        assertTrue("Клиники" !in sent)
     }
     /** 0.19.3: «Очистить» asks first; the journal is no longer repeated in «Для отладки». */
     @Test fun clearJournalAsksFirst() {

@@ -37,21 +37,25 @@ fun ReportScreen(state: AppState, actions: AppActions, back: () -> Unit) {
     val p = LocalPalette.current
     val report = remember { actions.report() }
     var what by rememberSaveable { mutableStateOf("") }
-    var phrases by rememberSaveable { mutableStateOf(true) }
-    // people's voices: never ticked by itself
+    // what people said, their voices and names: each is asked for on its own, and never ticked by itself
     var sound by rememberSaveable { mutableStateOf(false) }
-    val letter = report.text(what, phrases, sound)
+    var phrases by rememberSaveable { mutableStateOf(false) }
+    var contact by rememberSaveable { mutableStateOf(false) }
+    val letter = report.text(what, phrases, sound, contact)
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
         Header(stringResource(R.string.report_title), back = back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(what, { what = it }, Modifier.fillMaxWidth(), minLines = 3, label = { T(stringResource(R.string.report_what), 14.sp, p.muted) })
-            Tick(stringResource(R.string.report_with_text), if (report.phrases.isEmpty()) stringResource(R.string.report_text_none) else null,
-                phrases && report.phrases.isNotEmpty(), report.phrases.isNotEmpty()) { phrases = it }
             Tick(stringResource(R.string.report_with_audio), when {
                 report.going -> stringResource(R.string.report_audio_going)
                 report.sound == null -> stringResource(R.string.report_audio_none)
-                else -> stringResource(R.string.report_audio_size, "%.1f".format(report.sound / 1e6))
+                else -> report.soundMinutes?.let { stringResource(R.string.report_audio_tail, it, report.soundMb) } ?: stringResource(R.string.report_audio_size, report.soundMb)
             }, sound && report.sound != null, report.sound != null) { sound = it }
+            Tick(stringResource(R.string.report_with_text), if (report.phrases.isEmpty()) stringResource(R.string.report_text_none)
+                else stringResource(R.string.report_text_size, report.phrases.size, report.phrasesKb),
+                phrases && report.phrases.isNotEmpty(), report.phrases.isNotEmpty()) { phrases = it }
+            Tick(stringResource(R.string.report_with_contact), report.contact ?: stringResource(R.string.report_contact_none),
+                contact && report.contact != null, report.contact != null) { contact = it }
             BoxCard {
                 T(stringResource(R.string.report_check), 16.sp, weight = FontWeight.Medium, line = 22.sp)
                 T(stringResource(R.string.report_to, app.tirgumlive.Report.TO), 14.sp, p.muted, line = 20.sp)
@@ -61,7 +65,10 @@ fun ReportScreen(state: AppState, actions: AppActions, back: () -> Unit) {
         }
         Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             state.note?.let { Notice(it) }
-            Btn(stringResource(R.string.report_open_mail), Modifier.fillMaxWidth()) { actions.openMail(letter, sound) }
+            Btn(stringResource(R.string.report_open_mail), Modifier.fillMaxWidth()) {
+                actions.openMail(letter, sound && report.sound != null)
+                sound = false; phrases = false; contact = false        // asked for one letter only
+            }
         }
     }
 }
