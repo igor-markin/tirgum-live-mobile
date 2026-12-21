@@ -215,8 +215,8 @@ fun HistoryScreen(state: AppState, actions: AppActions, go: (String) -> Unit, ba
                 }
             }
         }
-        SwitchRow(tr(R.string.keep_talks), tr(if (state.keepTalks) R.string.keep_talks_on else R.string.keep_talks_off), state.keepTalks) { actions.setPref("keep_talks", it.toString()) }
         LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+            item(key = "keeping") { Keeping(state, actions) }
             var lastDay = ""
             for (h in shown) {
                 val d = day(h.startMs)
@@ -229,6 +229,25 @@ fun HistoryScreen(state: AppState, actions: AppActions, go: (String) -> Unit, ba
             item { Spacer(Modifier.navigationBarsPadding().height(16.dp)) }
         }
     }
+}
+
+/** What the phone keeps of the talks: the text, the sound, and how much room the sound takes. */
+@Composable
+private fun Keeping(state: AppState, actions: AppActions) {
+    val p = LocalPalette.current
+    var asking by remember { mutableStateOf(false) }
+    val bytes = state.sounds.values.sum()
+    Column {
+        SwitchRow(tr(R.string.keep_talks), tr(if (state.keepTalks) R.string.keep_talks_on else R.string.keep_talks_off), state.keepTalks) { actions.setPref("keep_talks", it.toString()) }
+        SwitchRow(tr(R.string.rec_switch), tr(if (state.record) R.string.rec_on else R.string.rec_off), state.record) { on -> if (on) asking = true else actions.setPref("record", "false") }
+        if (bytes > app.tirgumlive.Recordings.MUCH) Notice(tr(R.string.rec_much, sizeText(bytes)), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        else if (bytes > 0) T(tr(R.string.rec_total, sizeText(bytes)), 14.sp, p.muted, line = 20.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+    }
+    if (asking) AlertDialog(onDismissRequest = { asking = false },
+        title = { Text(tr(R.string.rec_ask)) },
+        text = { Text(tr(R.string.rec_ask_text)) },
+        confirmButton = { TextButton({ asking = false; actions.setPref("record", "true") }) { Text(tr(R.string.rec_turn_on)) } },
+        dismissButton = { TextButton({ asking = false }) { Text(tr(R.string.rec_not_now)) } })
 }
 
 // ---------------------------------------------------------------- Настройки

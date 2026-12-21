@@ -90,7 +90,8 @@ private fun StatusLine(state: AppState) {
         else -> R.string.status_listening
     })
     val where = stringResource(if (state.place == "phone") R.string.status_phone else R.string.status_mac)
-    T("$now · $where", 14.sp, p.text, FontWeight.Medium, line = 20.sp)
+    val rec = if (state.recording) " · " + stringResource(R.string.rec_now) else ""
+    T("$now · $where$rec", 14.sp, p.text, FontWeight.Medium, line = 20.sp)
     if (broken && MacLink.detail.isNotBlank()) T(MacLink.detail, 13.sp, p.muted, line = 18.sp)
 }
 
