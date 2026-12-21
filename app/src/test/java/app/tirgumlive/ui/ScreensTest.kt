@@ -567,7 +567,7 @@ class ScreensTest {
     @Test fun bubble() {
         rule.setContent { Frame(false, 1f) { Box(Modifier.fillMaxSize().background(Color(0xFF1B1C20))) { ReturnBubble(inCall(), {}, {}) } } }
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("Tirgum: вернуться к переводу звонка").assertExists()
+        rule.onNodeWithContentDescription("Тиргум: вернуться к переводу звонка").assertExists()
         save("bubble")
     }
 }

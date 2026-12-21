@@ -1,6 +1,7 @@
 package app.tirgumlive
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -60,11 +61,11 @@ class MainActivity : ComponentActivity() {
             if (!core.state.notificationsAllowed) {
                 // the code is typed into a notification: without them there is nowhere to type it
                 requestNotifications()
-                core.state.note = getString(R.string.pair_needs_notifications)
+                core.state.note = tr(R.string.pair_needs_notifications)
                 return
             }
             runCatching { PairingService.start(this@MainActivity) }
-                .onFailure { core.state.note = getString(R.string.pair_not_started, it.message) }
+                .onFailure { core.state.note = tr(R.string.pair_not_started, it.message.orEmpty()) }
             openWirelessDebugging()
         }
 
@@ -77,7 +78,7 @@ class MainActivity : ComponentActivity() {
             }
             val on = Settings.Global.getInt(contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 1) != 0
             if (!on || runCatching { startActivity(direct) }.isFailure) {
-                core.state.note = getString(R.string.dev_options_off)
+                core.state.note = tr(R.string.dev_options_off)
                 runCatching { startActivity(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)) }
             }
         }
@@ -86,6 +87,15 @@ class MainActivity : ComponentActivity() {
             moveTaskToBack(true)
         }
     }
+
+    override fun attachBaseContext(base: Context) {
+        shown = Lang.code(base)
+        super.attachBaseContext(Lang.wrap(base))
+    }
+
+    /** The language this window was made in: another choice makes it anew. */
+    private var shown = ""
+    private val language: () -> Unit = { if (core.state.lang != shown) recreate() }
 
     private val keepScreen: () -> Unit = {
         if (core.state.session != null) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -113,6 +123,7 @@ class MainActivity : ComponentActivity() {
             }, title))
         }
         core.listeners += keepScreen
+        core.listeners += language
         val start = when {
             intent?.getStringExtra(EXTRA_SCREEN) == "live" -> "live"
             // the first run: nothing works before a pack is here
@@ -148,6 +159,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         core.listeners -= keepScreen
+        core.listeners -= language
         if (core.sendToBack != null) core.sendToBack = null
         core.shareText = null
         core.mail = null

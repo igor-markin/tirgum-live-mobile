@@ -58,6 +58,8 @@ class AppState {
     var tick by mutableIntStateOf(0)
     /** A screen the app was asked to open (from the notification or the panel over the dialer). */
     var route by mutableStateOf<String?>(null)
+    /** The interface's language, "ru" or "en" ([app.tirgumlive.Lang]). */
+    var lang by mutableStateOf("ru")
 
     // readiness
     var micAllowed by mutableStateOf(false)
