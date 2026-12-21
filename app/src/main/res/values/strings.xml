@@ -6,7 +6,7 @@
     <string name="mode_exact_tag">experimental</string>
     <string name="mode_exact_full">Accurate (experimental)</string>
     <string name="chosen">chosen</string>
-    <string name="mode_fast_hint">The translation comes at once. Accurate takes a few seconds more for each phrase and is closer to the meaning.</string>
+    <string name="mode_fast_hint">The translation comes at once. Accurate takes a few seconds more for each phrase and is closer to the meaning. It is experimental: it needs 12 GB of memory and is slower on weaker phones.</string>
     <string name="mode_exact_hint">First a draft at once, then a more accurate text in its place, a few seconds later. Experimental: needs 12 GB of memory, slower on weaker phones, uses more battery.</string>
     <string name="mode_exact_no_ram">Accurate needs a phone with 12 GB of memory. This one has less, so it works in Fast.</string>
     <string name="mode_exact_no_model">Accurate needs the Full model pack. It is not downloaded yet.</string>
