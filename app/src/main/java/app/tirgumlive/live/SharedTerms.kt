@@ -71,6 +71,13 @@ object SharedTerms {
         return out.append(text, at, text.length).toString()
     }
 
+    /** The shared terms said in [text] with their Russian, for a model that is told them instead of getting marks. */
+    fun pairs(text: String): List<Pair<String, String>> {
+        val idx = index ?: return emptyList()
+        return idx.plan(text, "speech").matches.filter { it.scope == "inline-forced" }
+            .map { m -> m.he to (idx.termFor(m.he, "speech")?.ru ?: m.ru) }.distinct()
+    }
+
     /** What stands in the Russian for a mark's entry; [before] is the Russian text in front of the mark. */
     fun resolve(entry: String, before: String): String {
         if (entry.isEmpty() || entry[0] != PLACE) return entry

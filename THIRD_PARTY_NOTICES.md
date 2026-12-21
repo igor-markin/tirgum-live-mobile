@@ -9,6 +9,7 @@ phone's own recognizer and translator came back as a mode.
 | --- | --- | --- | --- | --- |
 | Hebrew streaming recognizer zipformer2-66m | [ivrit-ai/zipformer2-66m-streaming-he](https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he) | CC BY 4.0 | yes, `assets/asr` | credit ivrit.ai, link the licence, say if changed (not changed) |
 | Firefox Translations models he→en 1.0 and en→ru 3.0 | [mozilla/firefox-translations-models](https://github.com/mozilla/firefox-translations-models) | MPL 2.0 (repository licence) | no, downloaded on press | keep the licence notice (not changed) |
+| Gemma 4 E4B (the model of Accurate) | [litert-community/gemma-4-E4B-it-litert-lm](https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm) | Apache 2.0 | no, downloaded on press | keep the licence notice (not changed) |
 | Word list `assets/lex/he.txt` | [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) | CC BY-SA 4.0 | yes | credit, link the licence; the list stays CC BY-SA 4.0 |
 
 ## Libraries
@@ -20,6 +21,7 @@ phone's own recognizer and translator came back as a mode.
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) 1.28.2 (inside the sherpa-onnx AAR) | MIT |
 | Firefox's translator engine v0.6.0 ([mozilla/translations](https://github.com/mozilla/translations) `inference/`, pinned commit) with its Marian fork, SentencePiece, ruy, ssplit, PCRE2 | MPL 2.0 (Marian MIT, SentencePiece and ruy Apache 2.0, PCRE2 BSD) |
 | [Shizuku API](https://github.com/RikkaApps/Shizuku-API) 13.1.5 (call audio through Shizuku) | Apache 2.0 |
+| [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) 0.21.0 (runs the model of Accurate) | Apache 2.0 |
 | AndroidX, Jetpack Compose, Kotlin coroutines | Apache 2.0 |
 
 ## Still to do before a public build

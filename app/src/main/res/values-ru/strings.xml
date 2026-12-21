@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Тиргум</string>
+    <string name="mode_fast">Быстрый</string>
+    <string name="mode_exact">Точный</string>
+    <string name="chosen">выбрано</string>
+    <string name="mode_fast_hint">Перевод появляется сразу. «Точный» думает над фразой на несколько секунд дольше и точнее передаёт смысл.</string>
+    <string name="mode_exact_hint">Сначала сразу черновик, потом на его месте точный текст, через несколько секунд. Сильнее тратит батарею.</string>
+    <string name="mode_exact_no_ram">Для «Точного» нужен телефон с 12 ГБ памяти. Здесь меньше, поэтому работает «Быстрый».</string>
+    <string name="mode_exact_no_model">Для «Точного» нужен пакет «Полный». Он ещё не скачан.</string>
+    <string name="exact_failed">Точный переводчик не запустился, текст остаётся как в «Быстром». %1$s</string>
+    <string name="stop">Остановить</string>
+    <string name="download_fast">⬇ Скачать переводчик (69 МБ)</string>
 </resources>
