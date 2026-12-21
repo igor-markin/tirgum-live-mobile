@@ -87,7 +87,14 @@ class AppState {
     var overlayOn by mutableStateOf(true)
     var showHebrew by mutableStateOf(true)
     /** Where a session is heard and translated: «mac» or «phone» (0.55.0, T-790). */
-    var place by mutableStateOf("mac")
+    var place by mutableStateOf("phone")
+    /** The owner's own build (-PmacMode=true) has the Mac as a place too; the beta does not show it anywhere. */
+    var macMode by mutableStateOf(app.tirgumlive.BuildConfig.MAC_MODE)
+    /** «fast»: Bergamot alone; «exact»: Gemma writes each phrase's last text. */
+    var phoneMode by mutableStateOf("fast")
+    /** The model of «exact» is downloaded; the phone has the memory for it. */
+    var exactReady by mutableStateOf(false)
+    var exactRam by mutableStateOf(false)
     /** The translator of the phone mode: downloaded; the line about its download, null while none runs or failed. */
     var phoneReady by mutableStateOf(false)
     var phoneLoading by mutableStateOf(false)
