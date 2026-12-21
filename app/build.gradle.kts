@@ -25,6 +25,7 @@ android {
         aidl = true
         buildConfig = true
         compose = true
+        prefab = true
     }
 
     defaultConfig {
@@ -92,6 +93,8 @@ android {
             listOf("screens.out", "robolectric.dependency.repo.url").forEach { key ->
                 project.findProperty(key)?.let { test.systemProperty(key, it) }
             }
+            // conscrypt-android has no host library: Robolectric must not try to install it
+            test.systemProperty("robolectric.conscryptMode", "OFF")
             test.outputs.upToDateWhen { false }
         }
     }
@@ -135,9 +138,10 @@ dependencies {
     implementation(files("libs/sherpa-onnx-2.0.3.aar"))
     // The model of «Точный» (Gemma 4 E4B), Apache-2.0
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
-    // Call audio through Shizuku (Shizuku Next on the phone): the shell user may record a call.
-    implementation("dev.rikka.shizuku:api:13.1.5")
-    implementation("dev.rikka.shizuku:provider:13.1.5")
+    // Call audio: the app's own adb client over Wireless debugging (adb/, from Shizuku-Next; shell/). Pairing needs TLS
+    // 1.3 with exportKeyingMaterial, which Android's own Conscrypt hides, and SPAKE2 from BoringSSL.
+    implementation("org.conscrypt:conscrypt-android:2.5.3")
+    implementation("io.github.vvb2060.ndk:boringssl:20250114")
     // the WebSocket to the Tirgum core on the Mac
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // The screen: Jetpack Compose with Material 3.

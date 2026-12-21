@@ -32,3 +32,9 @@ add_subdirectory(${BERGAMOT_SRC} bergamot EXCLUDE_FROM_ALL)
 add_library(bergamot_jni SHARED bergamot_jni.cpp)
 target_link_libraries(bergamot_jni PRIVATE bergamot-translator-source log)
 target_link_options(bergamot_jni PRIVATE -Wl,--gc-sections -Wl,-z,max-page-size=16384 -s)
+
+# Pairing with Wireless debugging (adb_pairing.cpp, from Shizuku-Next): SPAKE2 of BoringSSL
+find_package(boringssl REQUIRED CONFIG)
+add_library(adbpairing SHARED adb_pairing.cpp)
+target_link_libraries(adbpairing PRIVATE log boringssl::crypto_static)
+target_link_options(adbpairing PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL -Wl,-z,max-page-size=16384 -s)

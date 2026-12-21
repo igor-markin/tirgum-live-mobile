@@ -49,7 +49,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.remember
 import app.tirgumlive.MacLink
+import androidx.compose.ui.res.stringResource
 import app.tirgumlive.History
+import app.tirgumlive.R
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -183,11 +185,12 @@ fun HomeScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
 }
 
 /** What stands between the app and a call, in words. */
+@Composable
 fun missing(state: AppState): List<String> = buildList {
     if (!state.micAllowed) add("Нет доступа к микрофону")
     when (state.callAccess) {
-        CallAccessUi.NO_SHIZUKU -> add("Звук звонка: запусти Shizuku")
-        CallAccessUi.NO_PERMISSION -> add("Звук звонка: разреши Tirgum в Shizuku")
+        CallAccessUi.NOT_PAIRED -> add(stringResource(R.string.calls_missing_pair))
+        CallAccessUi.OFF -> add(stringResource(R.string.calls_missing_start))
         CallAccessUi.STARTING -> add("Звук звонка запускается")
         CallAccessUi.READY -> {}
     }
@@ -322,12 +325,13 @@ fun SettingsScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
     }
 }
 
+@Composable
 private fun sectionHint(state: AppState, route: String): String = when (route) {
     "calls" -> "Звук звонка: " + when (state.callAccess) {
         CallAccessUi.READY -> "работает"
         CallAccessUi.STARTING -> "запускается"
-        CallAccessUi.NO_SHIZUKU -> "Shizuku не запущен"
-        CallAccessUi.NO_PERMISSION -> "нет разрешения Shizuku"
+        CallAccessUi.NOT_PAIRED -> stringResource(R.string.calls_pair_short)
+        CallAccessUi.OFF -> stringResource(R.string.calls_start_short)
     }
     "translation" -> "Иврит, размер текста, микрофон"
     else -> "Сохранить, отправить или очистить журнал"
@@ -364,8 +368,8 @@ private fun CallsBlock(state: AppState, actions: AppActions, go: (String) -> Uni
     SettingRow("Звук звонка", when (state.callAccess) {
         CallAccessUi.READY -> "Работает"
         CallAccessUi.STARTING -> "Запускается…"
-        CallAccessUi.NO_SHIZUKU -> "Не работает: запусти Shizuku"
-        CallAccessUi.NO_PERMISSION -> "Не работает: разреши Tirgum в Shizuku"
+        CallAccessUi.NOT_PAIRED -> stringResource(R.string.calls_pair_short)
+        CallAccessUi.OFF -> stringResource(R.string.calls_start_short)
     }, onClick = { go("setup") }) { Ico(Icons.Chevron, p.muted, 20.dp) }
 }
 
@@ -453,27 +457,27 @@ private fun LogBlock(state: AppState, actions: AppActions) {
 
 // ---------------------------------------------------------------- Первый запуск
 
-/** «Звук звонка»: through Shizuku (Shizuku Next), which runs the call-audio service as the shell user. */
+/** «Звук звонка»: the app's own access over Wireless debugging, one step at a time. */
 @Composable
 fun CallAccessStep(state: AppState, actions: AppActions) {
-    val error = state.callAccessError.takeIf { it.isNotBlank() }?.let { "\nПоследняя ошибка: $it" }.orEmpty()
+    val error = state.callAccessError.takeIf { it.isNotBlank() }?.let { "\n" + stringResource(R.string.last_error, it) }.orEmpty()
+    val title = stringResource(R.string.calls_title)
     when (state.callAccess) {
-        CallAccessUi.READY -> Step(StepState.DONE, "Звук звонка", "Работает через Shizuku")
-        CallAccessUi.STARTING -> Step(StepState.LOADING, "Звук звонка", "Запускаю через Shizuku…") {
-            if (error.isNotEmpty()) LinkBtn("Запустить ещё раз") { actions.startCallAccess() }
-        }
-        CallAccessUi.NO_SHIZUKU -> Step(StepState.WARN, "Звук звонка", "Shizuku не запущен") {
-            Notice("Android не даёт приложениям слышать звонок. Tirgum слышит его через Shizuku. " +
-                "Открой Shizuku и запусти его (после перезагрузки телефона — снова).$error") {
+        CallAccessUi.READY -> Step(StepState.DONE, title, stringResource(R.string.calls_ready))
+        CallAccessUi.STARTING -> Step(StepState.LOADING, title, stringResource(R.string.calls_starting))
+        CallAccessUi.NOT_PAIRED -> Step(StepState.WARN, title, stringResource(R.string.calls_pair_short)) {
+            Notice(stringResource(R.string.calls_pair_steps) + error) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill("Открыть Shizuku", true, onWarn = true) { actions.openShizuku() }
+                    Pill(stringResource(R.string.calls_pair), true, onWarn = true) { actions.pairCallAccess() }
                 }
             }
         }
-        CallAccessUi.NO_PERMISSION -> Step(StepState.WARN, "Звук звонка", "Нужно разрешение Shizuku") {
-            Notice("Shizuku работает. Разреши ему Tirgum: нажми «Разрешить» и выбери «Разрешать всегда».$error") {
+        CallAccessUi.OFF -> Step(StepState.WARN, title, stringResource(R.string.calls_start_short)) {
+            Notice(stringResource(R.string.calls_start_steps) + error) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill("Разрешить", true, onWarn = true) { actions.startCallAccess() }
+                    Pill(stringResource(R.string.calls_start), true, onWarn = true) { actions.startCallAccess() }
+                    Pill(stringResource(R.string.calls_wireless), false, onWarn = true) { actions.openWirelessDebugging() }
+                    Pill(stringResource(R.string.calls_pair_again), false, onWarn = true) { actions.pairCallAccess() }
                 }
             }
         }

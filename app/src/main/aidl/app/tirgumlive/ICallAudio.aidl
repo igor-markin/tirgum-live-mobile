@@ -1,21 +1,27 @@
 package app.tirgumlive;
 
-// Runs in the shell process Shizuku starts for the app (uid 2000), which may record call audio.
+// Runs in the app's own shell process (shell/ShellMain, uid 2000), which may record call audio.
 interface ICallAudio {
     // Starts recording `source` (MediaRecorder.AudioSource); returns the read end of a pipe
     // carrying 16 kHz mono 16-bit little-endian PCM, or null when recording could not start.
-    // Stops whatever this service recorded before.
+    // Stops whatever this service recorded before, the second recording too.
     ParcelFileDescriptor start(int source) = 1;
     // 1 when Android silences this recording, 0 when it is audible, -1 when not recording.
     int silenced() = 2;
     // Short description of the last start or of its error, for the status line.
     String info() = 3;
     void stop() = 4;
+    // A second recording beside the first (my own side, VOICE_UPLINK, for the kept recording); same pipe format.
+    ParcelFileDescriptor startSecond(int source) = 5;
+    void stopSecond() = 6;
     // Sends one key to the window in front (the dialer): KeyEvent.KEYCODE_0..9, STAR, POUND. 0 when `input` ran.
     int key(int keyCode) = 7;
     // Lets `pkg` follow calls as a non-UI InCallService (app op MANAGE_ONGOING_CALLS), for real DTMF tones and
     // answering, and answer a ringing call itself (ANSWER_PHONE_CALLS). The output of `appops set` and `pm grant`.
     String allowCallControl(String pkg) = 8;
+    // Starts a shell process from `apk` (the app's updated APK) with `version`, the same way adb started this one;
+    // this one goes on until the app ends it (destroy). "ok", or why not.
+    String relaunch(String apk, int version) = 9;
     // Mutes or unmutes the microphone (AudioManager.setMicrophoneMute); returns the state after and the audio mode.
     String micMute(boolean on) = 11;
     // Trial 16.12, back in 0.53.4: the call redirected (MODE_CALL_REDIRECT). The other side's voice
@@ -28,6 +34,6 @@ interface ICallAudio {
     String relayVolume(float gain) = 17;
     // One line on the redirect: levels of both sides, seconds relayed, output device; "" when off.
     String relayInfo() = 20;
-    // Ends the shell process (Shizuku's own transaction code for a user service).
+    // Ends the shell process: a newer one took its place.
     void destroy() = 16777114;
 }
