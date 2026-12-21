@@ -47,7 +47,7 @@ class History(private val dir: File) {
         /** The second translation's speed and seconds, when it was done in one go. */
         var secondSpeed: Speed? = null,
         var secondSeconds: Double = 0.0,
-        /** «💾 Сохранить» after the call (10.12): marked as kept. */
+        /** «💾 Сохранить» after the call: marked as kept. */
         var kept: Boolean = false,
     ) {
         val seconds: Long get() = maxOf(0L, (endMs - startMs) / 1000)

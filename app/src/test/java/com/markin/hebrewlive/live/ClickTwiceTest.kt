@@ -3,7 +3,7 @@ package com.markin.hebrewlive.live
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** 0.26.4 (Igor 07.12, card «3.0 и правка 'клинуть'»): en→ru 3.0's «нажмите 2 клинуть 2», and only that. */
+/** 0.26.4: en→ru 3.0's «нажмите 2 клинуть 2», and only that. */
 class ClickTwiceTest {
     @Test fun theRepeatedKeyGoes() = assertEquals("Чтобы назначить существующую дату назначения, нажмите 2.",
         TranslatorText.russian("Чтобы назначить существующую дату назначения, нажмите 2 клинуть 2."))

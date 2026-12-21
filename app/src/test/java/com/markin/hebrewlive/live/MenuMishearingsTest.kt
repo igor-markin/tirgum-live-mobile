@@ -3,8 +3,8 @@ package com.markin.hebrewlive.live
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Slips from the Maccabi *3555 call on the Pixel, 28.11. */
-class MaccabiMenuTest {
+/** What the recognizer writes for the words of a phone menu. */
+class MenuMishearingsTest {
     @Test fun pleasePressHeardAsAnnaPressed() {
         assertEquals("אנא הקישו 4, והזמנת", MenuWords.fix("אנה הקיש ארבעה, והזמנת"))
     }
@@ -13,7 +13,7 @@ class MaccabiMenuTest {
         assertEquals("אנא הקישו-1, ללכד", MenuWords.fix("אנה הקישוחת, ללכד"))
     }
 
-    @Test fun maccabiPharm() {
+    @Test fun pharmacyName() {
         assertEquals("והזמנת תרופות ממכבי פארם, אנא", LiveText.heardFix("והזמנת תרופות ממכבי פעם, אנא"))
         assertEquals("תרופות מכבי פארם אנא", LiveText.heardFix("תרופות מכבי פעם אנא"))
     }
@@ -28,7 +28,7 @@ class MaccabiMenuTest {
         assertEquals("כפעולות של", MenuWords.fix("כפעולות של"))
     }
 
-    @Test fun maccabiDent() {
+    @Test fun clinicName() {
         assertEquals("מכבי דנט שלום, המוקד סגור", LiveText.heardFix("מכבי בן שלום, המוקד סגור"))
         assertEquals("לא הוקש מספר מכבי דנט שלום,", LiveText.heardFix("לא הוקש מספר מכבי בן שלום,"))
         assertEquals("מכבי דנט, שלום, המרפאות", LiveText.heardFix("מכבי בן, שלום, המרפאות"))
@@ -39,7 +39,7 @@ class MaccabiMenuTest {
         assertEquals("מכבי בן דוד", LiveText.heardFix("מכבי בן דוד"))
     }
 
-    @Test fun maccabiDentMenu() {
+    @Test fun clinicMenu() {
         assertEquals("לקבל את קישור להורדת האפליקציה אנא הקישו 0.", MenuWords.fix("לקבל את קישור להורדת האפליקציה ה-K שהוא 0."))
         assertEquals("אנא הקישו 1 למוקד", MenuWords.fix("ענקי שהוא אחת למוקד"))
         assertEquals("לקבלת שירות בוואטסאפ אנא הקישו-1", MenuWords.fix("לקבלת שירות בוואטסאפ הענק ישועת"))
@@ -55,8 +55,8 @@ class MaccabiMenuTest {
     }
 
     @Test fun greetingIsNotPeace() {
-        assertEquals(listOf("Маккаби,", "здравствуйте,", "я", "Ая."),
-            LiveText.greetingWords("מכבי, שלום, אני איה.", listOf("Маккаби,", "мир,", "я", "Ая.")))
+        assertEquals(listOf("Лотем,", "здравствуйте,", "я", "Дана."),
+            LiveText.greetingWords("לוטם, שלום, אני דנה.", listOf("Лотем,", "мир,", "я", "Дана.")))
         assertEquals(listOf("мир"), LiveText.greetingWords("מכבי בן-שלום, המרפאות סגורות", listOf("мир")))
     }
 }

@@ -22,14 +22,14 @@ class Card(val id: Int, val start: Double, val source: String) {
     var baseOut = 0
     /**
      * The final pass: the whole card translated once more, by the bigger model, when the translator is free; it
-     * replaces the draft on screen once (Igor 28.11, instead of «(Уточнение: …)»). null while there is none.
+     * replaces the draft on screen once (instead of «(Уточнение: …)»). null while there is none.
      */
     var refined: String? = null
     /** null: no final pass yet; "replaced", "same", "kept" (the draft was better), "skipped". */
     var finalState: String? = null
     /**
      * Its last call translated the whole sentence to its end ([LiveSettings.draftWhole], a sentence end): the final
-     * pass would make the same call on the same Hebrew, so the draft is final at once (0.29.2, call of 08.12 16:05: the
+     * pass would make the same call on the same Hebrew, so the draft is final at once (0.29.2, a call: the
      * final pass came 2.04 s after speech, median, against 1.7 s on 0.28.0, and was «same» 13 times of 13). Only when
      * the final pass uses the same model as the draft ([ClauseMt.finalDiffers]); no model is bigger since 0.32.2, so the shortcut always applies.
      */
@@ -163,7 +163,7 @@ class AppendLive(
 
     private val worker = Thread({ translateLoop() }, "append-mt").apply {
         isDaemon = true
-        priority = Thread.MAX_PRIORITY   // with another app on the screen a call of 0.08 s took up to 1.6 s (20.12)
+        priority = Thread.MAX_PRIORITY   // with another app on the screen a call of 0.08 s took up to 1.6 s
         start()
     }
 
@@ -239,7 +239,7 @@ class AppendLive(
             }
             val words = done.filter { it.text.isNotEmpty() }
             if (words.isNotEmpty()) show(words)
-            // 27.11 Igor: the unfinished word at once, pale; it waited for the next word or a pause before
+            // the unfinished word at once, pale; it waited for the next word or a pause before
             val p = current?.text?.takeIf { it.isNotBlank() }
             if (p != partial) {
                 partial = p
@@ -272,7 +272,7 @@ class AppendLive(
 
     /**
      * A menu item still waiting for its button: «למעבר למכבי אסתטיקה, רשת …, הקישו 6» is not cut at its commas (replay of
-     * the call 08.12 15:28 on 0.30.0: «Переезд в Maccabi Aesthetics,» and the button in a card of its own).
+     * a call: «Переезд в Maccabi Aesthetics,» and the button in a card of its own).
      */
     private fun menuItem(c: Card): Boolean {
         val first = c.words.firstOrNull()?.text ?: return false
@@ -281,7 +281,7 @@ class AppendLive(
 
     /**
      * A token without a space right after a pause goes on the open card's last word: the pause detector took the
-     * quiet end of a word for silence («בבית הכר» and then «ם.», Maccabi call 26.11).
+     * quiet end of a word for silence («בבית הכר» and then «ם.», a phone menu).
      */
     private fun glue(token: String, stamp: Float): Boolean {
         val c = card ?: return false
@@ -369,7 +369,7 @@ class AppendLive(
 
     /**
      * A sentence of a menu that has not said its button yet: «…, לצורך הזמנת רופא לביקור בית.» and then «אנא הקישו 6»
-     * (the server's _in_menu; *3555, 16.12: the number went to the next item's card).
+     * (the server's _in_menu; a phone menu: the number went to the next item's card).
      */
     private fun inMenu(c: Card): Boolean {
         if (!MenuWords.enabled || c.button) return false
@@ -613,7 +613,7 @@ class AppendLive(
             }
             if (close && result.words.isEmpty() && c.out.isEmpty() && context.isNotEmpty() && LiveText.speech(text)) {
                 // Nothing at all for real words: the context made the model think them translated. Without it, it
-                // translates them (Mor call replay 26.11).
+                // translates them (a call's replay).
                 result = mt.generate(text, forced, emptyList(), close = true, why = "close-no-context")
                 listener.trace("append_without_context", mapOf("card" to c.id, "words" to result.words.size))
             }
@@ -688,8 +688,8 @@ class AppendLive(
         if (close) {
             synchronized(lock) {
                 // the whole sentence to its end in one call, nothing cut: as the final pass would translate it
-                // Without drafts (0.30.1, Igor 08.12 «да»): a card cut at a comma or a pause is translated whole by
-                // this one call too; its final pass was «same» 3 of 3 in the call of 08.12 16:39 and cost 0.2–0.4 s.
+                // Without drafts (0.30.1): a card cut at a comma or a pause is translated whole by
+                // this one call too; its final pass was «same» 3 of 3 in a call and cost 0.2–0.4 s.
                 val ended = result?.stop in setOf("end", "sentence") && stop in setOf("end", "sentence") &&
                     !LiveText.endedEarly(result!!.words, words.size)
                 c.wholeClose = !mt.finalDiffers && whole && c.base == 0 && c.out.isNotEmpty() && words.size == c.words.size &&
@@ -896,7 +896,7 @@ class AppendLive(
         const val RECENT = 40      // closed cards kept for what comes after them
         // The server's (append_live.py): a card without its full stop goes on with a word within `join` s of its last word
         const val MEETING_JOIN = 2.0
-        const val CALL_JOIN = 1.0      // a call's pause is 1 s too (measured on the calls of 20.12)
+        const val CALL_JOIN = 1.0      // a call's pause is 1 s too (measured on four calls)
         const val JOIN_HOLD = 0.5
         const val AWAIT = 3.0      // how long a menu item ended by a full stop waits for its «אנא הקישו N»
         const val MENU_RECENT = 3  // a card is in a menu when one of this many cards before it ended with a button

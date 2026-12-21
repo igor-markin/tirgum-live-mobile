@@ -4,8 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The dictionary of 0.25.1: what the recognizer heard in Maccabi Dent's menu (calls of 06.12), and terms. */
-class Fixes0251Test {
+/** The dictionary of 0.25.1: what the recognizer heard in a phone menu, and terms. */
+class MenuTermsTest {
     private fun fix(he: String) = MenuWords.fix(LiveText.heardFix(he))
 
     /** 18:47, card 6, as recognized: «водитель Иисус», «удовольствие». */
@@ -38,16 +38,16 @@ class Fixes0251Test {
     }
 
     @Test fun termsMarkAndUnmark() {
-        val terms = listOf(Terms.Term(Regex("מכבי דנט"), "Маккаби Дент"))
-        val (marked, ru) = Terms.mark("ברוכים הבאים למכבי דנט", terms)
+        val terms = listOf(Terms.Term(Regex("לוטם דנט"), "Лотем Дент"))
+        val (marked, ru) = Terms.mark("ברוכים הבאים ללוטם דנט", terms)
         assertEquals("ברוכים הבאים ל9301", marked)
-        assertEquals("Добро пожаловать в Маккаби Дент", Terms.unmark("Добро пожаловать в 9301", ru))
+        assertEquals("Добро пожаловать в Лотем Дент", Terms.unmark("Добро пожаловать в 9301", ru))
         assertNull(Terms.unmark("Добро пожаловать", ru))
         assertNull(Terms.unmark("9301 и 9301", ru))
         assertEquals("שלום" to emptyList<String>(), Terms.mark("שלום"))
     }
 
-    /** 0.25.2, Igor's yes 06.12: menu item 7 of Maccabi Dent, as recognized and as spelled. */
+    /** 0.25.2: a menu item, as recognized and as spelled. */
     @Test fun orthodontia() {
         val heard = fix("למעבר לנציג בנושא אורתודנטיה אנא הקישו 7.")
         assertEquals("למעבר לנציג בנושא אורתודונטיה אנא הקישו 7.", heard)

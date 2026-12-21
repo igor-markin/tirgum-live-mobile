@@ -1,11 +1,10 @@
 package com.markin.hebrewlive.live
 
 /**
- * Gender and «ты» through English (0.20.0, Igor 06.12): Bergamot translates he→en→ru, and English «I» and «you» have no
+ * Gender and «ты» through English (0.20.0): Bergamot translates he→en→ru, and English «I» and «you» have no
  * gender or number: «אני הולכת … עייפה» came back «я иду … устал», «לא יודע אם סיימת» «закончили ли вы». The Hebrew
- * shows them more often: «אני חושבת», «את», «אתה», «אתם». Igor 06.12: the speaker's gender holds for the whole call
- * («Род говорящего на весь звонок» — «давай»), he can set it himself during a call and before a new translation, and
- * «в иврите нет обращения на вы».
+ * shows them more often: «אני חושבת», «את», «אתה», «אתם». The speaker's gender holds for the whole
+ * call; it can be set during a call and before a new translation. Hebrew has no polite «вы».
  *
  * [speaker] and [addressee] read the Hebrew; [fix] mends the Russian word for word (the count of words stays, as the
  * live screen needs). "m" and "f" are the genders, "p" is many people (אתם).
@@ -84,7 +83,7 @@ object Gender {
 
     /**
      * The Hebrew speaks to many: «אתם», «סיימתם», «לכם»; and (0.29.0) the future «תוכלו», «תקבלו» (ת…ו: only «you»
-     * many), and a menu's «הקישו», «לחצו», «בחרו». The call of 08.12 15:28: Maccabi Dent's «תוכלו לבצע» went «вы
+     * many), and a menu's «הקישו», «לחצו», «בחרו». A clinic's menu: «תוכלו לבצע» went «вы
      * можете» → «ты можешь» because the other side was set as one person.
      */
     fun plural(hebrew: String): Boolean = hebrew.split(Regex("\\s+")).map(::core).any { w ->

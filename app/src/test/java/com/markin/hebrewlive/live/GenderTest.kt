@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Gender and «ты» through English (0.20.0, Igor 06.12). */
+/** Gender and «ты» through English (0.20.0). */
 class GenderTest {
     private fun fix(ru: String, speaker: String?, addressee: String?, singular: Boolean) =
         Gender.fix(ru.split(" "), speaker, addressee, singular).joinToString(" ")

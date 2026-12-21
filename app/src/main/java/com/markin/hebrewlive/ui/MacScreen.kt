@@ -158,7 +158,7 @@ private fun PlacePicker(state: AppState, actions: AppActions) {
 }
 
 /**
- * «Перевод на Маке» (T-737, stage 1): the Mac's address and state. «Звонок» and «Микрофон» start the app's session
+ * «Перевод на Маке» (stage 1): the Mac's address and state. «Звонок» and «Микрофон» start the app's session
  * (the same as «Перевести» over the dialer does on a call); its translation is on the call's screen.
  */
 @Composable

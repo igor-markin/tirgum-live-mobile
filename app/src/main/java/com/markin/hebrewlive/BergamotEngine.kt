@@ -8,12 +8,11 @@ import java.io.File
 data class MtStats(val tokens: Int = 0, val genMs: Double = 0.0, val stop: String = "")
 
 /**
- * The translator (0.20.0, Igor 06.12: «полностью переходим на переводчик от файрфокс»): Firefox's bergamot-translator
+ * The translator (0.20.0): Firefox's bergamot-translator
  * with Mozilla's «tiny» Marian models. Every language goes through English, as in Firefox (Mozilla trains only pairs with
  * English): Hebrew to Russian is he→en then en→ru. `dirs`: the folder of each direction's model («heen» → its
  * model.bin, lex.bin, vocab.spm), on the phone the downloaded language sets ([ModelStore]). A direction whose set is
- * missing gives null. Hebrew to English is Mozilla's tiny model for the drafts and the final text alike (0.32.2,
- * Igor 11.12: «убери big»: OPUS-MT big was worse than the draft in 3 of 8 phrases of a call and is gone).
+ * missing gives null. Hebrew to English is Mozilla's tiny model for the drafts and the final text alike (0.32.2: OPUS-MT big was worse than the draft in 3 of 8 phrases of a call and is gone).
  *
  * It is not a language model: no prompt, no forced prefix, no attention, no context of earlier sentences. The live
  * screen asks it through [chunk]: each call translates only the words of the open sentence no earlier call translated,
@@ -58,7 +57,7 @@ class BergamotEngine(dirs: Map<String, File>, engine: Map<String, Map<String, St
         return a to b
     }
 
-    /** Cores as [LiveSettings.mtThreads] says, given to the engine when they change (08.12). */
+    /** Cores as [LiveSettings.mtThreads] says, given to the engine when they change. */
     private var threadsSet = 0
     private fun threads() {
         val n = LiveSettings.mtThreads
@@ -150,7 +149,7 @@ class BergamotEngine(dirs: Map<String, File>, engine: Map<String, Map<String, St
     companion object {
         /**
          * As Firefox runs these models (toolkit/components/translations, bergamot-translator's tiny settings), but
-         * max-length-factor 3: with 2 a one-word source is cut, «שלום» → «Hello» → «Здравству» (Pixel 06.12 10:50;
+         * max-length-factor 3: with 2 a one-word source is cut, «שלום» → «Hello» → «Здравству» (measured on a Pixel;
          * bergamot 0.4.5: 3 and 5 give «Здравствуйте»).
          */
         fun config(dir: File, engine: Map<String, String> = emptyMap()): String {

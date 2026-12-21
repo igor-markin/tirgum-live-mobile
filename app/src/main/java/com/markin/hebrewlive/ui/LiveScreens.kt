@@ -88,7 +88,7 @@ private fun clock(seconds: Double): String {
     return "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
 }
 
-/** «Я», «Рядом», or the other side: its name or number when the phone knows it (10.12), else «Собеседник». */
+/** «Я», «Рядом», or the other side: its name or number when the phone knows it, else «Собеседник». */
 private fun sideLabel(side: String, other: String? = null) = when (side) {
     "me" -> "Я"
     "mic" -> "Рядом"
@@ -108,7 +108,7 @@ fun langLabel(lang: String) = when (lang) {
     else -> "на иврите"
 }
 
-/** How a card is drawn: FULL outside a call; on a call the LAST phrase big and the EARLIER ones small (16.12). */
+/** How a card is drawn: FULL outside a call; on a call the LAST phrase big and the EARLIER ones small. */
 enum class CardLook { FULL, LAST, EARLIER }
 
 @Composable
@@ -118,7 +118,7 @@ fun LiveCard(card: CardUi, partial: String?, showHebrew: Boolean, now: Boolean, 
     val scale = LocalTextScale.current
     val open = card.open
     var choosing by remember(card.id) { mutableStateOf(false) }
-    // a call (16.12): an earlier phrase is small, its Hebrew after a tap; the last one is big, with its Hebrew
+    // a call: an earlier phrase is small, its Hebrew after a tap; the last one is big, with its Hebrew
     var hebrewShown by remember(card.id) { mutableStateOf(false) }
     val small = look == CardLook.EARLIER
     val tapForHebrew = small && card.lang == "he" && card.hebrew.isNotEmpty() && onLanguage == null
@@ -132,13 +132,13 @@ fun LiveCard(card: CardUi, partial: String?, showHebrew: Boolean, now: Boolean, 
             val tag = if (card.lang != "he") " · ${langLabel(card.lang)}" else ""
             Caps("${sideLabel(card.side, other)} · ${if (now) "сейчас" else clock(card.at)}$tag", modifier = Modifier.weight(1f))
             if (card.final && look != CardLook.FULL) {
-                // a call names only the draft: one word fewer to read (16.12)
+                // a call names only the draft: one word fewer to read
             } else if (card.final) {
                 Ico(Icons.Check, p.primary, 14.dp)
                 Spacer(Modifier.width(4.dp))
                 T("чистовик", 12.sp, p.primary, FontWeight.Medium, spacing = .4.sp)
             } else {
-                // «перевожу» is «черновик» (Igor 10.12): the draft comes at once, the final pass replaces it
+                // «перевожу» is «черновик»: the draft comes at once, the final pass replaces it
                 Ico(Icons.Pencil, p.muted, 14.dp)
                 Spacer(Modifier.width(4.dp))
                 T("черновик", 12.sp, p.muted, FontWeight.Medium, spacing = .4.sp)
@@ -146,7 +146,7 @@ fun LiveCard(card: CardUi, partial: String?, showHebrew: Boolean, now: Boolean, 
         }
         val waiting = !card.final && card.lang == "he" && card.russian.isBlank()
         val ru = card.russian.ifBlank { if (open || waiting) "…" else "" }
-        // a draft is as big as the other phrases and half as bright (17.12, Igor: «не делай для черновика гигантский шрифт»);
+        // a draft is as big as the other phrases and half as bright;
         // the «✎ черновик» word above it says which it is, not the colour alone
         val draft = !card.final && card.lang == "he"
         val (size, line) = when {
@@ -160,8 +160,7 @@ fun LiveCard(card: CardUi, partial: String?, showHebrew: Boolean, now: Boolean, 
             // the English as heard, under its translation
             T(card.speech.joinToString(" ") { it.text }, (15 * scale).sp, p.muted, line = (22 * scale).sp)
         }
-        // the Hebrew while its translation is not there yet, even with «показывать иврит» off (Igor 08.12: «иврит,
-        // перевод в конце»)
+        // the Hebrew while its translation is not there yet, even with «показывать иврит» off
         val hebrewNow = when (look) { CardLook.FULL -> showHebrew; CardLook.LAST -> true; CardLook.EARLIER -> hebrewShown }
         if (card.lang == "he" && (hebrewNow || waiting) && card.hebrew.isNotEmpty()) {
             val text = buildAnnotatedString {
@@ -215,11 +214,11 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
     val s = state.session
     val list = rememberLazyListState()
     val cards = state.cards
-    // a call that just ended keeps its screen: its name, its cards and «💾 📤 ✅» (10.12)
+    // a call that just ended keeps its screen: its name, its cards and «💾 📤 ✅»
     val ended = s == null && state.lastCall != null
     val call = s?.kind == "call" || ended
     val other = (s?.title ?: state.lastTitle).takeIf { call && it != "Звонок" && it != "Пробный звонок" }
-    // Igor 16.12: the text scrolled by itself and could not be read back during a call. Scrolling up by hand stops
+    // the text scrolled by itself and could not be read back during a call. Scrolling up by hand stops
     // following the last phrase; «↓ К последней фразе», or scrolling down to the end, follows it again.
     var follow by remember { mutableStateOf(true) }
     val byHand = remember {
@@ -250,7 +249,7 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
             IconBtn(Icons.Gear, "Настройки") { go("settings") }
         }
         val live = s?.kind == "call"
-        // a call in progress: the Mac, the other side and the menu in one row of signs and words (16.12)
+        // a call in progress: the Mac, the other side and the menu in one row of signs and words
         if (live) CallStatusRow(state, actions) { go("menu") }
         if (call && !live) Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).semantics(mergeDescendants = true) {},
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -304,7 +303,7 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
             follow = true; scope.launch { list.animateScrollToItem(last) }
         }
         }
-        // the «Перевёл на русский» line under a call is gone (10.12); a microphone session keeps its notes
+        // the «Перевёл на русский» line under a call is gone; a microphone session keeps its notes
         if (!call) state.note?.let { note ->
             Row(Modifier.fillMaxWidth().background(p.warn).padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Ico(Icons.Warning, p.onWarn, 18.dp)
@@ -321,7 +320,7 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
                     verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = if (big) 1 else 3) {
                     if (s == null) Btn("Готово", Modifier.weight(1f), minHeight = 56.dp) { back() }
                     else {
-                        // the Russian voice into headphones (17.12); the sign and the word say which
+                        // the Russian voice into headphones; the sign and the word say which
                         Btn(if (state.speakRu) "🔊 Озвучка" else "🔈 Без озвучки", Modifier.weight(1f), container = p.secondaryBox,
                             content = p.onSecondaryBox, shape = RoundedCornerShape(24.dp), minHeight = 48.dp, size = 14.sp) {
                             actions.setPref("speak_ru", (!state.speakRu).toString())
@@ -338,8 +337,8 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
 
 /**
  * The call's buttons: my microphone 🎙️ (on, framed with ✓; off: 🔇; a long press says what it does), «🔢 Клавиши» (the
- * app's own keypad: the tones go straight into the call, no jump to the dialer, 17.12) and «📞 Завершить» (ends the call
- * here, 17.12). Each is a sign and a word, never a colour alone.
+ * app's own keypad: the tones go straight into the call, no jump to the dialer) and «📞 Завершить» (ends the call
+ * here). Each is a sign and a word, never a colour alone.
  */
 @Composable
 fun CallControls(state: AppState, actions: AppActions) {
@@ -425,7 +424,7 @@ private fun CellBox(modifier: Modifier, emoji: String, on: Boolean, hint: String
     }
 }
 
-/** After a call with nothing heard: one «✅ Готово»; a call with words opens its transcript by itself (17.12). */
+/** After a call with nothing heard: one «✅ Готово»; a call with words opens its transcript by itself. */
 @Composable
 private fun AfterCall(state: AppState, actions: AppActions, back: () -> Unit) {
     val p = LocalPalette.current
@@ -456,14 +455,14 @@ private fun points(n: Int) = when {
 }
 
 /**
- * The call's state in one row (16.12, Igor: the screen was «когнитивный ад»): the Mac «✓ Мак 14 мс», the other
+ * The call's state in one row: the Mac «✓ Мак 14 мс», the other
  * side «👩 Женщина ▾» (a tap chooses) and «🔢 Меню 5» (a tap opens it). Each is a sign and a word, never a colour alone.
  */
 @Composable
 private fun CallStatusRow(state: AppState, actions: AppActions, openMenu: () -> Unit) {
     val p = LocalPalette.current
     val s = state.session
-    // one row, whatever the count (Igor 16.12: «все пять кнопок должны быть в один ряд»): equal cells, the sign above its word
+    // one row, whatever the count: equal cells, the sign above its word
     // the phone's largest font would break the words of five cells: the row grows to 1.15 at most
     val d = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.15f))) {
@@ -503,7 +502,7 @@ private fun CallStatusRow(state: AppState, actions: AppActions, openMenu: () -> 
                 }
             }
         }
-        // the Russian voice: a tap turns it on or off (16.12); the sign and the word say which
+        // the Russian voice: a tap turns it on or off; the sign and the word say which
         Chip(if (state.speakRu) "🔊" else "🔈", if (state.speakRu) "Озвучка" else "Без озвучки",
             said = if (state.speakRu) "Озвучка перевода включена. Выключить" else "Озвучка перевода выключена. Включить", modifier = cell) {
             actions.setPref("speak_ru", (!state.speakRu).toString())
@@ -530,7 +529,7 @@ private fun Chip(sign: String, word: String, said: String? = null, modifier: Mod
     }
 }
 
-/** The phrase being said on a call: its draft Russian at the phrases' size, half as bright (17.12), «✎ черновик» in words,
+/** The phrase being said on a call: its draft Russian at the phrases' size, half as bright, «✎ черновик» in words,
  *  the Hebrew small under it. */
 @Composable
 private fun CallDraft() {
@@ -595,8 +594,7 @@ fun MenuScreen(state: AppState, actions: AppActions, back: () -> Unit) {
 // ---------------------------------------------------------------- back from the dialer
 
 /**
- * The round button over the dialer during a call (10.12, Igor: no floating panel, «из звонилки назад — маленький
- * кружок поверх»): one tap opens the call's translation again; it can be dragged up and down.
+ * The round button over the dialer during a call (no floating panel): one tap opens the call's translation again; it can be dragged up and down.
  */
 @Composable
 fun ReturnBubble(state: AppState, onOpenApp: () -> Unit, onDrag: (Int) -> Unit) {

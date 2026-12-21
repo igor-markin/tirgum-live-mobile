@@ -32,7 +32,7 @@ class TranslatorTextTest {
             assertEquals(s, he(s))
     }
 
-    /** Counting (Pixel 06.12 10:50: «Один, два, …, девять, 10»): a list is digits throughout. */
+    /** Counting (measured on a Pixel: «Один, два, …, девять, 10»): a list is digits throughout. */
     @Test fun list() {
         assertEquals("1, 2, 3, 4, 5, 6, 7, 8, 9, 10", he("אחת, שתיים, שלוש, ארבע, חמש, שש, שבע, שמונה, תשע, עשר"))
         assertEquals("יש לי שלושה ילדים, אחד בבית", he("יש לי שלושה ילדים, אחד בבית"))

@@ -7,9 +7,9 @@ import kotlin.math.pow
 /**
  * A fixed gain with a peak limiter for the microphone, before the recognizer (0.35.0).
  *
- * The meetup of 14.12 was recorded by the phone at -42.5 LUFS (speech is usually near -20). On that recording, +20 dB
+ * A talk was recorded by the phone at -42.5 LUFS (speech is usually near -20). On that recording, +20 dB
  * with a limiter took the recognizer from 31.8 % to 30.6 % WER and 101 to 105 of 135 terms right, at almost no cost
- * (asr-candidates.md, 15.12). Noise suppressors (RNNoise, DeepFilterNet3) made it worse: they cut the quiet consonants
+ * (asr-candidates.md). Noise suppressors (RNNoise, DeepFilterNet3) made it worse: they cut the quiet consonants
  * and word endings the recognizer needs, so there is none here.
  *
  * The limiter has an instant attack and an exponential release: a sample that the gain would push past [ceiling] gets

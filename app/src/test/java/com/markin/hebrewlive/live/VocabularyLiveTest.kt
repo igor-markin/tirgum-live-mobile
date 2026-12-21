@@ -3,7 +3,7 @@ package com.markin.hebrewlive.live
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Our word list on the live he→ru translation (Igor 10.12): marks the translator keeps, the Russian after it. */
+/** Our word list on the live he→ru translation: marks the translator keeps, the Russian after it. */
 class VocabularyLiveTest {
     @Test fun anEntryBecomesAMark() {
         val (marked, ru) = Terms.mark("אני גר בחיפה עם המשפחה")
