@@ -99,6 +99,13 @@ class AfterCallTest {
         assertNull(SessionStats.sound(SessionStats.Side.HEARD))
     }
 
+    /** Two builds of one version are told apart by their commit. */
+    @Test fun theReportNamesTheBuild() {
+        val v = App.core.report().version
+        assertTrue(v, Regex("\\d+\\.\\d+\\.\\d+ \\(\\d+(, [0-9a-f]{7,})?\\)").matches(v))
+        assertTrue(BuildConfig.COMMIT in v)
+    }
+
     @Test fun theBusiestMomentOfTheProcessor() {
         SessionStats.begin()
         SessionStats.memory(500)

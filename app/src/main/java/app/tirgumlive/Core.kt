@@ -1037,7 +1037,7 @@ class Core(private val app: Application) : AppActions {
         val memory = android.app.ActivityManager.MemoryInfo().also { app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it) }
         fun gb(bytes: Long) = "%.1f".format(Lang.locale, bytes / 1e9)
         return Report(
-            version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}" + BuildConfig.COMMIT.let { if (it.isEmpty()) ")" else ", $it)" },
             android = "${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
             phone = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
             mode = tr(if (state.phoneMode == "exact") R.string.mode_exact_full else R.string.mode_fast),
