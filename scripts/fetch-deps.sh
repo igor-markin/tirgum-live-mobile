@@ -60,4 +60,8 @@ decoder.int8.onnx feb03e7c8aa761593a9284a6fa1e91259be3702de75f630062256c1a59c5a9
 joiner.int8.onnx 1d2c6d8e6dabc5eb52de52e95718e9bdfbffbfe7ead3808fb5ffd74e83bd9cae
 tokens.txt e4ebb5e72a6aeef47437a55fa2308ebbedb7c51c557de7a89bf965c23ea9af4a
 LIST
+# the same encoder exported again with a chunk of 0.64 s, for the draft (its release says how)
+f=app/src/main/assets/asr/encoder-chunk32.int8.onnx
+[ -f "$f" ] || curl -fsSLo "$f" "https://github.com/igor-markin/tirgum-live-mobile/releases/download/asr-chunk32-1/encoder-chunk32.int8.onnx"
+check "$f" fc860d2ae518e8772b6ba5d079650e01c2174d76fbc5107be775920be21ab9a4
 echo "deps ok"

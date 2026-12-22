@@ -109,6 +109,10 @@ object MacLink {
 
     /** 100 ms each: longer than the pause that ends a phrase of a meeting ([LiveSettings.meetingPause]). */
     private const val PAUSE_CHUNKS = 45
+    /** The phone's heat is looked at every 5 s. */
+    private const val HEAT_BLOCKS = 50
+    /** Too warm for the second recognizer ([Ahead]). */
+    @Volatile private var hot = false
     private const val SILENT_MS = 3000L
     private const val RETRY_MS = 2000L
     private val main = Handler(Looper.getMainLooper())
@@ -322,7 +326,7 @@ object MacLink {
             ui { if (g == gen) { conn = Conn.CONNECTING; detail = if (PhoneModels.isLoaded) "" else tr(R.string.loading_models) } }
             val models = PhoneModels.get(appContext)
             if (models == null) { ui { if (g == gen) { conn = Conn.OFFLINE; detail = PhoneModels.error } }; return }
-            engine = PhoneEngine(models, source == Source.CALL, { exact && GemmaMt.loaded }, object : PhoneEngine.Out {
+            engine = PhoneEngine(models, source == Source.CALL, { exact && GemmaMt.loaded }, { App.core.activityVisible && !hot }, object : PhoneEngine.Out {
                 override fun partial(he: String, ru: String) { heard(g, he, ru) }
                 override fun draft(id: Int, he: String, ru: String) { this@MacLink.draft(g, Line(id, he, ru, null, final = false)) }
                 override fun settled(id: Int) { this@MacLink.settled(g, id) }
@@ -334,7 +338,10 @@ object MacLink {
             val chunk = ShortArray(AudioInput.RATE / 10)
             val gain = MicGain()
             var quiet = 0
+            val power = appContext.getSystemService(android.os.PowerManager::class.java)
+            var blocks = 0
             while (g == gen) {
+                if (blocks++ % HEAT_BLOCKS == 0) hot = power.currentThermalStatus >= android.os.PowerManager.THERMAL_STATUS_MODERATE
                 if (paused && source == Source.MIC) {
                     // «Пауза» lets the microphone go; a few seconds of a quiet room end the phrase that was open
                     if (inp != null) { inp.close(); inp = null; quiet = 0; ui { if (g == gen) { input = null; sink?.input(null) } } }

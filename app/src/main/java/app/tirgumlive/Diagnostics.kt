@@ -44,7 +44,7 @@ object Diagnostics {
     }
 
     fun session(): List<String> = buildList {
-        val names = mapOf(SessionStats.Stage.HEARD to R.string.diag_heard, SessionStats.Stage.DRAFT to R.string.diag_draft,
+        val names = mapOf(SessionStats.Stage.SEEN to R.string.diag_seen, SessionStats.Stage.READ to R.string.diag_read, SessionStats.Stage.HEARD to R.string.diag_heard, SessionStats.Stage.DRAFT to R.string.diag_draft,
             SessionStats.Stage.FINAL to R.string.diag_final, SessionStats.Stage.EXACT to R.string.diag_exact)
         for ((stage, name) in names) SessionStats.of(stage)?.let { add(tr(name, tr(R.string.diag_times, it.median.toLong(), it.p90.toLong(), it.count))) }
         for ((side, name) in listOf(SessionStats.Side.HEARD to R.string.diag_sound_heard, SessionStats.Side.OWN to R.string.diag_sound_own))

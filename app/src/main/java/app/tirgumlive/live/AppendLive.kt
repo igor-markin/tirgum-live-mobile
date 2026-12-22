@@ -257,6 +257,17 @@ class AppendLive(
         he to (if (c == null || he.isEmpty()) "" else c.russianText())
     }
 
+    /** The open phrase as [open] gives it; [ends]: where its words end; [last]: the last word heard, of a closed card too; [id]: its card's, also before there is one. */
+    class Open(val id: Int, val he: String, val ru: String, val ends: List<Double>, val last: Heard?)
+
+    fun opened(): Open = synchronized(lock) {
+        val c = card?.takeIf { !it.closed && !it.closing }
+        val (he, ru) = open()
+        val said = c?.words.orEmpty() + listOfNotNull(current)
+        val last = said.lastOrNull() ?: card?.words?.lastOrNull() ?: recent.lastOrNull()?.words?.lastOrNull()
+        Open(c?.id ?: (counter + 1), he, ru, said.map { it.end }, last?.let { Heard(it.text, it.end) })
+    }
+
     /** The recognizer's stream was reset after an endpoint: token numbering starts again. */
     fun streamReset() = synchronized(lock) {
         seen = 0

@@ -8,8 +8,9 @@ import kotlin.concurrent.thread
 /** How the last session went, in numbers only: for «Сообщить о проблеме». Begun by [begin], kept after [end] until the next one. */
 object SessionStats {
     /** What a phrase waits for. HEARD: a word's end → it is on the screen. DRAFT, FINAL and EXACT: the time of a draft's translation; the
-     * phrase's end → its text; «Точный»'s own time, with the wait for the phrases before it. */
-    enum class Stage { HEARD, DRAFT, FINAL, EXACT }
+     * phrase's end → its text; «Точный»'s own time, with the wait for the phrases before it.
+     * SEEN and READ: a word's end → it is on the screen, from whichever recognizer was first ([Ahead]); → the draft's Russian has it. */
+    enum class Stage { SEEN, READ, HEARD, DRAFT, FINAL, EXACT }
 
     private const val MOST = 5000
     private val times = Stage.entries.associateWith { ArrayList<Double>() }
