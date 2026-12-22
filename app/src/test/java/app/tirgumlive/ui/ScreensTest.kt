@@ -155,7 +155,7 @@ class ScreensTest {
         rule.waitForIdle(); save("cards")
         rule.onNodeWithText("✓ 🎯 Точный").assertExists()
         rule.onNodeWithText("экспериментальный").assertExists()
-        rule.onNodeWithText("⋯ черновик").assertExists()
+        rule.onAllNodesWithText("⋯ черновик").assertCountEquals(2)      // the phrase waiting for its final text, and the open card
         rule.onAllNodesWithText("✓ готово").assertCountEquals(2)
         rule.onNodeWithText("קחו מספר וחכו, יקראו לכם").assertExists()
         rule.onNodeWithText("⏸ Пауза").performClick()

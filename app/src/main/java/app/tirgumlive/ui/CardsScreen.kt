@@ -1,12 +1,14 @@
 package app.tirgumlive.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,14 +17,13 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,8 +33,15 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -49,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.tirgumlive.MacLink
 import app.tirgumlive.R
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -128,39 +137,77 @@ private fun Phrases(state: AppState, live: Boolean) {
         }
     }
     LaunchedEffect(list) {
-        snapshotFlow { list.isScrollInProgress to list.canScrollForward }.collect { (moving, more) -> if (!moving && !more) follow = true }
+        // the list begins at its bottom
+        snapshotFlow { list.isScrollInProgress to list.canScrollBackward }.collect { (moving, more) -> if (!moving && !more) follow = true }
     }
-    val saying = live && MacLink.partial.isNotBlank()
-    val last = state.cards.size - 1 + if (saying) 1 else 0
-    LaunchedEffect(follow, state.cards.size, state.cards.lastOrNull()?.russian, saying, MacLink.partialRu.isBlank()) {
-        if (follow && last >= 0) list.animateScrollToItem(last)
+    val listening = live && state.session?.paused != true
+    val phrases = state.cards.filter { it.notice.isEmpty() }
+    // the open phrase's text stays a moment after it ends, until its card takes the place
+    val said = remember { mutableStateOf("" to "") }
+    val heard = MacLink.partial to MacLink.partialRu
+    val lastPhrase = phrases.lastOrNull()?.id
+    LaunchedEffect(heard, lastPhrase) {
+        if (heard.first.isBlank() && said.value.first.isNotBlank()) delay(HOLD_MS)
+        said.value = heard
     }
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().nestedScroll(byHand), state = list,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom)) {
-            items(state.cards, key = { "c${it.id}" }) { if (it.notice.isNotEmpty()) NoticeCard(it) else PhraseCard(if (state.showHebrew || it.russian.isBlank()) it.hebrew.joinToString(" ") else "", it.russian, it.final) }
-            if (saying) item(key = "saying") { PhraseCard(MacLink.partial + " …", MacLink.partialRu, final = false) }
+    val keys = remember { CalmKeys() }
+    val before = keys.open
+    val taken = keys.take(phrases.map { it.id }, listening)
+    val open = if (heard.first.isNotBlank()) heard else if (keys.open == before) said.value else "" to ""
+    val byId = phrases.indices.associate { phrases[it].id to taken[it] }
+    val items = state.cards.map { card ->
+        if (card.notice.isNotEmpty()) CalmItem("n${card.id}", bright = false) { NoticeCard(card) }
+        else CalmItem(byId.getValue(card.id), bright = card.final) { lit ->
+            PhraseCard(if (state.showHebrew || card.russian.isBlank()) card.hebrew.joinToString(" ") else "", card.russian, card.final, lit)
         }
-        if (!follow && last >= 0) Btn(stringResource(R.string.to_last), Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).shadow(6.dp, RoundedCornerShape(24.dp)),
+    } + if (live) listOf(CalmItem(keys.open, bright = false, open = true, shown = listening) { lit ->
+        PhraseCard(if (open.first.isBlank()) " " else open.first + " …", open.second, final = false, lit, open = true)
+    }) else emptyList()
+    Box(Modifier.fillMaxSize()) {
+        CalmList(list, items, follow, Modifier.nestedScroll(byHand))
+        if (!follow && items.isNotEmpty()) Btn(stringResource(R.string.to_last), Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).shadow(6.dp, RoundedCornerShape(24.dp)),
             icon = Icons.Down, shape = RoundedCornerShape(24.dp), minHeight = 48.dp, size = 15.sp) {
-            follow = true; scope.launch { list.animateScrollToItem(last) }
+            follow = true; scope.launch { list.animateScrollToItem(0) }
         }
     }
 }
+
+/** How long the open card keeps the text of a phrase that ended and has no card yet. */
+private const val HOLD_MS = 600L
 
 /** What the app did by itself, among the phrases; read aloud by TalkBack when it comes. */
 @Composable
 fun NoticeCard(card: CardUi) = Notice(card.notice, Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite })
 
-/** One phrase: the Hebrew small on top, the Russian large; a draft is in italics and says so, a done one says so too. */
+/**
+ * One phrase: the Hebrew small on top, the Russian large; a draft is grey, in italics, dashed and says so, a done one says so too.
+ * [lit]: 1 the bright card (lighter, framed), 0 the others. [open]: the card being said, with room for two lines, so that its words do not move the others.
+ */
 @Composable
-fun PhraseCard(hebrew: String, russian: String, final: Boolean) {
+fun PhraseCard(hebrew: String, russian: String, final: Boolean, lit: State<Float>, open: Boolean = false) {
     val p = LocalPalette.current
     val scale = LocalTextScale.current
-    BoxCard(gap = 6.dp) {
-        if (hebrew.isNotBlank()) Text(hebrew, Modifier.fillMaxWidth(), color = p.muted, fontSize = (16 * scale).sp, lineHeight = (23 * scale).sp, style = HebrewStyle)
-        Text(russian.ifBlank { "…" }, color = p.text, fontSize = (23 * scale).sp, lineHeight = (31 * scale).sp,
-            fontStyle = if (final) FontStyle.Normal else FontStyle.Italic, fontWeight = if (final) FontWeight.Medium else FontWeight.Normal)
+    // with a very large font the empty second line would push the finished phrase off the screen
+    val roomy = scale * LocalDensity.current.fontScale < 1.5f
+    val done by animateFloatAsState(if (final) 1f else 0f, tween(450), label = "done")
+    val text = lerp(p.muted, p.text, done)
+    Column(Modifier.fillMaxWidth().drawBehind {
+        val round = CornerRadius(16.dp.toPx())
+        drawRoundRect(lerp(p.surface, p.surfaceHigh, lit.value), alpha = done, cornerRadius = round)
+        val line = 2.dp.toPx()
+        val inside = Size(size.width - line, size.height - line)
+        if (done < 1f) drawRoundRect(p.outline, Offset(line / 2, line / 2), inside, round, alpha = 1f - done,
+            style = Stroke(line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
+        if (lit.value > 0f) drawRoundRect(p.primary, Offset(line / 2, line / 2), inside, round, alpha = lit.value, style = Stroke(line))
+    }.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (hebrew.isNotEmpty()) Text(hebrew, Modifier.fillMaxWidth(), color = p.muted, fontSize = (16 * scale).sp, lineHeight = (23 * scale).sp, style = HebrewStyle)
+        // the draft's words change as they come; the finished text fades in over them
+        val draft = remember { mutableStateOf(russian) }
+        if (!final) draft.value = russian
+        Crossfade(if (final) russian else null, animationSpec = tween(450), label = "text") { ready ->
+            Text((ready ?: draft.value).ifBlank { "…" }, color = text, fontSize = (23 * scale).sp, lineHeight = (31 * scale).sp, minLines = if (open && roomy) 2 else 1,
+                fontStyle = if (ready != null) FontStyle.Normal else FontStyle.Italic, fontWeight = if (ready != null) FontWeight.Medium else FontWeight.Normal)
+        }
         T(stringResource(if (final) R.string.card_done else R.string.card_draft), 13.sp, p.muted, FontWeight.Medium)
     }
 }
