@@ -22,6 +22,7 @@ import okio.ByteString.Companion.toByteString
 import org.json.JSONObject
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
@@ -144,15 +145,32 @@ object MacLink {
         heardGender = ""; phoneSession = onPhone
         Trace.event("mac_start", "source" to src.name, "on" to if (onPhone) "phone" else "mac", "url_set" to url(appContext).isNotBlank())
         val here = onPhone
-        audioThread = Thread({ if (here) phoneLoop(g) else loop(g) }, "mac-audio").apply { if (here) priority = Thread.MAX_PRIORITY; start() }
+        val free = CountDownLatch(1).also { released = it }
+        audioThread = Thread({ if (here) phoneLoop(g, free) else loop(g) }, "mac-audio").apply { if (here) priority = Thread.MAX_PRIORITY; start() }
     }
 
-    fun stop() {
-        if (!running) return
+    /** Sessions on the phone that have been stopped and still translate their last phrase: where its lines go. */
+    private val ending = java.util.concurrent.ConcurrentHashMap<Int, Ending>()
+    private class Ending(val rest: (Line) -> Unit, val done: () -> Unit)
+    /** The phone's models are in use: by the session that runs, or by one that ends. */
+    val needsModels: Boolean get() = phoneSession || ending.isNotEmpty()
+    /** The last session whose thread is over: it may end by itself, without its models. On the main thread. */
+    private var over = 0
+    /** The audio thread has let the microphone go. */
+    private var released = CountDownLatch(0)
+
+    /**
+     * The microphone is free when this returns. A session on the phone may still translate the phrase that was open: [rest]
+     * gets its lines, then [done] is called; both on the main thread, [done] always.
+     */
+    fun stop(rest: (Line) -> Unit = {}, done: () -> Unit = {}) {
+        if (!running) { ui(done); return }
+        if (phoneSession && over != gen) ending[gen] = Ending(rest, done) else ui(done)
         gen++
         running = false
         ws?.close(1000, "stop"); ws = null; online = false
-        audioThread?.join(2000); audioThread = null
+        if (phoneSession) released.await(2, TimeUnit.SECONDS) else audioThread?.join(2000)
+        audioThread = null
         sink = null; recorder = null; paused = false; phone = null; phoneSession = false
         conn = Conn.OFF; input = null; partial = ""; partialRu = ""; rttMs = null
         Trace.event("mac_stop", "dropped_s" to droppedS)
@@ -252,14 +270,14 @@ object MacLink {
     }
 
     private fun draft(g: Int, line: Line) = ui {
-        if (g != gen) return@ui
+        if (g != gen) { ending[g]?.rest?.invoke(line); return@ui }
         val at = lines.indexOfFirst { it.id == line.id }
         if (at >= 0) { if (!lines[at].final) lines[at] = line } else insert(line)
         sink?.draft(line)
     }
 
     private fun final(g: Int, line: Line) = ui {
-        if (g != gen) return@ui
+        if (g != gen) { ending[g]?.rest?.invoke(line); return@ui }
         val at = lines.indexOfFirst { it.id == line.id }
         if (at >= 0) lines[at] = line else insert(line)
         sink?.final(line)
@@ -296,7 +314,7 @@ object MacLink {
     }
 
     /** The session on the phone: the models, then the audio goes to [PhoneEngine]. */
-    private fun phoneLoop(g: Int) {
+    private fun phoneLoop(g: Int, free: CountDownLatch) {
         val session = g
         var inp: AudioInput? = null
         var engine: PhoneEngine? = null
@@ -344,7 +362,11 @@ object MacLink {
             ui { if (g == gen) { conn = Conn.OFFLINE; detail = tr(R.string.engine_stopped, e.message.orEmpty()) } }
         } finally {
             inp?.close()
+            free.countDown()
+            runCatching { engine?.finish() }.onFailure { Trace.error("phone_engine", it) }
             engine?.close()
+            // after the lines that are already on their way to the main thread
+            ui { over = g; ending.remove(g)?.done?.invoke() }
         }
     }
 

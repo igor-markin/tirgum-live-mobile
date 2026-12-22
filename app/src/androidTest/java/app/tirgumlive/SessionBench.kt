@@ -148,8 +148,10 @@ class SessionBench {
             if (i > 0) ui { core.setPref("phone_mode", p.first) }
             parts.put(part(core, p.first, p.second, frames, pm) { tape.behind })
         }
-        ui { core.stopSession() }
+        // the phrase that is open when the session is stopped has to be in its history
+        ui { out.put("open_at_stop", MacLink.partial).put("lines_at_stop", MacLink.lines.size); core.stopSession() }
         Thread.sleep(3000)
+        ui { core.state.history.firstOrNull()?.lines?.let { l -> out.put("lines_saved", l.size).put("last_saved", l.lastOrNull()?.let { "${it.he} | ${it.ru} | ${it.final}" }) } }
         return out.put("parts", parts).put("rss_after_mb", rss()).put("gemma_after", GemmaMt.loaded)
     }
 

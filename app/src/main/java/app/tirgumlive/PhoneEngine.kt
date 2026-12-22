@@ -221,7 +221,21 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
     /** «Быстрый» was chosen: the phrases that wait for the slow model get the text they have, now. */
     fun fast() = finals.giveUp()
 
-    /** The session ends: the open phrase is dropped, as when the link to the Mac closes. */
+    @Volatile private var ending = false
+
+    /**
+     * The session ends: the phrase still open is closed as heard and gets its text, and those that wait for the slow model
+     * keep the text they have. From the thread of [audio], after the last of it; [close] comes next.
+     */
+    fun finish() {
+        ending = true
+        finals.giveUp()
+        stream.acceptWaveform(FloatArray((1.3 * AudioInput.RATE).toInt()), AudioInput.RATE)
+        collect(decode(), true, "end")
+        live.finish("end", FINISH_MS)
+    }
+
+    /** Frees the session's own memory; what is still open is dropped ([finish] first keeps it). */
     fun close() {
         finals.close()
         live.shutdown()
@@ -259,7 +273,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         } else if (done.add(c.id)) {
             if (c.id !in drafted) pitch(c)
             if (!LiveText.hasWords(he)) out.settled(c.id)
-            else if (!c.notHebrew && exact()) {
+            else if (!c.notHebrew && exact() && !ending) {
                 out.draft(c.id, he, c.russianText())
                 waiting[c.id] = he to c.span().second
                 SessionStats.queue(waiting.size)
@@ -308,5 +322,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
          * 1.5 s sooner than with 3 s, 6 torn phrases instead of 4). A meeting has [LiveSettings.meetingPause].
          */
         const val CALL_PAUSE = 1.0
+        /** Longer than the translation of a last phrase takes; the history waits for it. */
+        const val FINISH_MS = 2000L
     }
 }
