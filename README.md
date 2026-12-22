@@ -161,6 +161,8 @@ Without these four lines the release APK is left unsigned. `-PdebugSigned` signs
 
 - `./gradlew testDebugUnitTest` runs all unit tests, including the Compose screens under Robolectric (`ScreensTest`;
   `-Pscreens.out=<dir>` saves them as PNG). `EnglishTest` checks that no Russian word is left in the English interface.
+- GitHub runs them for every pull request and for `main` (`.github/workflows/tests.yml`), and checks that the tests for the phone
+  compile. The native engine and the release APK are not built there.
 - `testReleaseUnitTest` cannot run `ScreensTest`, because the test activity's manifest (`ui-test-manifest`) is a
   debug-only dependency.
 
