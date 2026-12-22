@@ -1,0 +1,49 @@
+package app.tirgumlive.live
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** «Please press N» and a health fund's options told by likeness, and what must not be taken for them. */
+class MenuLikenessTest {
+    private fun fix(he: String) = MenuPhrases.fix(MenuWords.fix(he))
+    private fun same(he: String) = assertEquals(he, fix(he))
+
+    @Test fun pleasePressInNewSpellings() {
+        for (heard in listOf("ענק יישוב 2", "אנארקישוב 2", "אנא קישוק 2", "אנא הקשיו 2", "נא קישור 2"))
+            assertTrue("$heard → ${fix(heard)}", fix(heard).endsWith("הקישו 2"))
+        assertEquals("אנא הקישו כוכבית 3", fix("אנא קישוק כוכב שלוש"))
+    }
+
+    /** Pairs of ordinary words (Common Voice sentences) that the likeness took for «please press». */
+    @Test fun ordinarySpeechBeforeANumber() {
+        for (he in listOf("ואני עכשיו 2", "והנה עכשיו 2", "נוגע שוב 2", "אנכי אשית 2", "נועה קשר 2", "אנא קחו 2", "אנא בקשו 2", "אנא המשיכו 2", "אני אקיש 2"))
+            same(he)
+    }
+
+    @Test fun ordinaryWordsDoNotLead() {
+        for (w in listOf("אני", "הנה", "נוגע", "נועה", "שלום", "תודה")) assertFalse(w, MenuWords.lead(w))
+    }
+
+    @Test fun optionSpelledRight() {
+        assertEquals("להצטרפות למכבי, לביטוחים המשלימים, או רישום תינוק, אנא הקישו 1.", fix("להצטרפות למכבי, לביטוחים הנוסלמים, או רישום תינוק, אנא הקישו 1."))
+        assertEquals("חדש. למוקד התפתחות הילד, אנא הקישו 3", fix("חדש. למוקד התפתחות הילב, אנא הקישו 3"))
+    }
+
+    /** Menus of other places: the options stay as heard. */
+    @Test fun otherMenus() {
+        for (he in listOf(
+            "למוקד המכירות, אנא הקישו 2.", "למוקד הזמנות, אנא הקישו 1.", "לחזרה לתפריט ראשי, אנא הקישו 9.", "למוקד החירום, אנא הקישו 1.",
+            "לבירור יתרה בחשבון, אנא הקישו 1.", "לשירות לקוחות, אנא הקישו 2.", "לתמיכה טכנית, אנא הקישו 3.", "לחסימת כרטיס אשראי, אנא הקישו 4.",
+            "להזמנת תור לרופא, אנא הקישו 1.", "להזמנת משלוח, אנא הקישו 2.", "לרכישת ביטוח רכב, אנא הקישו 3.", "לביטוח בריאות, אנא הקישו 4.",
+            "לדיווח על תקלה, אנא הקישו 5.", "למעבר לנציג, אנא הקישו 0.", "לשמיעת ההודעה, אנא הקישו 8.",
+        )) same(he)
+    }
+
+    @Test fun onlyBeforeAButton() {
+        assertEquals("דיברתי על התפתחות הילב", fix("דיברתי על התפתחות הילב"))
+        assertNull(MenuPhrases.closest("מה שלומך היום"))
+    }
+}

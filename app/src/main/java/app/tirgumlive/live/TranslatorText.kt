@@ -226,7 +226,7 @@ object TranslatorText {
      * «Press N» that en→ru 3.0 leaves a noun: «9301 Press 2.» → «Пресс 2.», the draft's «Пресса 2» (a call
      * 15:28, OPUS-MT big then en→ru 3.0).
      */
-    private val PRESS_RU = Regex("(?<![\\p{L}])(?:([Пп])ресс[аеуы]?|([Нн])ажат[оаы]?|[Pp]ress)(?=\\s+[0-9*#]+\\s*(?:[.,;!?]|$))")
+    private val PRESS_RU = Regex("(?<![\\p{L}])(?:([Пп])ресс[аеуы]?|([Нн])ажат[оаы]?|[Pp]ress)(?=\\s+(?:(?:зв[её]здочк|реш[её]тк)[ауи]\\s*(?:[0-9]+)?|[0-9*#]+)\\s*(?:[.,;!?]|$))")
 
     /** «לשירותכם» (at your service) went «На вашем сервисе» (replay of a call, 0.29.0). */
     private val AT_YOUR_SERVICE = Regex("(?<![\\p{L}])([Нн])а вашем сервисе(?![\\p{L}])")
@@ -246,6 +246,23 @@ object TranslatorText {
      * можете», replay of a call). Lower case after a word without a sentence end.
      */
     private val YOU_MID = Regex("(?<=[\\p{L}\\d,;:»)\\-] )В(?:ы|ас|ам|ами|аш|аша|аше|аши|ашего|ашей|ашему|ашим|ашими|ашу|аших)(?!\\p{L})")
+
+    /** «הם לחצו 5» (they pressed 5) tells of a press, it does not ask for one. */
+    private val WHO_PRESSED = Regex("(?:^|\\s)(?:הם|הן|אתם|אתן|אנשים|כולם|כבר|לא|אל|ש?הם)$")
+    private val PRESS_LAST = Regex("^(.*\\p{L}.*?)[,.;:]?\\s+לחצו (כוכבית |סולמית )?([0-9]{1,2})[.,]?$")
+
+    /**
+     * A menu option whose «press N» the models lost or bent ([ru] has no «нажмите N»): its subject is translated alone and
+     * the button is written here. [source] is what [hebrew] gave.
+     */
+    fun withPress(source: String, ru: String, translate: (String) -> String): String {
+        val m = PRESS_LAST.matchEntire(source.trim()) ?: return ru
+        val (subject, sign, n) = m.destructured
+        if (WHO_PRESSED.containsMatchIn(subject)) return ru
+        if (Regex("(?iu)нажмите\\s+(?:на\\s+)?(?:" + (if (sign.isEmpty()) "" else "(?:зв[её]здочку|реш[её]тку)\\s+") + ")" + n + "(?![0-9])").containsMatchIn(ru)) return ru
+        val key = when (sign.trim()) { "כוכבית" -> "звёздочку "; "סולמית" -> "решётку "; else -> "" }
+        return translate(subject).trim().trimEnd('.', ',', ';', ':', ' ') + ", нажмите $key$n."
+    }
 
     fun russian(text: String): String {
         if (text.isBlank()) return text

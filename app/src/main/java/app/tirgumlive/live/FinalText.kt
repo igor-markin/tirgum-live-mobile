@@ -49,7 +49,7 @@ object FinalText {
     fun take(he: String, source: String, draft: String, answer: String?, polish: (String) -> String = { it }): Taken {
         val first = answer?.trim()?.substringBefore('\n')?.trim().orEmpty()
         refused(source, first).let { if (it.isNotEmpty()) return Taken(draft, it) }
-        var ru = polish(first)
+        var ru = RudeGuard.clean(he, polish(first)).first
         if (LiveSettings.weekdays) ru = WeekdayGuard.fix(he, ru).first
         ru = LiveText.balanceQuotes(ru.split(" ")).joinToString(" ")
         // a phrase cut at a pause has no full stop of its own, as Bergamot's

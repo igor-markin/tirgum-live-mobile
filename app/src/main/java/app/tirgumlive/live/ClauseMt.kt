@@ -106,7 +106,9 @@ class ClauseMt(private val model: RawModel, private val trace: (Map<String, Any?
                     from: String, to: String, final: Boolean = false): ClauseResult {
         val began = System.nanoTime()
         if (cancelled()) return ClauseResult(emptyList(), "cancel")
-        val out = if (final) model.finalChunk(text, forced, close, upto, from, to) else model.chunk(text, forced, close, upto, from, to)
+        val (out, rude) = (if (final) model.finalChunk(text, forced, close, upto, from, to) else model.chunk(text, forced, close, upto, from, to))
+            ?.let { if (to == "ru") RudeGuard.clean(text, it) else it to 0 } ?: (null to 0)
+        if (rude > 0) trace(mapOf("ev" to "rude_masked", "count" to rude, "why" to why))
         var result = when {
             out == null -> ClauseResult(emptyList(), "error")
             close || upto == null -> ClauseResult(words(out), "end")

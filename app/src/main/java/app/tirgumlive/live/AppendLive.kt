@@ -60,7 +60,7 @@ class Card(val id: Int, val start: Double, val source: String) {
         val heard = words.subList(minOf(start, stop), stop).joinToString(" ") { it.text }
         val text = LiveText.heardFix(if (start == 0) LiveText.greetingComma(heard) else heard)
         if (text.isEmpty() || !MenuWords.enabled) return text
-        val fixed = MenuWords.fix(text)
+        val fixed = MenuPhrases.fix(MenuWords.fix(text))
         val whole = end == null || end >= words.size
         return if (button && whole && !LiveText.SENTENCE.containsMatchIn(fixed)) fixed.trimEnd(',', ';', ':') + "." else fixed
     }
