@@ -59,6 +59,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- «Ответить с Тиргум» and «Перевести» over the lock screen: only the app itself opens it. -->
+        <activity
+            android:name=".LockOffer"
+            android:exported="false"
+            android:theme="@style/OverLock"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|fontScale|density" />
         <service
             android:name=".CallService"
             android:exported="false"

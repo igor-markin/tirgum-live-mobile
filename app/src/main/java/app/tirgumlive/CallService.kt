@@ -24,6 +24,7 @@ class CallService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var audio: AudioManager
     private lateinit var overlay: Overlay
+    private lateinit var lock: LockWatch
     private val core get() = App.core
     private var mic = false
     private val listener = AudioManager.OnModeChangedListener { mode -> onMode(mode) }
@@ -36,6 +37,7 @@ class CallService : Service() {
         super.onCreate()
         audio = getSystemService(AudioManager::class.java)
         overlay = Overlay(this, core)
+        lock = LockWatch(this) { core.state.offer }
         channel()
         audio.addOnModeChangedListener(mainExecutor, listener)
         core.listeners += refresh
@@ -43,7 +45,7 @@ class CallService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // the notification's buttons, for a locked phone, where the floating one is not drawn
+        // the notification's buttons, beside the floating one
         when (intent?.action) {
             ACTION_ANSWER -> { core.answerWithTirgum(); return START_STICKY }
             ACTION_TRANSLATE -> { core.translateCall(); return START_STICKY }
@@ -97,6 +99,7 @@ class CallService : Service() {
             s?.kind == "call" && core.state.overlayOn && draw && !core.activityVisible -> overlay.show(null)
             else -> overlay.hide()
         }
+        lock.refresh()
         getSystemService(NotificationManager::class.java).notify(ID, notification())
     }
 
@@ -141,6 +144,8 @@ class CallService : Service() {
                 }
             }
             .setOngoing(true)
+            // its button on the lock screen too, where many phones hide the private ones; it names nobody
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setCategory(Notification.CATEGORY_SERVICE)
             .build()
     }
@@ -150,6 +155,7 @@ class CallService : Service() {
         audio.removeOnModeChangedListener(listener)
         core.listeners -= refresh
         overlay.hide()
+        lock.stop()
         main.removeCallbacksAndMessages(null)
         Trace.event("call_service", "destroyed" to true)
         super.onDestroy()

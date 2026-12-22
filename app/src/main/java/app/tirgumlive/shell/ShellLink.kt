@@ -67,9 +67,12 @@ object ShellLink {
     fun canSwitchWireless(context: Context): Boolean = !switchRefused &&
         context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
+    /** It may do so now, without being asked: only on a network it knows ([KnownWifi]); elsewhere Android would ask the user. */
+    private fun switchesItself(context: Context): Boolean = canSwitchWireless(context) && KnownWifi.trusted(context)
+
     /** Paired, not running, and the app cannot bring it back alone: the user has to switch Wireless debugging on. */
     fun needsUser(context: Context): Boolean = state(context) == State.OFF && !wirelessOn(context) &&
-        (!canSwitchWireless(context) || failures > 0) && SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime() > HANDOVER_MS
+        (!switchesItself(context) || failures > 0) && SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime() > HANDOVER_MS
 
     /** False also when Android does not let the app read it. */
     fun wirelessOn(context: Context): Boolean =
@@ -108,8 +111,8 @@ object ShellLink {
     /** The old process's version a relaunch was tried for: one try each, then adb. */
     @Volatile private var relaunchTried = 0
 
-    /** Starts the process in the background if it should be running and is not; unless [force], with a growing pause after failures. */
-    fun kick(context: Context, force: Boolean = false) {
+    /** Starts the process in the background if it should be running and is not; unless [force], with a growing pause after failures. [asked]: the user pressed it. */
+    fun kick(context: Context, force: Boolean = false, asked: Boolean = false) {
         val ctx = context.applicationContext
         val alive = service?.asBinder()?.pingBinder() == true
         val current = alive && serviceVersion == BuildConfig.VERSION_CODE
@@ -128,17 +131,18 @@ object ShellLink {
         val pause = minOf(60_000L shl minOf(failures, 4), 15 * 60_000L)
         if (!force && now - lastAttempt < pause) return
         // Wireless debugging off and no way to switch it on: nothing to try until the user does
-        if (!force && !wirelessOn(ctx) && !canSwitchWireless(ctx)) return
+        if (!force && !wirelessOn(ctx) && !switchesItself(ctx)) return
         lastAttempt = now
-        thread(name = "shell-start") { start(ctx) }
+        thread(name = "shell-start") { start(ctx, asked) }
     }
 
     /**
      * Starts the shell process and waits for its binder. Not on the main thread. True when the binder is here.
      * When the app switched Wireless debugging on for this, it switches it off again afterwards.
+     * On a network it does not know it switches only when [asked]: Android then asks the user whether to allow it there.
      */
     @Synchronized
-    fun start(context: Context): Boolean {
+    fun start(context: Context, asked: Boolean = false): Boolean {
         val ctx = context.applicationContext
         if (service?.asBinder()?.pingBinder() == true && serviceVersion == BuildConfig.VERSION_CODE) return true
         starting = true
@@ -147,7 +151,7 @@ object ShellLink {
         val t0 = SystemClock.elapsedRealtime()
         var switchedOn = false
         try {
-            if (!wirelessOn(ctx) && canSwitchWireless(ctx)) {
+            if (!wirelessOn(ctx) && (asked && canSwitchWireless(ctx) || switchesItself(ctx))) {
                 try {
                     Settings.Global.putInt(ctx.contentResolver, ADB_WIFI, 1)
                     switchedOn = true
@@ -178,6 +182,7 @@ object ShellLink {
             val ok = service?.asBinder()?.pingBinder() == true
             lastError = if (ok) "" else tr(R.string.shell_silent, out)
             failures = if (ok) 0 else failures + 1
+            if (ok) KnownWifi.remember(ctx)
             Trace.event("shell_link", "event" to "start", "ok" to ok, "ms" to (SystemClock.elapsedRealtime() - t0),
                 "switched_on" to switchedOn, "grant" to grant.take(200), "launch" to out.take(200))
             return ok
@@ -186,6 +191,8 @@ object ShellLink {
                 if (switchRefused && !wirelessOn(ctx)) tr(R.string.shell_switch, it) else it
             }
             failures++
+            // Android took the switch back: it does not trust this network and has asked the user
+            if (switchedOn && !wirelessOn(ctx)) KnownWifi.refuse(ctx)
             Log.w(TAG, "start", e)
             Trace.event("shell_link", "event" to "start", "ok" to false, "error" to lastError.take(300),
                 "switched_on" to switchedOn, "ms" to (SystemClock.elapsedRealtime() - t0))

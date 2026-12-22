@@ -31,10 +31,6 @@ class MacVoice(context: Context) {
     @Volatile private var callGone = false
     /** 0–1, from the settings. */
     @Volatile var volume = 1f
-    /** Told true when the voice starts reading to a call and false when it has nothing left (Core ducks the relay). */
-    @Volatile var onSpeaking: ((Boolean) -> Unit)? = null
-    private var speaking = false
-    private fun speaking(on: Boolean) { if (speaking != on) { speaking = on; runCatching { onSpeaking?.invoke(on) } } }
 
     /** Reads the phrase `id` after the ones already waiting. `inCall`: to the call's earpiece or headset. */
     fun play(id: Int, pcm: ByteArray, rate: Int, inCall: Boolean) {
@@ -64,7 +60,6 @@ class MacVoice(context: Context) {
             var newer = 0
             var g = 0
             val item = synchronized(lock) {
-                if (queue.isEmpty()) speaking(false)
                 while (queue.isEmpty()) lock.wait()
                 g = gen
                 queue.removeFirst().also { newer = queue.size }
@@ -75,7 +70,6 @@ class MacVoice(context: Context) {
             if (item.inCall && !RuVoice.inCall(audio.mode)) {
                 Trace.event("mac_voice_skip", "id" to item.id, "why" to "no call", "mode" to audio.mode); continue
             }
-            speaking(item.inCall)
             Trace.event("mac_voice_say", "id" to item.id, "waited_s" to waited, "speed" to speed, "newer" to newer,
                 "secs" to item.pcm.size / 2.0 / item.rate, "in_call" to item.inCall)
             try { read(item, speed, g) } catch (e: Throwable) { Trace.error("mac_voice", e) }

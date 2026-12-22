@@ -350,8 +350,9 @@ private fun TranslationBlock(state: AppState, actions: AppActions) {
     ChoiceRow(tr(R.string.text_size), tr(R.string.text_size_hint), state.textSize,
         listOf("normal" to tr(R.string.size_normal), "large" to tr(R.string.size_large), "huge" to tr(R.string.size_huge))) { actions.setPref("text_size", it) }
     SectionTitle(tr(R.string.voice))
-    SwitchRow(tr(R.string.voice_on), tr(R.string.voice_on_hint),
-        state.speakRu) { actions.setPref("speak_ru", it.toString()) }
+    // off at the start of every session, so there is nothing to choose ahead
+    if (state.session != null) SwitchRow(tr(R.string.voice_on), tr(R.string.voice_on_hint), state.speakRu) { actions.setPref("speak_ru", it.toString()) }
+    else T(tr(R.string.voice_when), 13.sp, LocalPalette.current.muted, line = 18.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
     if (state.macMode) ChoiceRow("Чей голос", "Голос с Мака — в звонке и с микрофона; если он не пришёл, звонок дочитает голос телефона",
         state.voiceEngine, listOf("google" to "Голос телефона", "blue" to "Голос с Мака")) { actions.setPref("voice_engine", it) }
     val voices = remember(state.tick) { actions.ruVoices() }
@@ -372,16 +373,6 @@ private fun TranslationBlock(state: AppState, actions: AppActions) {
     }
     ChoiceRow(tr(R.string.voice_volume), null, state.voiceVolume,
         listOf("1.0" to tr(R.string.vol_100), "0.7" to "70 %", "0.5" to "50 %", "0.3" to tr(R.string.vol_30))) { actions.setPref("voice_volume", it) }
-    SectionTitle(tr(R.string.relay_title))
-    T(tr(R.string.relay_about), 13.sp, LocalPalette.current.muted, line = 18.sp,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-    ChoiceRow(tr(R.string.relay), null, state.relayOut,
-        listOf("off" to tr(R.string.relay_off), "1" to tr(R.string.relay_1), "0" to tr(R.string.relay_0),
-            "2" to tr(R.string.relay_2))) { actions.setPref("relay_out", it) }
-    ChoiceRow(tr(R.string.relay_gain), tr(R.string.relay_gain_hint), state.relayGain,
-        listOf("1.0" to tr(R.string.vol_100), "0.7" to "70 %", "0.5" to "50 %", "0.3" to "30 %", "0.15" to tr(R.string.vol_15))) {
-        actions.setPref("relay_gain", it)
-    }
     SectionTitle(tr(R.string.microphone))
     SwitchRow(tr(R.string.mic_gain), tr(R.string.mic_gain_hint), actions.knob("mic_gain") == "true") {
         actions.setKnob("mic_gain", it.toString())
