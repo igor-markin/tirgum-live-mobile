@@ -70,4 +70,11 @@ class MenuLikenessTest {
         assertEquals("נא להקיש שנית, למוקד", fix("נא להקי שנית, למוקד"))
         for (he in listOf("הלאה, כי שוב הוא בא", "אנא קישוטי שעון", "הנה אישור 8")) same(he)
     }
+
+    /** The call of 22.12, 17:51. */
+    @Test fun pressInTheCallOf1751() {
+        assertEquals("למוקד המידע, אנא הקישו 2,", fix("למוקד המידע, אנה כישו שתי,"))
+        assertEquals("חדש. למוקד התפתחות הילד, אנא הקישו 3", fix("חדש, למוקד התפתחות הילד, אנא הקישו 3"))
+        assertTrue(fix("אנא הקישו שתי ספרות").endsWith("הקישו שתי ספרות"))
+    }
 }

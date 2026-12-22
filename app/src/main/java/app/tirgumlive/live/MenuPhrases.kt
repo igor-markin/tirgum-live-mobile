@@ -50,7 +50,7 @@ object MenuPhrases {
         val m = PRESS.matchEntire(text) ?: return text
         val new = NEW.find(m.groupValues[1])?.value.orEmpty()
         val option = closest(m.groupValues[1].drop(new.length)) ?: return text
-        return new + option + m.groupValues[2]
+        return (if (new.isEmpty()) "" else "חדש. ") + option + m.groupValues[2]
     }
 
     /** [text] (after [MenuWords.fix]) is one of the options with its button. */
