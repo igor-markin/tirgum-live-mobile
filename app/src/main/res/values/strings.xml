@@ -365,6 +365,7 @@
     <string name="rec_pause">⏸ Pause</string>
     <string name="rec_position">Place in the recording</string>
     <string name="rec_save">Save</string>
+    <string name="rec_save_hint">“Save” puts a copy of the sound in Recordings, folder Tirgum</string>
     <string name="rec_send">Share</string>
     <string name="rec_share">The sound of the talk</string>
     <string name="rec_saved">The file %1$s is in Recordings, folder Tirgum</string>

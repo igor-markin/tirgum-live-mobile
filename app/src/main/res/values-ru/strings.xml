@@ -365,6 +365,7 @@
     <string name="rec_pause">⏸ Пауза</string>
     <string name="rec_position">Место в записи</string>
     <string name="rec_save">Сохранить</string>
+    <string name="rec_save_hint">«Сохранить» кладёт копию звука в «Записи», папка Tirgum</string>
     <string name="rec_send">Поделиться</string>
     <string name="rec_share">Звук разговора</string>
     <string name="rec_saved">Файл %1$s в «Записях», папка Tirgum</string>

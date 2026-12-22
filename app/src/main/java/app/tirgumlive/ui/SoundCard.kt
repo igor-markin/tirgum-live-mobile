@@ -56,9 +56,11 @@ fun SoundCard(bytes: Long, file: () -> File?, save: () -> Unit, share: () -> Uni
         }
         if (broken) T(stringResource(R.string.rec_broken), 14.sp, p.text, line = 20.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn(stringResource(if (playing) R.string.rec_pause else R.string.rec_play), minHeight = 48.dp, size = 15.sp, sidePadding = 14.dp) { toggle() }
-            Btn(stringResource(R.string.rec_save), minHeight = 48.dp, size = 15.sp, sidePadding = 14.dp, container = p.secondaryBox, content = p.onSecondaryBox, onClick = save)
-            Btn(stringResource(R.string.rec_send), minHeight = 48.dp, size = 15.sp, sidePadding = 14.dp, container = p.secondaryBox, content = p.onSecondaryBox, onClick = share)
+            // one row; a big font takes more rows
+            Btn(stringResource(if (playing) R.string.rec_pause else R.string.rec_play), Modifier.weight(1f), minHeight = 48.dp, size = 15.sp, sidePadding = 8.dp) { toggle() }
+            Btn(stringResource(R.string.rec_save), Modifier.weight(1f), minHeight = 48.dp, size = 15.sp, sidePadding = 8.dp, container = p.secondaryBox, content = p.onSecondaryBox, onClick = save)
+            Btn(stringResource(R.string.rec_send), Modifier.weight(1f), minHeight = 48.dp, size = 15.sp, sidePadding = 8.dp, container = p.secondaryBox, content = p.onSecondaryBox, onClick = share)
         }
+        T(stringResource(R.string.rec_save_hint), 14.sp, p.muted, line = 20.sp)
     }
 }

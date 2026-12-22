@@ -36,11 +36,12 @@ import app.tirgumlive.Pack
 import app.tirgumlive.PackProblem
 import app.tirgumlive.R
 
-/** «69 МБ», «3,56 ГБ»: decimal, as Android's own storage page counts. */
+/** «0,4 МБ», «69 МБ», «3,56 ГБ»: decimal, as Android's own storage page counts. */
 @Composable
 fun sizeText(bytes: Long): String {
     val locale = LocalConfiguration.current.locales[0]
-    return if (bytes < 999_500_000L) stringResource(R.string.size_mb, "%d".format(locale, (bytes + 500_000) / 1_000_000))
+    return if (bytes in 1 until 9_950_000L) stringResource(R.string.size_mb, "%.1f".format(locale, maxOf(bytes / 1e6, 0.1)))
+    else if (bytes < 999_500_000L) stringResource(R.string.size_mb, "%d".format(locale, (bytes + 500_000) / 1_000_000))
     else stringResource(R.string.size_gb, "%.2f".format(locale, bytes / 1e9))
 }
 
