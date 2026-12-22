@@ -34,6 +34,8 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /**
@@ -235,7 +237,7 @@ class Core(private val app: Application) : AppActions {
         if (activityVisible || MacLink.phoneSession || CallWatch.ringing || inCall(audio.mode)) {
             neededAt = now
             if (!PhoneModels.isLoaded && !loading) { loading = true; thread(name = "phone-models") { PhoneModels.get(app); loading = false } }
-        } else if (PhoneModels.isLoaded && now - neededAt > IDLE_MS) thread(name = "phone-unload") { PhoneModels.unload { !MacLink.phoneSession } }
+        } else if (PhoneModels.isLoaded && now - neededAt > IDLE_MS) thread(name = "phone-unload") { PhoneModels.unload { !MacLink.needsModels } }
     }
 
     private fun everySecond() {
@@ -424,7 +426,7 @@ class Core(private val app: Application) : AppActions {
                 // a running session stays where it began
                 prefs.edit().putString(name, value).apply(); state.place = value
                 MacLink.onPhone = value == "phone"
-                if (value == "phone") readyPhone() else if (!MacLink.phoneSession) thread(name = "phone-unload") { PhoneModels.unload { !MacLink.phoneSession } }
+                if (value == "phone") readyPhone() else if (!MacLink.needsModels) thread(name = "phone-unload") { PhoneModels.unload { !MacLink.needsModels } }
             }
             // at once, also in a session: the next phrases get their last text from the other translator
             "phone_mode" -> { prefs.edit().putString(name, value).apply(); state.phoneMode = value; state.exactDropped = false; exactWatch.reset(); exactMode() }
@@ -883,7 +885,10 @@ class Core(private val app: Application) : AppActions {
         state.lastCall = if (s.kind == "call") s.id else null
         state.lastTitle = state.session?.title ?: tr(R.string.call)
         state.session = null
-        MacLink.stop()
+        s.endMs = System.currentTimeMillis()
+        // the phrase that was open when the session ended comes a moment later: the history waits for it
+        val said = CountDownLatch(1)
+        MacLink.stop(rest = { late(s, it) }, done = { said.countDown() })
         val sound = recorder
         recorder = null
         state.recording = false
@@ -891,8 +896,8 @@ class Core(private val app: Application) : AppActions {
         MacLink.chooseOtherGender(MacLink.NEW_CALL_GENDER)   // the next call starts afresh; this one keeps its gender in history
         changed()
         thread(name = "session-stop") {
-            s.endMs = System.currentTimeMillis()
             sound?.finish()
+            if (!said.await(REST_MS, TimeUnit.MILLISECONDS)) Trace.event("session_rest", "why" to "late")
             Trace.event("session_end", "id" to s.id, "kind" to s.kind, "seconds" to s.seconds, "lines" to s.lines.size)
             main.post {
                 if (state.testArmed && s.kind == "call") {
@@ -904,6 +909,16 @@ class Core(private val app: Application) : AppActions {
                 CallService.update(app)
             }
         }
+    }
+
+    /** A line of [s] that came after its end. */
+    private fun late(s: History.Session, line: MacLink.Line) {
+        if (line.he.none { it.isLetterOrDigit() }) return
+        val side = if (s.kind == "call") "other" else "mic"
+        val i = s.lines.indexOfFirst { it.id == line.id && it.side == side }
+        val at = if (i >= 0) s.lines[i].at else ((s.endMs - s.startMs) / 1000.0 - (line.latencyS ?: 0.0)).coerceAtLeast(0.0)
+        val h = History.Line(line.id, side, at, line.he, line.ru, line.final, "he", line.he)
+        if (i >= 0) s.lines[i] = h else s.lines += h
     }
 
     private fun keep(s: History.Session) {
@@ -923,7 +938,7 @@ class Core(private val app: Application) : AppActions {
         // the same object set again is no change to the list: the call's screen would keep the old lines
         state.historyVersion++
         // a call's transcript opens by itself when it ends
-        if (s.kind == "call" && state.lastCall == s.id) { state.lastCall = null; state.cards.clear(); state.route = "call:${s.id}" }
+        if (s.kind == "call" && state.lastCall == s.id && session == null) { state.lastCall = null; state.cards.clear(); state.route = "call:${s.id}" }
     }
 
     override fun togglePause() {
@@ -1143,6 +1158,8 @@ class Core(private val app: Application) : AppActions {
         /** After so many phrases in a row without the Mac's voice the phone's voice reads the rest of the call. */
         const val MAC_VOICE_MISSES = 2
         const val IDLE_MS = 5 * 60_000L
+        /** How long the history waits for the last phrase of a session that has ended (over [PhoneEngine.FINISH_MS]). */
+        const val REST_MS = 4000L
         /** How loud the other side through the app is while the voice reads. */
         const val RELAY_DUCK = 0.2f   // 0.3 until 0.53.5
         fun clock(seconds: Double): String {
