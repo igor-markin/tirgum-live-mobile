@@ -38,7 +38,6 @@ class FinalPassTest {
             override fun onCard(card: Card) { synchronized(cards) { if (card !in cards) cards += card } }
             override fun trace(event: String, fields: Map<String, Any?>) { synchronized(events) { events += event to fields } }
         }, now = { t })
-        live.setSource("звонок, голос собеседника")
         val words = hebrew.split(" ")
         val tokens = words.map { "▁$it" }.toTypedArray()
         val stamps = FloatArray(words.size) { it * .4f }

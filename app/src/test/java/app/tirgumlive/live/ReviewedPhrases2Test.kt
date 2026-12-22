@@ -4,34 +4,16 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The second round of the log review (0.27.0's mt_ab), П24, П27, П28; the kinds of marks. */
+/** The kinds of marks. */
 class ReviewedPhrases2Test {
     @After fun back() { Terms.markStyle = "num" }
 
-    @Test fun p24() {
-        assertEquals("Чтобы прослушать или отменить существующую запись, нажмите 2.",
-            TranslatorText.russian("Чтобы прослушать или отменить существующую запись клик 2."))
-        assertEquals("клик 2", TranslatorText.russian("клик 2"))
-    }
-
-    @Test fun p27() {
-        assertEquals("обращаться в клинику, войти в медицинскую карту, присоединяться",
-            TranslatorText.russian("обращаться в клинику войти в медицинскую карту, присоединяться"))
-    }
-
-    @Test fun p28() {
-        assertEquals("רוצים לחסוך זמן בלי להמתין", LiveText.heardFix("רוצים לחסות זמן בלי להמתין"))
-        assertEquals("Хотите сэкономить время, не дожидаясь на линии",
-            TranslatorText.russian("Хотите сэкономить время, не дожим на линии"))
-        assertEquals("не дожимаю", TranslatorText.russian("не дожимаю"))
-    }
-
     @Test fun letterMarksComeBack() {
-        for (style in Terms.STYLES) {
+        for (style in listOf("num", "xq", "zxv", "mox")) {
             Terms.markStyle = style
-            val (marked, ru) = Terms.mark("לא הוקש מספר.")
+            val (marked, ru) = Terms.mark("חידוש מרשם קבוע.")
             assertEquals(Terms.markOf(0) + ".", marked)
-            assertEquals("Номер не набран.", Terms.unmark(Terms.markOf(0) + ".", ru))
+            assertEquals("продление постоянного рецепта.", Terms.unmark(Terms.markOf(0) + ".", ru))
         }
     }
 }

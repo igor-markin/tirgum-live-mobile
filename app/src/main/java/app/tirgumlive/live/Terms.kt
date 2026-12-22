@@ -15,22 +15,12 @@ object Terms {
     private const val START = "(?<=^|[.!?]\\s)"
 
     val ENTRIES: List<Term> = listOf(
-        // «בנושא אורתודונטיה» went as «по теме олтодонтия» (the journal's mt_he_check) (0.25.2).
-        // Only in a menu's «בנושא …» and «ל…» (0.25.3): «מרפאת אורתודונטיה» is right without it
-        Term(Regex("(?:(?<=(?:^|\\s)ל)|(?<=(?:^|\\s)בנושא\\s))אורתודונטיה(?!\\p{L})"), "ортодонтии"),
-        // The log review, whole phrases:
-        // П16: he→en «To make an existing appointment date» → «Чтобы назначить существующую дату назначения»
-        Term(Regex("(?<=(?:^|\\s))להשמעה וביטול מועד תור קיים(?!\\p{L})"), "Чтобы прослушать или отменить существующую запись"),
-        // П17: «No number was tremed» → «Никакого количества не было огромно»
-        Term(Regex("(?<=(?:^|\\s))לא הוקש מספר(?!\\p{L})"), "Номер не набран"),
-        // П20: «enter a medical file» → «ввести медицинский файл», «медицинскую сумку»; he→ru goes through English
-        // inside one call of the translator, so the term is on the Hebrew of that English
-        Term(Regex("(?<=(?:^|\\s))כניסה לתיק רפואי(?!\\p{L})"), "войти в медицинскую карту"),
         // A health fund's menu, whole phrases at the start of a sentence: through English they came back as «Нет нон-стоп»,
         // «На горячая линия развитие ребёнка», «дома в сердце», «врача в гости», «Для моего имени»
         Term(Regex(START + "למוקד מכבי ללא הפסקה(?!\\p{L})"), "Круглосуточная горячая линия Маккаби"),
         Term(Regex(START + "(?:בלי ללא|הללו|ללא) הפסקה(?!\\p{L})"), "Круглосуточно"),
         Term(Regex(START + "לשירות בשפה העברית(?!\\p{L})"), "Для обслуживания на иврите"),
+        // after the mark of the phrase before it
         Term(Regex("(?<=\\d, )לשירות בשפה העברית(?!\\p{L})"), "для обслуживания на иврите"),
         // «…статус направления и заказать лекарства»: the last of a list is a noun too
         Term(Regex("(?<=(?:^|\\s))(ו)הזמנת תרופות ממכבי (?:פארם|פארמה)(?!\\p{L})"), "заказ лекарств в Маккаби Фарм"),
@@ -67,7 +57,6 @@ object Terms {
      * the mt_ab measurement compares them).
      */
     @Volatile var markStyle = "num"
-    val STYLES = listOf("num", "xq", "zxv", "mox")
 
     /** Off: the dictionary is not used (the measurement of marks). */
     @Volatile var enabled = true

@@ -65,44 +65,23 @@ object MenuWords {
 
     @Volatile var enabled = true
 
-    private val NUMBER_AHEAD = "(?=\\s+(?:[0-9]{1,2}|" + DIGITS.keys.joinToString("|") + ")(?![\\p{L}]))"
     private val BUTTON_AHEAD = "(?=\\s+(?:[0-9]{1,2}|" + (DIGITS.keys + setOf("כוכבית", "סולמית")).sorted().joinToString("|") + ")(?![\\p{L}]))"
     private const val WORD_START = "(?<![\\p{L}\\-])"
-    private const val WORD_END = "(?![\\p{L}0-9])"
     /**
      * Whole menu words heard as other words, which the word by word pass does not see (a phone menu;
      * the log review, П1–П5). Only these exact forms; some change the count of words.
      */
     private val HEARD = listOf(
-        Regex("(?<!\\p{L})כוכב(?=[0-9])") to "כוכבית ",
         // «הקישו כוכבית3»: the star and its digit written as one word
         Regex("(?<!\\p{L})(כוכבית|סולמית)(?=[0-9])") to "$1 ",
-        // «הענה כי שוש 2» → «есть ответ, что Shosh 2»
-        Regex(WORD_START + "הענה כי שוש" + NUMBER_AHEAD) to "אנא הקישו",
-        // «אנאקי שושיש» → «Анаки Шошиш»: «please press six»
-        Regex(WORD_START + "אנאקי שושיש" + WORD_END) to "אנא הקישו 6",
-        // «הקיש הוא אפס» → «0 0»
-        Regex(WORD_START + "הקיש הוא" + NUMBER_AHEAD) to "הקישו",
-        // «ה-Q0», «ה-Q שהוא 0» → «Q0»
-        Regex(WORD_START + "ה-Q0" + WORD_END) to "הקישו 0",
-        Regex(WORD_START + "ה-Q שהוא 0" + WORD_END) to "הקישו 0",
-        // «הכי שואפס» → «самое скачиваемую приложение»
-        Regex(WORD_START + "הכי שואפס" + WORD_END) to "הקישו 0",
         // The server's forms since (menu_words.py): phone menus, only before a button
         Regex(WORD_START + "אנא,? כי שהוא" + BUTTON_AHEAD) to "אנא הקישו",
-        Regex(WORD_START + "(?:אנא,?|פנה) כשהוא" + BUTTON_AHEAD) to "אנא הקישו",
         // a call, 22.12: «ענה ה-K שהוא 2» → «ответьте, нажмите 2», «אנא כיי שהוא 8» → «пожалуйста, 8», «הלאה כישוש שמונה» → «далее как новая восьмерка»
         Regex(WORD_START + "(?:(?:אנא|אנה|ענה),? )?(?:ה-K|כיי|ענהי|הכי) שהוא" + BUTTON_AHEAD) to "אנא הקישו",
         Regex(WORD_START + "(?:(?:אנא|אנה|ענה|הלאה),? )?ה?כישוש" + BUTTON_AHEAD) to "אנא הקישו",
-        Regex(WORD_START + "אנא להגישו" + BUTTON_AHEAD) to "אנא הקישו",
-        Regex(WORD_START + "אנא ה?גישו" + BUTTON_AHEAD) to "אנא הקישו",
-        Regex(WORD_START + "נענק איש" + BUTTON_AHEAD) to "אנא הקישו",
         Regex(WORD_START + "ענק אישור" + BUTTON_AHEAD) to "אנא הקישו",
-        Regex(WORD_START + "אנא (?:תשעו|הרגישו|כשו)" + BUTTON_AHEAD) to "אנא הקישו",
-        Regex(WORD_START + "נע להקיש" + WORD_END) to "נא להקיש",
         Regex(WORD_START + "ה?קיש ש?הוא" + BUTTON_AHEAD) to "הקישו",
         Regex(WORD_START + "לה [קכ]יש" + BUTTON_AHEAD) to "להקיש",
-        Regex(WORD_START + "ה?קישוטי שעה" + WORD_END) to "הקישו 9",
     )
 
     /**

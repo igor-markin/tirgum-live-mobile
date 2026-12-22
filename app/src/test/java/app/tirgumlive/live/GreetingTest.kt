@@ -36,12 +36,4 @@ class GreetingTest {
 
     /** «הקישו חמיש» (a phone menu): the recognizer's «חמיש» is five; live it came out «нажмите здесь». */
     @Test fun fiveMisheard() = assertEquals('5', MenuWords.digit("חמיש."))
-
-    @Test fun heardInMenus() {
-        assertEquals("מכבי דנט שלום, המוקד סגור כעת.", LiveText.heardFix("מכבי דהיית שלום, המוקד סגור כעת."))
-        assertEquals("מכבי דנט שלום, המרפאות", LiveText.heardFix("מכבי דן שלום, המרפאות"))
-        assertEquals("הינם בימים א' עד ה' בין", LiveText.heardFix("הינם בימין א' עד ה' בין"))
-        assertEquals("פנה בימין ואז", LiveText.heardFix("פנה בימין ואז"))
-        assertEquals("למכשיר הנייד הקישו חמש.", LiveText.heardFix("למכשיר הנייד הקישו חמיש."))
-    }
 }

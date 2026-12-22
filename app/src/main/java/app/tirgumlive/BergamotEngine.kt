@@ -177,13 +177,6 @@ class BergamotEngine(dirs: Map<String, File>, engine: Map<String, Map<String, St
             "alignment" to "soft",
         )
 
-        /** Mostly Cyrillic letters, no Hebrew: the check phrase of a load came back as Russian. */
-        fun looksRussian(text: String): Boolean {
-            val letters = text.filter { it.isLetter() }
-            if (letters.isEmpty() || text.any { it in '֐'..'׿' }) return false
-            return letters.count { it in 'Ѐ'..'ӿ' } >= letters.length * 0.6
-        }
-
         /** Words a piece of a sentence often starts with, lowercased when they continue it. */
         private val COMMON_STARTS = setOf(
             "Если", "И", "А", "Но", "Что", "Потому", "Когда", "Чтобы", "Или", "Так", "Это", "Как", "Где", "Который",

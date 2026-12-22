@@ -8,14 +8,6 @@ interface RawModel {
      * "he", "ru" or "en". Null: no translator, or no language set for that way.
      */
     fun chunk(text: String, forced: String, close: Boolean, upto: Int?, from: String, to: String): String?
-    /**
-     * The same call for the final text of a sentence: the
-     * bigger Hebrew model when it is loaded, else the draft's. The default is the draft's.
-     */
-    fun finalChunk(text: String, forced: String, close: Boolean, upto: Int?, from: String, to: String): String? =
-        chunk(text, forced, close, upto, from, to)
-    /** The final text comes from another model than the draft: a draft that covered the whole sentence is not the final one. */
-    val finalDiffers: Boolean get() = false
     /** One line about the last call for the journal: stop reason, words, time. */
     fun lastCallInfo(): Map<String, Any?>
 }
@@ -36,14 +28,11 @@ class ClauseMt(private val model: RawModel, private val trace: (Map<String, Any?
     /** The genders of this speech now ([Gender]); `onSpeaker` gets the speaker's gender when a sentence shows it. */
     @Volatile var genders: () -> Genders = { Genders() }
     @Volatile var onSpeaker: (String) -> Unit = {}
-    /** The final pass uses another model than the drafts ([RawModel.finalDiffers]); none does since 0.32.2. */
-    val finalDiffers: Boolean get() = model.finalDiffers
-
     /**
      * `text`: the open sentence's Hebrew; `forced`: its translation shown so far; `pairs`: not used (the translator
      * takes no context, kept for the callers); `close`: the sentence is over, translate to the end; `maxNew`: at most
      * this many new words; `upto`: the call may cover the first `upto` words of `text`; `frontier`: not used;
-     * `final`: the final text, by the bigger model (the drafts of the live screen come from the small one).
+     * `final`: the final text (for the journal).
      */
     @Suppress("UNUSED_PARAMETER")
     fun generate(text: String, forced: String, pairs: List<Pair<String, String>>, close: Boolean = false, maxNew: Int? = null,
@@ -88,16 +77,6 @@ class ClauseMt(private val model: RawModel, private val trace: (Map<String, Any?
         return ClauseResult(fixed, result.stop, result.endMark, result.tokens)
     }
 
-    /**
-     * One whole sentence of a call's transcript from `from` to `to` ("he", "ru", "en"); `pairs` not used. The text of
-     * a finished call is a final text: the bigger Hebrew model.
-     */
-    @Suppress("UNUSED_PARAMETER")
-    fun translateSentence(text: String, from: String, to: String, pairs: List<Pair<String, String>>, why: String = "transcript"): ClauseResult {
-        if (from == "he" && to == "ru") return generate(text, "", emptyList(), close = true, why = why, final = true)
-        return run(text, "", close = true, maxNew = null, why = why, upto = null, from = from, to = to, final = true)
-    }
-
     private fun words(text: String) = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
 
     private fun bare(word: String) = word.trim { !it.isLetterOrDigit() }
@@ -106,7 +85,7 @@ class ClauseMt(private val model: RawModel, private val trace: (Map<String, Any?
                     from: String, to: String, final: Boolean = false): ClauseResult {
         val began = System.nanoTime()
         if (cancelled()) return ClauseResult(emptyList(), "cancel")
-        val (out, rude) = (if (final) model.finalChunk(text, forced, close, upto, from, to) else model.chunk(text, forced, close, upto, from, to))
+        val (out, rude) = model.chunk(text, forced, close, upto, from, to)
             ?.let { if (to == "ru") RudeGuard.clean(text, it) else it to 0 } ?: (null to 0)
         if (rude > 0) trace(mapOf("ev" to "rude_masked", "count" to rude, "why" to why))
         var result = when {
