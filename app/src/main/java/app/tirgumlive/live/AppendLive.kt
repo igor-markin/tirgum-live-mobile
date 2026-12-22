@@ -249,6 +249,11 @@ class AppendLive(
         idle = 0
     }
 
+    /** The phrase that is held open for more words closes now. */
+    fun release(reason: String) = synchronized(lock) {
+        card?.takeIf { it.held && !it.closing && !it.closed }?.let { it.awaits = null; release(it, reason); schedule() }
+    }
+
     /** Called every ~100 ms: deadlines and held cards are checked against the clock. */
     fun tick() = synchronized(lock) {
         if (clock != null && !cancelled) {

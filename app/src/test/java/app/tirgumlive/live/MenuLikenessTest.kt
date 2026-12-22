@@ -71,6 +71,12 @@ class MenuLikenessTest {
         for (he in listOf("הלאה, כי שוב הוא בא", "אנא קישוטי שעון", "הנה אישור 8")) same(he)
     }
 
+    /** The call of 22.12, 18:25. */
+    @Test fun pressInTheCallOf1825() {
+        assertEquals("וברוכים הבאים לשירות בשפה העברית, אנא הקישו 1,", fix("וברוכים הבאים לשירות בשפה העברית, אנא תשוחת,"))
+        assertEquals("נא להקיש שנית, למוקד", fix("נא להקישנית, למוקד"))
+    }
+
     /** The call of 22.12, 17:51. */
     @Test fun pressInTheCallOf1751() {
         assertEquals("למוקד המידע, אנא הקישו 2,", fix("למוקד המידע, אנה כישו שתי,"))

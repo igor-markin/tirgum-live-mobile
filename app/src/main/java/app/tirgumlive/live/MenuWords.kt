@@ -86,6 +86,9 @@ object MenuWords {
         Regex(WORD_START + "(ה?[קכ]י?ישו) שתי(?=[,.])") to "$1 שתיים",
         Regex(WORD_START + "הנה רק אישור" + BUTTON_AHEAD) to "אנא הקישו",
         Regex(WORD_START + "(?:אנא|אנה|ענה),? ה?קישוטי שעה(?![\\p{L}])") to "אנא הקישו תשע",
+        // a call, 22.12: «לשירות בשפה העברית, אנא תשוחת» («for service in Hebrew, please press 1»); no such word
+        Regex(WORD_START + "(?:אנא|אנה|ענה),? תשוחת(?![\\p{L}])") to "אנא הקישו אחת",
+        Regex(WORD_START + "(נא|אנא),? להקישנית(?![\\p{L}])") to "$1 להקיש שנית",
         Regex(WORD_START + "(נא|אנא),? להקי(?= שנית(?![\\p{L}]))") to "$1 להקיש",
         Regex(WORD_START + "ענק אישור" + BUTTON_AHEAD) to "אנא הקישו",
         Regex(WORD_START + "ה?קיש ש?הוא" + BUTTON_AHEAD) to "הקישו",

@@ -80,8 +80,37 @@ class EnergyPause(private val seconds: Double) {
         return spoke && silence >= seconds - 1e-6
     }
 
+    /** Something was said since the last [reset]. */
+    val heard: Boolean get() = spoke
+
     /** The phrase ended: the next pause needs speech before it. */
     fun reset() { spoke = false }
 
     private companion object { const val VOICE_DB = -50.0 }
+}
+
+/**
+ * A button pressed in a phone menu ends the phrase it answers: the menu falls silent for about half a second and goes on
+ * with another list, too soon for [EnergyPause]. So for [WINDOW] s after a press the first quiet of [QUIET] s is an end.
+ */
+class KeyCut {
+    private val pause = EnergyPause(QUIET)
+    private var left = 0.0
+    /** A press waits for that quiet. */
+    val waits: Boolean get() = left > 0
+
+    /** One chunk of audio, [pressed] with it; true when the phrase ends here. Without speech before the press nothing is cut. */
+    fun step(x: FloatArray, pressed: Boolean): Boolean {
+        val quiet = pause.step(x)
+        if (pressed) left = if (pause.heard) WINDOW else 0.0
+        if (left <= 0) return false
+        left -= x.size / 16000.0
+        if (quiet) left = 0.0
+        return quiet
+    }
+
+    /** The phrase ended, by this or by a pause. */
+    fun reset() { pause.reset(); left = 0.0 }
+
+    private companion object { const val QUIET = .3; const val WINDOW = 2.0 }
 }
