@@ -104,6 +104,22 @@ object MacLink {
     /** The session that runs is on the phone. */
     var phoneSession by mutableStateOf(false); private set
     @Volatile private var phone: PhoneEngine? = null
+    /** The sound of the call that is translated on the phone. */
+    @Volatile private var sound: CallSound? = null
+
+    /** A button went into the call: the phrase it answers is over. */
+    fun pressed() { if (phoneSession) phone?.pressed() }
+
+    /**
+     * Runs [switch] (the loudspeaker) with the call's sound let go: the switch is much slower while the
+     * sound is read, and nothing is heard meanwhile (the journals of 22.12). [switched] opens the sound again.
+     */
+    fun aside(switch: () -> Unit) {
+        val s = sound
+        if (s == null) return switch()
+        Thread({ s.hold(); main.post(switch) }, "sound-aside").start()
+    }
+    fun switched() { sound?.resume() }
     /** «Пауза» of a microphone session: the audio is read (and recorded) but not sent. */
     @Volatile var paused = false
     @Volatile private var sink: Sink? = null
@@ -112,6 +128,8 @@ object MacLink {
     private const val PAUSE_CHUNKS = 45
     /** The phone's heat is looked at every 5 s. */
     private const val HEAT_BLOCKS = 50
+    /** Blocks that wait: more than this and the draft ahead would only slow the phone down. */
+    private const val CATCHING_UP = 5
     /** Too warm for the second recognizer ([Ahead]). */
     @Volatile private var hot = false
     private const val SILENT_MS = 3000L
@@ -323,11 +341,14 @@ object MacLink {
         val session = g
         var inp: AudioInput? = null
         var engine: PhoneEngine? = null
+        // before the models: the first words of a call are said while they load
+        val call = if (source != Source.CALL) null else CallSound(::open, { b -> if (!paused) { recorder?.left(b, b.size); SessionStats.sound(SessionStats.Side.HEARD, b, b.size) } },
+            { label -> ui { if (g == gen) { input = label; sink?.input(label) } } }, { f -> Trace.event("call_sound", *f.toList().toTypedArray()) }).also { sound = it }
         try {
             ui { if (g == gen) { conn = Conn.CONNECTING; detail = if (PhoneModels.isLoaded) "" else tr(R.string.loading_models) } }
             val models = PhoneModels.get(appContext)
             if (models == null) { ui { if (g == gen) { conn = Conn.OFFLINE; detail = PhoneModels.error } }; return }
-            engine = PhoneEngine(models, source == Source.CALL, { exact && GemmaMt.loaded }, { App.core.activityVisible && !hot }, object : PhoneEngine.Out {
+            engine = PhoneEngine(models, source == Source.CALL, { exact && GemmaMt.loaded }, { App.core.activityVisible && !hot && (call?.behind ?: 0) < CATCHING_UP }, object : PhoneEngine.Out {
                 override fun partial(he: String, ru: String) { heard(g, he, ru) }
                 override fun draft(id: Int, he: String, ru: String, doubt: app.tirgumlive.live.Doubt) { this@MacLink.draft(g, Line(id, he, ru, null, final = false, doubt)) }
                 override fun settled(id: Int) { this@MacLink.settled(g, id) }
@@ -343,7 +364,12 @@ object MacLink {
             var blocks = 0
             while (g == gen) {
                 if (blocks++ % HEAT_BLOCKS == 0) hot = power.currentThermalStatus >= android.os.PowerManager.THERMAL_STATUS_MODERATE
-                if (paused && source == Source.MIC) {
+                if (call != null) {
+                    val b = call.take() ?: continue
+                    if (!paused) engine.audio(FloatArray(b.size) { b[it] / 32768f })
+                    continue
+                }
+                if (paused) {
                     // «Пауза» lets the microphone go; a few seconds of a quiet room end the phrase that was open
                     if (inp != null) { inp.close(); inp = null; quiet = 0; ui { if (g == gen) { input = null; sink?.input(null) } } }
                     if (quiet < PAUSE_CHUNKS) { quiet++; engine.audio(FloatArray(chunk.size) { (Math.random() * .002 - .001).toFloat() }) }
@@ -362,7 +388,7 @@ object MacLink {
                 recorder?.left(chunk, n)
                 SessionStats.sound(SessionStats.Side.HEARD, chunk, n)
                 val x = FloatArray(n) { chunk[it] / 32768f }
-                if (source == Source.MIC && LiveSettings.micGain) gain.process(x, n)
+                if (LiveSettings.micGain) gain.process(x, n)
                 engine.audio(x)
             }
         } catch (e: Throwable) {
@@ -370,6 +396,8 @@ object MacLink {
             ui { if (g == gen) { conn = Conn.OFFLINE; detail = tr(R.string.engine_stopped, e.message.orEmpty()) } }
         } finally {
             inp?.close()
+            call?.close()
+            if (sound === call) sound = null
             free.countDown()
             runCatching { engine?.finish() }.onFailure { Trace.error("phone_engine", it) }
             engine?.close()

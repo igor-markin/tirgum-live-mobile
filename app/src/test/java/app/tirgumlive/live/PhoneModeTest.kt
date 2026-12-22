@@ -33,6 +33,28 @@ class PhoneModeTest {
         repeat(20) { assertFalse(p.step(quiet)) }
     }
 
+    /** The call of 22.12: 1 pressed at the end of «… press 1», half a second of quiet, and the next menu begins. */
+    @Test fun aPressedButtonEndsItsPhrase() {
+        val quiet = FloatArray(1600)
+        fun voice() = tone(150.0, .1)
+        val k = KeyCut()
+        repeat(3) { assertFalse(k.step(quiet, false)) }
+        repeat(10) { assertFalse(k.step(voice(), false)) }
+        repeat(5) { assertFalse("no press, no cut", k.step(quiet, false)) }
+        assertFalse(k.step(voice(), true))
+        repeat(2) { assertFalse(k.step(quiet, false)) }
+        assertTrue(k.step(quiet, false))
+        k.reset()
+        // pressed in the quiet: the menu that starts next is not torn at its first short pause
+        assertFalse(k.step(quiet, true)); assertFalse(k.waits)
+        repeat(5) { assertFalse(k.step(voice(), false)) }
+        repeat(5) { assertFalse(k.step(quiet, false)) }
+        // the press is forgotten after a while
+        assertFalse(k.step(voice(), true))
+        repeat(20) { assertFalse(k.step(voice(), false)) }
+        repeat(5) { assertFalse(k.step(quiet, false)) }
+    }
+
     @Test fun notHebrewNeedsBothFewWordsAndDoubt() {
         assertTrue(NotHebrew.judge("א ב ג ד", .5, -1.4))
         assertFalse("sure of it", NotHebrew.judge("א ב ג ד", .5, -.6))

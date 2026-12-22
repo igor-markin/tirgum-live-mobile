@@ -41,7 +41,7 @@ object Trace {
     private const val KEEP_ERRORS = 50
     private const val KEEP_RARE = 120
     private val KEPT = listOf("ru_voice", "mac_voice", "phone_thanks", "exact_off", "session_", "call_watch", "call_offer", "answer", "translate_call",
-        "hang_up", "uplink", "recorder", "shell_link", "gemma", "prefs")
+        "hang_up", "uplink", "call_sound", "speaker_toggle", "recorder", "shell_link", "gemma", "prefs")
     private val t0 = SystemClock.elapsedRealtime()
     private val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
     private var out: Writer? = null

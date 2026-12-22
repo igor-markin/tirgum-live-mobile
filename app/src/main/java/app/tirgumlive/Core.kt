@@ -109,7 +109,7 @@ class Core(private val app: Application) : AppActions {
         readPrefs()
         state.history.addAll(history.all())
         refreshSounds()
-        CallWatch.onSpeaker = { on -> main.post { if (state.speakerOn != on) { state.speakerOn = on; changed() } } }
+        CallWatch.onSpeaker = { on -> MacLink.switched(); main.post { if (state.speakerOn != on) { state.speakerOn = on; changed() } } }
         CallWatch.onMuted = { m -> main.post { if (state.micOff != m) { state.micOff = m; changed() } } }
         refreshAll()
         main.postDelayed(object : Runnable {
@@ -489,10 +489,12 @@ class Core(private val app: Application) : AppActions {
 
     override fun speakerToggle() {
         val on = !state.speakerOn
-        val ok = runCatching { CallWatch.setSpeaker(on) }.onFailure { Trace.error("speaker_toggle", it) }.getOrDefault(false)
-        Trace.event("speaker_toggle", "on" to on, "ok" to ok)
-        // the button changes when Telecom says the sound has moved ([CallWatch.onSpeaker])
-        if (!ok) { state.note = tr(R.string.speaker_no); changed() }
+        MacLink.aside {
+            val ok = runCatching { CallWatch.setSpeaker(on) }.onFailure { Trace.error("speaker_toggle", it) }.getOrDefault(false)
+            Trace.event("speaker_toggle", "on" to on, "ok" to ok)
+            // the button changes when Telecom says the sound has moved ([CallWatch.onSpeaker])
+            if (!ok) { MacLink.switched(); state.note = tr(R.string.speaker_no); changed() }
+        }
     }
 
     // ---------- sessions ----------
@@ -926,6 +928,7 @@ class Core(private val app: Application) : AppActions {
             val ok = tone || (!fromApp && calls.isConnected && calls.key(digit))
             Trace.event("dtmf", "digit" to digit.toString(), "ok" to ok, "how" to (if (tone) "tone" else "key"),
                 "watch_bound" to CallWatch.bound, "error" to calls.lastError.ifEmpty { null })
+            if (ok) MacLink.pressed()
             main.post {
                 val at = (SystemClock.elapsedRealtime() - startedAt) / 1000.0
                 if (ok) s.presses += History.Press(digit, item?.label ?: "", at)

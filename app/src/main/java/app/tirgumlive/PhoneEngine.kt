@@ -9,6 +9,7 @@ import app.tirgumlive.live.ClauseMt
 import app.tirgumlive.live.Doubt
 import app.tirgumlive.live.EnergyPause
 import app.tirgumlive.live.Genders
+import app.tirgumlive.live.KeyCut
 import app.tirgumlive.live.Lexicon
 import app.tirgumlive.live.LiveSettings
 import app.tirgumlive.live.LiveText
@@ -143,6 +144,8 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
     private var doubt = ""
 
     private val pause = EnergyPause(if (call) CALL_PAUSE else LiveSettings.meetingPause)
+    private val key = KeyCut()
+    @Volatile private var keyed = false
     private var stream: OnlineStream = models.recognizer.createStream("")
     private var streamStart = 0.0
     private var samples = 0L
@@ -210,6 +213,9 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         out.final(id, he, ru, s, doubt)
     }
 
+    /** The user pressed a button of the call's menu. Any thread. */
+    fun pressed() { keyed = true }
+
     /** 100 ms of 16 kHz mono audio. */
     fun audio(x: FloatArray) {
         ahead?.audio(x, audioS, watched())
@@ -219,19 +225,25 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         live.setClock(audioS)
         stream.acceptWaveform(x, AudioInput.RATE)
         var decoded = decode()
-        val end = pause.step(x) || models.recognizer.isEndpoint(stream)
+        val silent = pause.step(x) || models.recognizer.isEndpoint(stream)
+        val pressed = keyed.also { if (it) keyed = false }
+        val cut = key.step(x, pressed)
+        val end = silent || cut
         if (end) {
             // the 1.28 s chunk the model still holds is decoded now, whatever ended the stream
             stream.acceptWaveform(FloatArray((1.3 * AudioInput.RATE).toInt()), AudioInput.RATE)
             decoded = decode() || decoded
         }
-        collect(decoded, end, if (end) "silence" else null)
+        collect(decoded, end, if (cut) "key" else if (silent) "silence" else null)
+        // nothing was being said: a phrase that waits for its next words waits no more
+        if (pressed && !key.waits && !cut) live.release("key")
         if (end) {
             stream.release()
             stream = models.recognizer.createStream("")
             streamStart = audioS
             live.streamReset()
             pause.reset()
+            key.reset()
             ahead?.pause(audioS)
         }
         live.tick()
