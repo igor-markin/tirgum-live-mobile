@@ -24,7 +24,6 @@ class CallService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var audio: AudioManager
     private lateinit var overlay: Overlay
-    private lateinit var lock: LockWatch
     private val core get() = App.core
     private var mic = false
     private val listener = AudioManager.OnModeChangedListener { mode -> onMode(mode) }
@@ -37,7 +36,6 @@ class CallService : Service() {
         super.onCreate()
         audio = getSystemService(AudioManager::class.java)
         overlay = Overlay(this, core)
-        lock = LockWatch(this) { core.state.offer }
         channel()
         audio.addOnModeChangedListener(mainExecutor, listener)
         core.listeners += refresh
@@ -99,7 +97,6 @@ class CallService : Service() {
             s?.kind == "call" && core.state.overlayOn && draw && !core.activityVisible -> overlay.show(null)
             else -> overlay.hide()
         }
-        lock.refresh()
         getSystemService(NotificationManager::class.java).notify(ID, notification())
     }
 
@@ -155,7 +152,6 @@ class CallService : Service() {
         audio.removeOnModeChangedListener(listener)
         core.listeners -= refresh
         overlay.hide()
-        lock.stop()
         main.removeCallbacksAndMessages(null)
         Trace.event("call_service", "destroyed" to true)
         super.onDestroy()

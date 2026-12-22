@@ -21,7 +21,9 @@ import app.tirgumlive.ui.ReturnBubble
 /**
  * A small round button over the dialer during a call (no floating panel): one tap opens the call's translation screen again. Without a translation (0.53.0) it is a wide
  * button instead: «Ответить с Тиргум» while a call rings, «Перевести» during a call. It never takes the keyboard focus,
- * so the dialer keeps working; it can be dragged up and down.
+ * so the dialer keeps working; it can be dragged up and down. On a locked phone it is seen over the dialer's own page ([FLAGS]).
+ * It must stay a window, never an activity: Android gives touches beside another app's activity to nobody, however small and
+ * see-through it is, and a ringing call could then be neither answered nor declined in the dialer (22.12).
  */
 class Overlay(private val context: Context, private val core: Core) : LifecycleOwner, SavedStateRegistryOwner {
     private val wm = context.getSystemService(WindowManager::class.java)
@@ -45,7 +47,7 @@ class Overlay(private val context: Context, private val core: Core) : LifecycleO
         WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+        FLAGS,
         PixelFormat.TRANSLUCENT,
     ).apply {
         gravity = if (shown == null) Gravity.TOP or Gravity.END else Gravity.TOP or Gravity.CENTER_HORIZONTAL
@@ -95,5 +97,12 @@ class Overlay(private val context: Context, private val core: Core) : LifecycleO
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(MainActivity.EXTRA_SCREEN, "live")
         })
+    }
+
+    companion object {
+        /** The old flag for the lock screen is the only one a window without an activity has. */
+        @Suppress("DEPRECATION")
+        const val FLAGS = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
     }
 }
