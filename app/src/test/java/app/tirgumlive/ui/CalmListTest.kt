@@ -165,4 +165,26 @@ class CalmListTest {
         frames(120); look("end")
         assertTrue(lost.joinToString("\n"), lost.isEmpty())
     }
+
+    /** The words of the phrase being said, however many, move nothing: the finished cards and the open card itself stay where they are. */
+    @Test fun aLongDraftMovesNothing() {
+        say("מילה", "")
+        val state = show(4)
+        val above = top("Фраза номер 4")
+        val label = rule.onNodeWithText("⋯ черновик").fetchSemanticsNode().positionInRoot.y
+        for (n in listOf(2, 6, 12, 20, 35, 60)) {
+            rule.runOnUiThread { say(List(n) { "מילה$it" }.joinToString(" "), List(n) { "слово$it" }.joinToString(" ")) }
+            rule.waitForIdle()
+            assertEquals("$n words", above, top("Фраза номер 4"), .5f)
+            assertEquals("$n words", label, rule.onNodeWithText("⋯ черновик").fetchSemanticsNode().positionInRoot.y, .5f)
+            rule.onNodeWithText("слово${n - 1}", substring = true).assertExists()       // the newest word is there
+        }
+        rule.onNodeWithText("слово0 ", substring = true).assertDoesNotExist()
+        System.getProperty("screens.out")?.let { dir ->
+            val v = rule.activity.window.decorView
+            val b = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888)
+            v.draw(android.graphics.Canvas(b))
+            java.io.File(dir, "draft-long.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
 }

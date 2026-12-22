@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -196,13 +197,14 @@ fun NoticeCard(card: CardUi) = Notice(card.notice, Modifier.semantics(mergeDesce
 /**
  * One phrase: the Hebrew small on top, the Russian large; a draft is grey, in italics, dashed and says so, a done one says so too.
  * [doubt]: «? не точно» instead of «готово», and the doubtful Hebrew words underlined with a «?» each. [at]: seconds from the start.
- * [lit]: 1 the bright card (lighter, framed), 0 the others. [open]: the card being said, with room for two lines, so that its words do not move the others.
+ * [lit]: 1 the bright card (lighter, framed), 0 the others. [open]: the card being said, always of one size ([FitText]): three lines are what most
+ * phrases need (measured on 260 menu phrases and 1546 of a talk: 58–71 letters on average).
  */
 @Composable
 fun PhraseCard(hebrew: String, russian: String, final: Boolean, lit: State<Float>, open: Boolean = false, doubt: Doubt = Doubt.NONE, at: Double? = null) {
     val p = LocalPalette.current
     val scale = LocalTextScale.current
-    // with a very large font the empty second line would push the finished phrase off the screen
+    // with a very large font three lines would push the finished phrase off the screen
     val roomy = scale * LocalDensity.current.fontScale < 1.5f
     val done by animateFloatAsState(if (final) 1f else 0f, tween(450), label = "done")
     val text = lerp(p.muted, p.text, done)
@@ -215,12 +217,16 @@ fun PhraseCard(hebrew: String, russian: String, final: Boolean, lit: State<Float
             style = Stroke(line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
         if (lit.value > 0f) drawRoundRect(p.primary, Offset(line / 2, line / 2), inside, round, alpha = lit.value, style = Stroke(line))
     }.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (hebrew.isNotEmpty()) Text(marked(hebrew, doubt), Modifier.fillMaxWidth(), color = p.muted, fontSize = (16 * scale).sp, lineHeight = (23 * scale).sp, style = HebrewStyle)
+        if (open) {
+            // the place for what is being said never changes: its words do not move the cards above
+            FitText(hebrew, 2, (23 * scale).sp, p.muted, HebrewStyle)
+            FitText(russian.ifBlank { "…" }, if (roomy) 3 else 2, (31 * scale).sp, text, LocalTextStyle.current.copy(fontStyle = FontStyle.Italic))
+        } else if (hebrew.isNotEmpty()) Text(marked(hebrew, doubt), Modifier.fillMaxWidth(), color = p.muted, fontSize = (16 * scale).sp, lineHeight = (23 * scale).sp, style = HebrewStyle)
         // the draft's words change as they come; the finished text fades in over them
         val draft = remember { mutableStateOf(russian) }
         if (!final) draft.value = russian
-        Crossfade(if (final) russian else null, animationSpec = tween(450), label = "text") { ready ->
-            Text((ready ?: draft.value).ifBlank { "…" }, color = text, fontSize = (23 * scale).sp, lineHeight = (31 * scale).sp, minLines = if (open && roomy) 2 else 1,
+        if (!open) Crossfade(if (final) russian else null, animationSpec = tween(450), label = "text") { ready ->
+            Text((ready ?: draft.value).ifBlank { "…" }, color = text, fontSize = (23 * scale).sp, lineHeight = (31 * scale).sp,
                 fontStyle = if (ready != null) FontStyle.Normal else FontStyle.Italic, fontWeight = if (ready != null) FontWeight.Medium else FontWeight.Normal)
         }
         val unsure = final && doubt.phrase
