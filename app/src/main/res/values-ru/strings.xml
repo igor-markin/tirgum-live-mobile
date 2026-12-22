@@ -47,7 +47,7 @@
     <string name="packs_intro">Распознавание иврита уже есть в приложении. Для перевода нужно один раз скачать пакет. Потом Тиргум работает без интернета.</string>
     <string name="pack_standard">⚡ Стандартный</string>
     <string name="pack_full">🎯 Полный</string>
-    <string name="pack_standard_hint">Для режима «Быстрый». Подходит телефонам от 8 ГБ памяти.</string>
+    <string name="pack_standard_hint">Подходит телефонам от 8 ГБ памяти.</string>
     <string name="pack_full_hint">Оба режима: «Быстрый» и «Точный». Нужен телефон с 12 ГБ памяти.</string>
     <string name="pack_full_no_ram">✕ Этому телефону не хватит памяти для «Точного»</string>
     <string name="pack_ready">✓ Скачан</string>

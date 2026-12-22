@@ -68,7 +68,7 @@ class ExactWatchTest {
 
     /** The choice stays «Точный»; each time has its own card after the last phrase, with an id no phrase has. */
     @Test fun theSessionGoesOnInFastWithACard() {
-        val state = AppState().apply { phoneMode = "exact"; exactReady = true; exactRam = true; cards += CardUi(7, listOf("שלום"), 1, "Привет", final = true) }
+        val state = AppState().apply { exactOffered = true; phoneMode = "exact"; exactReady = true; exactRam = true; cards += CardUi(7, listOf("שלום"), 1, "Привет", final = true) }
         assertTrue(state.exactOn)
         state.dropExact("раз")
         assertFalse(state.exactOn)

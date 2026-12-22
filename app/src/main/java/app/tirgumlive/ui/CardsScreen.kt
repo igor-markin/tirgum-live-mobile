@@ -61,7 +61,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * The first page and the live translation of what is said nearby, in one («Карточки»): the mode on top, one line about
+ * The first page and the live translation of what is said nearby, in one («Карточки»): one line about
  * what the app does now, a card for each phrase, and three buttons. A phone call has its own screen ([LiveScreen]).
  */
 @Composable
@@ -70,7 +70,7 @@ fun CardsScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
     val s = state.session?.takeIf { it.kind != "call" }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (state.place == "phone") ModeSwitch(state, actions) { go("packs") }
+            if (state.place == "phone" && state.exactOffered) ModeSwitch(state, actions) { go("packs") }
             StatusLine(state)
         }
         if (state.session?.kind == "call") Btn(stringResource(R.string.cards_call_open), Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),

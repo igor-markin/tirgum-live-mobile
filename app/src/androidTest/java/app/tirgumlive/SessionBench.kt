@@ -139,7 +139,7 @@ class SessionBench {
         lateinit var tape: Tape
         ListenInput.replay = { Tape(pcm, 0).also { tape = it } }
         if (plan[0].first == "idle") return JSONObject().put("parts", JSONArray().put(part(core, "idle", plan[0].second, frames, pm) { emptyList() }))
-        ui { core.setPref("phone_mode", plan[0].first); core.startMic() }
+        ui { core.state.exactOffered = true; core.setPref("phone_mode", plan[0].first); core.startMic() }
         val t0 = SystemClock.elapsedRealtime()
         while (MacLink.conn != MacLink.Conn.ONLINE || plan[0].first == "exact" && !GemmaMt.loaded) { Thread.sleep(100); check(SystemClock.elapsedRealtime() - t0 < 60_000) { "no start: ${MacLink.detail} ${GemmaMt.error}" } }
         val out = JSONObject().put("start_ms", SystemClock.elapsedRealtime() - t0)

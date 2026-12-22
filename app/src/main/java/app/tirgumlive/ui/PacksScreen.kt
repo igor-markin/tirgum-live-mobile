@@ -68,11 +68,12 @@ fun PacksScreen(state: AppState, actions: AppActions, back: () -> Unit) {
             T(stringResource(R.string.packs_intro), 15.sp, p.muted, line = 22.sp)
             PackCard(state, actions, Pack.STANDARD, stringResource(R.string.pack_standard), stringResource(R.string.pack_standard_hint),
                 ready = state.phoneReady, left = state.standardLeft)
-            PackCard(state, actions, Pack.FULL, stringResource(R.string.pack_full), stringResource(R.string.pack_full_hint),
+            if (state.exactOffered) PackCard(state, actions, Pack.FULL, stringResource(R.string.pack_full), stringResource(R.string.pack_full_hint),
                 ready = state.phoneReady && state.exactReady, left = state.fullLeft, blocked = !state.exactRam)
             T(stringResource(R.string.pack_free, sizeText(state.freeBytes)), 14.sp, p.text, line = 20.sp)
             T(stringResource(R.string.pack_wifi), 13.sp, p.muted, line = 18.sp)
             T(stringResource(R.string.pack_from), 13.sp, p.muted, line = 18.sp)
+            // also while «Точный» is put away: its 3.5 GB can be freed
             if (state.exactReady && state.session == null) Btn(stringResource(R.string.pack_delete, sizeText(LangPacks.EXACT.size)),
                 Modifier.fillMaxWidth(), minHeight = 48.dp, size = 15.sp, container = p.surfaceHigh, content = p.text) { asking = true }
             Spacer(Modifier.height(8.dp))
