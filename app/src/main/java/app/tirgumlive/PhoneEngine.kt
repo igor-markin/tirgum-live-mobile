@@ -6,6 +6,7 @@ import android.os.SystemClock
 import app.tirgumlive.live.AppendLive
 import app.tirgumlive.live.Card
 import app.tirgumlive.live.ClauseMt
+import app.tirgumlive.live.Doubt
 import app.tirgumlive.live.EnergyPause
 import app.tirgumlive.live.Genders
 import app.tirgumlive.live.Lexicon
@@ -126,10 +127,10 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
     /** The same events the Mac sends ([MacLink]). */
     interface Out {
         fun partial(he: String, ru: String)
-        fun draft(id: Int, he: String, ru: String)
+        fun draft(id: Int, he: String, ru: String, doubt: Doubt)
         fun settled(id: Int)
         /** `latencyS`: from the end of the phrase's speech to this translation. */
-        fun final(id: Int, he: String, ru: String, latencyS: Double)
+        fun final(id: Int, he: String, ru: String, latencyS: Double, doubt: Doubt)
         fun gender(g: String, why: String)
         /** How the final pass of a phrase ended ([Finals]): "" is taken, else why the draft stayed. */
         fun exact(why: String) {}
@@ -167,9 +168,9 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
 
     private val mt = ClauseMt(model) { f -> trace(f["ev"] as String, f - "ev") }
     /** The end of each phrase that waits for its final text, by the audio clock. */
-    private val waiting = java.util.concurrent.ConcurrentHashMap<Int, Pair<String, Double>>()
+    private val waiting = java.util.concurrent.ConcurrentHashMap<Int, Triple<String, Double, Doubt>>()
     private val finals = Finals(GemmaMt, polish = { he, ru -> mt.polish(he, ru) }, trace = { f -> trace(f["ev"] as String, f - "ev"); out.exact(f["why"] as String) }) { id, ru ->
-        waiting.remove(id)?.let { (he, end) -> final(id, he, ru, end) }
+        waiting.remove(id)?.let { (he, end, doubt) -> final(id, he, ru, end, doubt) }
     }
 
     private val live: AppendLive = AppendLive(
@@ -203,10 +204,10 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         Trace.event("phone_$event", *(if (BuildConfig.MAC_MODE) fields else Trace.words(fields)).plus("audio_s" to audioS).toList().toTypedArray())
     }
 
-    private fun final(id: Int, he: String, ru: String, end: Double) {
+    private fun final(id: Int, he: String, ru: String, end: Double, doubt: Doubt) {
         val s = (live.audioNow() - end).coerceAtLeast(0.0)
         SessionStats.time(SessionStats.Stage.FINAL, s * 1000)
-        out.final(id, he, ru, s)
+        out.final(id, he, ru, s, doubt)
     }
 
     /** 100 ms of 16 kHz mono audio. */
@@ -324,17 +325,17 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         }
         if (!c.settled) {
             if (drafted.add(c.id)) pitch(c)
-            out.draft(c.id, he, c.russianText())
+            out.draft(c.id, he, c.russianText(), c.doubt())
             open()
         } else if (done.add(c.id)) {
             if (c.id !in drafted) pitch(c)
             if (!LiveText.hasWords(he)) out.settled(c.id)
             else if (!c.notHebrew && exact() && !ending) {
-                out.draft(c.id, he, c.russianText())
-                waiting[c.id] = he to c.span().second
+                out.draft(c.id, he, c.russianText(), c.doubt())
+                waiting[c.id] = Triple(he, c.span().second, c.doubt())
                 SessionStats.queue(waiting.size)
                 finals.submit(c.id, he, c.russianText())
-            } else final(c.id, he, c.russianText(), c.span().second)
+            } else final(c.id, he, c.russianText(), c.span().second, c.doubt())
             open()
         }
     }

@@ -91,6 +91,14 @@
     <string name="cards_call_open">Открыть звонок</string>
     <string name="card_draft">⋯ черновик</string>
     <string name="card_done">✓ готово</string>
+    <string name="card_doubt">\? не точно</string>
+    <string name="speaker">Громкая</string>
+    <string name="speaker_turn_on">Включить громкую связь</string>
+    <string name="speaker_turn_off">Выключить громкую связь</string>
+    <string name="speaker_is_on">Громкая связь включена</string>
+    <string name="speaker_is_off">Громкая связь выключена</string>
+    <string name="speaker_no">✕ Не получилось переключить громкую связь. Переключи её в звонилке.</string>
+    <string name="mic_word">Микрофон</string>
     <string name="to_last">К последней фразе</string>
     <string name="listen_start">▶ Слушать</string>
     <string name="listen_pause">⏸ Пауза</string>

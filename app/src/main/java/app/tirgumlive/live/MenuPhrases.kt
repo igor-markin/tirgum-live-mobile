@@ -53,6 +53,9 @@ object MenuPhrases {
         return new + option + m.groupValues[2]
     }
 
+    /** [text] (after [MenuWords.fix]) is one of the options with its button. */
+    fun known(text: String): Boolean = PRESS.matchEntire(text)?.let { closest(NEW.replace(it.groupValues[1], "")) } != null
+
     /** The option these words are, or null. */
     fun closest(said: String): String? {
         val heard = letters(said)

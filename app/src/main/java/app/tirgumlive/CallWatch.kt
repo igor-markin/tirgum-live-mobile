@@ -26,6 +26,15 @@ class CallWatch : InCallService() {
     // 0.24.5: the call's mute, as the dialer's button sets it (here or there)
     override fun onCallAudioStateChanged(audioState: android.telecom.CallAudioState?) {
         runCatching {
+            val on = (audioState ?: return).route == android.telecom.CallAudioState.ROUTE_SPEAKER
+            if (!on) quiet = audioState.route
+            if (on != speaker) {
+                speaker = on
+                Trace.event("call_watch", "speaker" to on, "route" to audioState.route)
+                onSpeaker?.invoke(on)
+            }
+        }
+        runCatching {
             val m = audioState?.isMuted ?: return
             if (m != muted) {
                 muted = m
@@ -43,6 +52,9 @@ class CallWatch : InCallService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         bound = false
+        speaker = false
+        quiet = 0
+        onSpeaker?.invoke(false)
         leftAt = android.os.SystemClock.elapsedRealtime()
         followed.clear()
         runCatching { ended?.invoke() }
@@ -96,6 +108,28 @@ class CallWatch : InCallService() {
             private set
         /** Told when the mute changes, from here or from the dialer. */
         @Volatile var onMuted: ((Boolean) -> Unit)? = null
+
+        /** The call is heard on the loudspeaker (Telecom's word, whoever switched it). */
+        @Volatile var speaker = false
+            private set
+        /** Told when that changes, from here or from the dialer. */
+        @Volatile var onSpeaker: ((Boolean) -> Unit)? = null
+        /** Where the call was heard before the loudspeaker (the earpiece, a wire, Bluetooth); 0 when not known. */
+        @Volatile private var quiet = 0
+
+        /** The loudspeaker on, or back to where the call was heard before; false when Telecom has not bound us. */
+        @Suppress("DEPRECATION")
+        fun setSpeaker(on: Boolean): Boolean {
+            val i = instance ?: return false
+            if (!bound) return false
+            val can = i.callAudioState?.supportedRouteMask ?: 0
+            i.setAudioRoute(when {
+                on -> android.telecom.CallAudioState.ROUTE_SPEAKER
+                quiet != 0 && quiet and can != 0 -> quiet      // the headset may have left since
+                else -> android.telecom.CallAudioState.ROUTE_WIRED_OR_EARPIECE
+            })
+            return true
+        }
 
         /** Mutes the call's microphone as the dialer's button does; false when Telecom has not bound us. */
         fun setMuted(on: Boolean): Boolean {

@@ -124,7 +124,7 @@ Further details:
 
 - The call service (`CallService`) sees a call by the audio mode. With autostart on, it opens the call's screen and
   starts the session.
-- `CallWatch` (an `InCallService` with no UI) gives the contact's name, the call's mute and DTMF for the menu strip.
+- `CallWatch` (an `InCallService` with no UI) gives the contact's name, the call's mute, its loudspeaker and DTMF for the menu strip.
 - After an app update the running process starts the new version's one; Wireless debugging is not needed.
 - The process lives until the phone restarts, also with Wireless debugging off. After a restart it has to be started
   again: by itself where Android lets the app switch Wireless debugging on (the first start grants

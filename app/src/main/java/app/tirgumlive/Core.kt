@@ -109,6 +109,7 @@ class Core(private val app: Application) : AppActions {
         readPrefs()
         state.history.addAll(history.all())
         refreshSounds()
+        CallWatch.onSpeaker = { on -> main.post { if (state.speakerOn != on) { state.speakerOn = on; changed() } } }
         CallWatch.onMuted = { m -> main.post { if (state.micOff != m) { state.micOff = m; changed() } } }
         refreshAll()
         main.postDelayed(object : Runnable {
@@ -486,6 +487,14 @@ class Core(private val app: Application) : AppActions {
         changed()
     }
 
+    override fun speakerToggle() {
+        val on = !state.speakerOn
+        val ok = runCatching { CallWatch.setSpeaker(on) }.onFailure { Trace.error("speaker_toggle", it) }.getOrDefault(false)
+        Trace.event("speaker_toggle", "on" to on, "ok" to ok)
+        // the button changes when Telecom says the sound has moved ([CallWatch.onSpeaker])
+        if (!ok) { state.note = tr(R.string.speaker_no); changed() }
+    }
+
     // ---------- sessions ----------
 
     val sessionKind: String? get() = session?.kind
@@ -559,6 +568,7 @@ class Core(private val app: Application) : AppActions {
         if (session != null) stopSession()
         // a new call begins with my microphone on, as the dialer's does
         state.micOff = false
+        state.speakerOn = CallWatch.speaker
         begin("call")
         openLive()
     }
@@ -697,7 +707,7 @@ class Core(private val app: Application) : AppActions {
             val old = state.cards.indexOfFirst { it.id == line.id }
             val words = line.he.split(' ').filter { it.isNotBlank() }
             val card = CardUi(line.id, words, words.size, line.ru, open = false,
-                at = if (old >= 0) state.cards[old].at else at.coerceAtLeast(0.0), side = side, final = true)
+                at = if (old >= 0) state.cards[old].at else at.coerceAtLeast(0.0), side = side, final = true, doubt = line.doubt)
             if (old >= 0) state.cards[old] = card else addCard(card)
             // the other side's final translation, read to me when «Озвучка» is on
             if (state.speakRu && s.kind == "call" && macReads && !macVoiceLost) awaitVoice(s, line)
@@ -748,7 +758,7 @@ class Core(private val app: Application) : AppActions {
             val at = (SystemClock.elapsedRealtime() - startedAt) / 1000.0
             val words = line.he.split(' ').filter { it.isNotBlank() }
             val card = CardUi(line.id, words, words.size, line.ru, open = false,
-                at = if (old >= 0) state.cards[old].at else at, side = if (s.kind == "call") "other" else "mic", final = false)
+                at = if (old >= 0) state.cards[old].at else at, side = if (s.kind == "call") "other" else "mic", final = false, doubt = line.doubt)
             if (old >= 0) state.cards[old] = card else addCard(card)
             // a session stopped before the phrase's last text came keeps the draft
             if (line.he.any { it.isLetterOrDigit() }) {
