@@ -118,6 +118,11 @@ class AppState {
     var macMode by mutableStateOf(app.tirgumlive.BuildConfig.MAC_MODE)
     /** «fast»: Bergamot alone; «exact»: Gemma writes each phrase's last text. */
     var phoneMode by mutableStateOf("fast")
+    /**
+     * «Точный» is put away for now (22.12.2026): no switch, no «Полный» pack, every session is «Быстрый», whatever was chosen before.
+     * Its code stays; true brings it back (the tests and the bench do).
+     */
+    var exactOffered by mutableStateOf(false)
     /** The model of «exact» is downloaded; the phone has the memory for it. */
     var exactReady by mutableStateOf(false)
     var exactRam by mutableStateOf(false)

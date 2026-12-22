@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.sp
 import app.tirgumlive.R
 
 /** The mode a phrase gets now: «Точный» needs its model and the memory for it. */
-val AppState.exactOn: Boolean get() = phoneMode == "exact" && exactReady && exactRam && !exactDropped
+val AppState.exactOn: Boolean get() = exactOffered && phoneMode == "exact" && exactReady && exactRam && !exactDropped
 
 /** Back to «Быстрый» until the session ends or the user chooses again, with a card that says so after the last phrase. */
 fun AppState.dropExact(text: String) {

@@ -129,7 +129,7 @@ class ScreensTest {
 
     /** The phone did not keep up with «Точный»: a card says so among the phrases, on the first page and in a call. */
     @Test fun exactGivenUp() {
-        val state = nearby()
+        val state = nearby().apply { exactOffered = true }
         state.dropExact(tr(R.string.exact_off))
         rule.setContent { Frame(false, 1f) { TirgumApp(state, actions, "home") } }
         rule.waitForIdle(); save("cards-exact-off")
@@ -153,9 +153,9 @@ class ScreensTest {
         val state = nearby()
         rule.setContent { Frame(false, 1f) { TirgumApp(state, acts, "home") } }
         rule.waitForIdle(); save("cards")
-        rule.onNodeWithText("✓ 🎯 Точный").assertExists()
-        rule.onNodeWithText("экспериментальный").assertExists()
-        rule.onNodeWithText("⋯ черновик").assertExists()
+        rule.onNodeWithText("Точный", substring = true).assertDoesNotExist()      // put away, though it was chosen and its model is here
+        assertTrue(!state.exactOn)
+        rule.onAllNodesWithText("⋯ черновик").assertCountEquals(2)      // the phrase waiting for its final text, and the open card
         rule.onAllNodesWithText("✓ готово").assertCountEquals(2)
         rule.onNodeWithText("קחו מספר וחכו, יקראו לכם").assertExists()
         rule.onNodeWithText("⏸ Пауза").performClick()
@@ -169,6 +169,12 @@ class ScreensTest {
         rule.onNodeWithText("○ Не слушаю · на телефоне · без интернета").assertExists()
         rule.onNodeWithText("▶ Слушать").performClick()
         assertEquals(listOf("pause", "pause", "stop", "start"), got)
+    }
+    /** «Точный» can be brought back: its switch, with its words. */
+    @Test fun cardsWithExact() {
+        shot("cards-exact", nearby().apply { exactOffered = true }, "home")
+        rule.onNodeWithText("✓ 🎯 Точный").assertExists()
+        rule.onNodeWithText("экспериментальный").assertExists()
     }
     @Test fun cardsDark() = shot("cards-dark", nearby(), "home", dark = true)
     @Test fun cardsXl() = shot("cards-xl", nearby(), "home", font = 2f)
@@ -219,7 +225,7 @@ class ScreensTest {
             override fun downloadPack(pack: app.tirgumlive.Pack, mobile: Boolean) { got += "$pack $mobile" }
             override fun stopDownload() { got += "stop" }
         }
-        val state = AppState().apply { exactRam = true; freeBytes = 41_300_000_000L }
+        val state = AppState().apply { exactOffered = true; exactRam = true; freeBytes = 41_300_000_000L }
         rule.setContent { Frame(false, 1f) { TirgumApp(state, acts, "packs") } }
         rule.waitForIdle(); save("packs")
         rule.onNodeWithText("⚡ Стандартный · 69 МБ").assertExists()
@@ -238,6 +244,13 @@ class ScreensTest {
         state.exactRam = false
         rule.waitForIdle()
         rule.onNodeWithText("✕ Этому телефону не хватит памяти для «Точного»").assertExists()
+    }
+    /** While «Точный» is put away: one pack, and the big model of before can be deleted. */
+    @Test fun packsWithoutExact() {
+        shot("packs-one", AppState().apply { phoneReady = true; exactReady = true; exactRam = true; freeBytes = 41_300_000_000L }, "packs")
+        rule.onNodeWithText("⚡ Стандартный · 69 МБ").assertExists()
+        rule.onNodeWithText("Полный", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Удалить «Точный»", substring = true).assertExists()
     }
     /** 0.56.0: the check of each microphone; the back one can be chosen where Android lists it. */
     @Test fun mics() {

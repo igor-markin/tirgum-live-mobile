@@ -4,9 +4,10 @@ The phone app of [Tirgum Live](https://github.com/igor-markin/tirgum-live): live
 
 <!-- DEMO: put the 60–90 s live call video here when it is recorded -->
 
-The first page is the translation itself (`ui/CardsScreen.kt`): the mode, one line about what the app does now, a card for
+The first page is the translation itself (`ui/CardsScreen.kt`): one line about what the app does now, a card for
 each phrase (Hebrew small on top, Russian large; a draft in italics and marked «⋯ черновик», a done one «✓ готово»), and
-three buttons: ⚙ settings, ⏸ pause, ⚑ report a problem. Two modes (see [The phone mode](#the-phone-mode-phoneenginekt)):
+three buttons: ⚙ settings, ⏸ pause, ⚑ report a problem. Two modes (see [The phone mode](#the-phone-mode-phoneenginekt)),
+of which Accurate is put away for now: it has no switch and no pack on the screens (`AppState.exactOffered`), its code stays:
 
 - ⚡ Fast: Mozilla's Bergamot gives the draft and the final text at once.
 - 🎯 Accurate: the same drafts, then Gemma 4 E4B (LiteRT-LM, on the CPU) writes the final text of each phrase a few seconds

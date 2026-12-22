@@ -47,7 +47,7 @@
     <string name="packs_intro">Hebrew recognition is already in the app. Translation needs a pack, downloaded once. After that Tirgum works without the internet.</string>
     <string name="pack_standard">⚡ Standard</string>
     <string name="pack_full">🎯 Full</string>
-    <string name="pack_standard_hint">For the Fast mode. Works on any phone with 8 GB of memory or more.</string>
+    <string name="pack_standard_hint">Works on any phone with 8 GB of memory or more.</string>
     <string name="pack_full_hint">Both modes, Fast and Accurate. Needs a phone with 12 GB of memory.</string>
     <string name="pack_full_no_ram">✕ This phone does not have enough memory for Accurate</string>
     <string name="pack_ready">✓ Downloaded</string>

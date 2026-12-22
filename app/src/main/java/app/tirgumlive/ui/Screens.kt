@@ -275,7 +275,7 @@ fun SettingsScreen(state: AppState, actions: AppActions, go: (String) -> Unit, b
             for ((route, icon, title) in sections()) SectionRow(icon, title, sectionHint(state, route)) { go("settings/$route") }
             SectionRow(Icons.Flag, stringResource(R.string.report_title), stringResource(R.string.report_hint)) { go("report") }
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = p.outlineSoft)
-            SectionRow(Icons.Download, stringResource(R.string.packs_title), stringResource(if (state.exactReady) R.string.packs_hint_full else if (state.phoneReady) R.string.packs_hint_standard else R.string.packs_hint_none)) { go("packs") }
+            SectionRow(Icons.Download, stringResource(R.string.packs_title), stringResource(if (state.exactOffered && state.exactReady) R.string.packs_hint_full else if (state.phoneReady) R.string.packs_hint_standard else R.string.packs_hint_none)) { go("packs") }
             SectionRow(Icons.Lock, tr(R.string.setup_row), tr(R.string.setup_row_hint)) { go("setup") }
             if (state.macMode) SectionRow(Icons.Translate, "Где переводить", if (state.place == "phone") "📱 На телефоне" else "💻 На Маке") { go("mac") }
             if (state.macMode) SectionRow(Icons.Gear, "Для отладки", "Связь с Маком, память, меню звонка") { go("debug") }
@@ -336,7 +336,7 @@ private fun CallsBlock(state: AppState, actions: AppActions, go: (String) -> Uni
 @Composable
 private fun TranslationBlock(state: AppState, actions: AppActions) {
     watch(state)
-    if (state.place == "phone") Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (state.place == "phone" && state.exactOffered) Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ModeSwitch(state, actions)
         T(tr(when {
             state.exactOn -> R.string.mode_exact_hint
