@@ -76,20 +76,13 @@ class BergamotEngine(dirs: Map<String, File>, engine: Map<String, Map<String, St
         val t0 = System.nanoTime()
         // numbers and menus said in words, as the small models understand them (TranslatorText)
         val source = if (from == "he") TranslatorText.hebrew(text) else text
-        // the dictionary of terms (0.25.1): marks the translator keeps, the Russian after it
-        val (marked, terms) = if (from == "he" && to == "ru") app.tirgumlive.live.Terms.mark(source) else source to emptyList()
         lastTermsLost = false
-        fun run(a: Long, b: Long): String {
-            val raw = NativeBergamot.translate(a, b, marked).trim()
-            return if (terms.isEmpty()) raw else app.tirgumlive.live.Terms.unmark(raw, terms)
-                ?: NativeBergamot.translate(a, b, source).trim().also { lastTermsLost = true }
-        }
-        var out = run(a, b)
+        fun raw(s: String) = NativeBergamot.translate(a, b, s).trim()
+        fun withTerms(s: String) = app.tirgumlive.live.Terms.translate(s, ::raw)
+        var out = if (from == "he" && to == "ru") withTerms(source).also { lastTermsLost = it.second }.first else raw(source)
         if (to == "ru") out = TranslatorText.russian(out)
         if (from == "he" && to == "ru") out = TranslatorText.withPress(source, out) { subject ->
-            val (m, t) = app.tirgumlive.live.Terms.mark(subject)
-            TranslatorText.russian(app.tirgumlive.live.Terms.unmark(NativeBergamot.translate(a, b, m).trim(), t)
-                ?: NativeBergamot.translate(a, b, subject).trim())
+            TranslatorText.russian(withTerms(subject).first)
         }
         val ms = (System.nanoTime() - t0) / 1e6
         lastStats = MtStats(out.split(' ').count { it.isNotEmpty() }, ms, "eos")

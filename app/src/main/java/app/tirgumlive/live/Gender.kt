@@ -103,13 +103,15 @@ object Gender {
         "занят" to "занята", "свободен" to "свободна", "согласен" to "согласна", "болен" to "больна", "доволен" to "довольна",
         "обязан" to "обязана", "способен" to "способна", "знаком" to "знакома", "счастлив" to "счастлива",
         "благодарен" to "благодарна", "жив" to "жива", "прав" to "права", "виноват" to "виновата", "сам" to "сама",
-        "один" to "одна", "здоров" to "здорова", "голоден" to "голодна", "нужен" to "нужна", "заинтересован" to "заинтересована")
+        "один" to "одна", "здоров" to "здорова", "голоден" to "голодна", "нужен" to "нужна", "заинтересован" to "заинтересована",
+        "разочарован" to "разочарована", "удивлён" to "удивлена", "мил" to "мила", "добр" to "добра", "любезен" to "любезна", "вежлив" to "вежлива")
     private val SHORT_BACK = SHORT.entries.associate { (m, f) -> f to m }
     private val PLURAL_SHORT = mapOf("уверены" to "уверен", "рады" to "рад", "готовы" to "готов", "должны" to "должен",
         "заняты" to "занят", "свободны" to "свободен", "согласны" to "согласен", "больны" to "болен", "довольны" to "доволен",
         "обязаны" to "обязан", "способны" to "способен", "знакомы" to "знаком", "счастливы" to "счастлив",
         "благодарны" to "благодарен", "живы" to "жив", "правы" to "прав", "виноваты" to "виноват", "сами" to "сам",
-        "здоровы" to "здоров", "голодны" to "голоден", "заинтересованы" to "заинтересован")
+        "здоровы" to "здоров", "голодны" to "голоден", "заинтересованы" to "заинтересован",
+        "разочарованы" to "разочарован", "удивлены" to "удивлён", "милы" to "мил", "добры" to "добр", "любезны" to "любезен", "вежливы" to "вежлив")
     private val PREPOSITIONS = setOf("в", "во", "на", "с", "со", "к", "ко", "по", "из", "за", "у", "о", "об", "от", "до",
         "для", "через", "без", "при", "про", "над", "под", "перед", "между")
     /** Nouns that end like a past verb. */
@@ -177,11 +179,27 @@ object Gender {
         return if (g == "f") feminine(m) ?: m else m
     }
 
-    /** Within one clause after (and for «you» also just before) word `at`. */
-    private fun clause(tokens: List<String>, at: Int, after: Int = 6): IntRange {
+    /** Another subject: the verbs after it are not of the pronoun before («я пришла, а он ушёл»). */
+    private val SUBJECTS = setOf("я", "ты", "он", "она", "оно", "они", "мы", "вы", "кто", "который", "которая", "которое", "которые", "это")
+    private val JOINS = setOf("и", "а", "но", "или", "что", "чтобы", "поэтому", "потому", "потом", "не", "уже", "ещё", "еще", "даже", "просто")
+
+    /**
+     * What `at` (a pronoun) is the subject of: to the end of its clause or another subject, and on over a comma where the next
+     * clause begins with its verb («я не уверена, что смогла», «…, и пошла»). [verb]: a word that can change its gender.
+     */
+    private fun clause(tokens: List<String>, at: Int, after: Int = 12, verb: (String) -> Boolean): IntRange {
         var end = at
         while (end + 1 < tokens.size && end + 1 <= at + after) {
-            if (split(tokens[end]).third.any { it in ".?!;:," } && end > at) break
+            if (split(tokens[end + 1]).second.lowercase() in SUBJECTS) break
+            val stop = split(tokens[end]).third
+            if (end > at && stop.any { it in ".?!;:" }) break
+            if (end > at && ',' in stop) {
+                var next = end + 1
+                while (next < tokens.size && tokens[next].lowercase() in JOINS) next++
+                if (next == end + 1 || next >= tokens.size || !verb(split(tokens[next]).second.lowercase())) break
+                // «…, что пришёл Миша»: the subject comes after its verb
+                if (split(tokens[next]).third.isEmpty() && tokens.getOrNull(next + 1)?.firstOrNull()?.isUpperCase() == true) break
+            }
             end++
         }
         return (at + 1)..end
@@ -204,10 +222,12 @@ object Gender {
         for (i in words.indices) {
             val w = split(out[i]).second.lowercase()
             if (w == "я" && speaker != null) {
-                for (j in clause(out, i)) change(j) { if (speaker == "f") feminine(it) else masculine(it) }
+                val f = if (speaker == "f") ::feminine else ::masculine
+                for (j in clause(out, i) { f(it) != null }) change(j, f = f)
             }
             if (w == "ты" && (addressee == "m" || addressee == "f")) {
-                for (j in clause(out, i)) change(j) { if (addressee == "f") feminine(it) else masculine(it) }
+                val f = if (addressee == "f") ::feminine else ::masculine
+                for (j in clause(out, i) { f(it) != null }) change(j, f = f)
             }
         }
         if (singular && (addressee == "m" || addressee == "f")) {
@@ -219,7 +239,7 @@ object Gender {
                 if (low == "вы") {
                     // «закончили ли вы», «вы должны», «вы можете»
                     for (j in maxOf(0, i - 3) until i) change(j) { w -> if (w.endsWith("ли") || w.endsWith("лись")) single(w, addressee) else null }
-                    for (j in clause(out, i)) change(j) { single(it, addressee) }
+                    for (j in clause(out, i) { single(it, addressee) != null }) change(j) { single(it, addressee) }
                 }
             }
         }

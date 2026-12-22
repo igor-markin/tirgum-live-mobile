@@ -1,5 +1,7 @@
 package app.tirgumlive.live
 
+import tirgum.core.yearAfter
+
 /**
  * Words the translator gets wrong even when they are heard right (0.25.1: a dictionary of what is translated
  * wrong). Each one goes to the translator as a mark it keeps as is, and the mark becomes the Russian after it. A mark
@@ -9,7 +11,8 @@ package app.tirgumlive.live
  * from a mistake seen in a call, with a test on its phrase.
  */
 object Terms {
-    class Term(val he: Regex, val ru: String)
+    /** [forms]: the ways its Russian may stand in a sentence. */
+    class Term(val he: Regex, val ru: String, val forms: List<String> = listOf(ru))
 
     /** Where a sentence starts: the whole phrases of a menu are taken only there. */
     private const val START = "(?<=^|[.!?]\\s)"
@@ -88,20 +91,21 @@ object Terms {
 
     /** [ENTRIES] and the [vocabulary] entries heard in `text`, a glued prefix («בחיפה») kept before the mark. */
     fun forText(text: String): List<Term> = ENTRIES + vocabulary.heard(text).map { (he, ru) ->
-        Term(Regex("(?<![\\p{L}])([${Vocabulary.PREFIXES}]{0,2})" + Regex.escape(he) + "(?![\\p{L}])"), ru)
+        Term(Regex("(?<![\\p{L}])([${Vocabulary.PREFIXES}]{0,2})" + Regex.escape(he) + "(?![\\p{L}])"), ru, SharedTerms.forms(he) + ru)
     }
 
     /**
      * `text` with its terms as marks, and the Russian of each mark in order; the same text when there is none. The
      * phrases of [ENTRIES] go first, then the dictionary shared with the other apps ([SharedTerms]) is looked for in what
-     * is left, then the rest of `entries`.
+     * is left, then the rest of `entries`. With [found] no marks are made: it gets
+     * the Russian forms of each term, which stays in Hebrew.
      */
-    fun mark(text: String, entries: List<Term> = forText(text)): Pair<String, List<String>> {
+    fun mark(text: String, entries: List<Term> = forText(text), found: ((List<String>) -> Unit)? = null): Pair<String, List<String>> {
         if (!enabled) return text to emptyList()
         val ru = mutableListOf<String>()
         var out = text
         fun apply(list: List<Term>) {
-            for (t in list) out = t.he.replace(out) { m ->
+            for (t in list) if (found != null) { if (t.he.containsMatchIn(out)) found(t.forms) } else out = t.he.replace(out) { m ->
                 ru += t.ru
                 // «ב-9301»: Hebrew joins a prefix to a number with a hyphen
                 val prefix = if (m.groups.size > 1) m.groups[1]?.value.orEmpty() else ""
@@ -112,10 +116,26 @@ object Terms {
         // keeps the case of a word («от налоговой»), then our own word list, which the shared dictionary already holds
         val (phrases, words) = entries.partition { it in ENTRIES }
         apply(phrases)
-        out = SharedTerms.mark(out, ru, 0)
+        out = SharedTerms.mark(out, ru, 0, found)
         apply(words)
         return out to ru
     }
+
+    /**
+     * [text] translated by [raw] with its terms. First without marks: when the translator writes every term right itself, its case and
+     * preposition are better («переехал в Хайфу», with a mark «перешёл на Хайфе»). Else all go as marks. True: a mark was lost,
+     * and this is the translation without them.
+     */
+    fun translate(text: String, raw: (String) -> String): Pair<String, Boolean> {
+        val terms = mutableListOf<List<String>>()
+        val plain = raw(mark(text) { terms += it }.first)
+        if (terms.all { forms -> forms.any { says(plain, it) } }) return plain to false
+        val (marked, ru) = mark(text)
+        return unmark(raw(marked), ru)?.let { it to false } ?: (plain to true)
+    }
+
+    private fun says(text: String, term: String) =
+        Regex("(?iu)(?<![\\p{L}\\p{N}])" + Regex.escape(term) + "(?![\\p{L}\\p{N}])").containsMatchIn(text)
 
     /** The translation with each mark as its Russian; null when a mark is missing or doubled. */
     fun unmark(out: String, ru: List<String>): String? {
@@ -129,7 +149,8 @@ object Terms {
                 if (q != null) { s = s.replaceRange(q.range, SharedTerms.resolve(r, s.substring(0, q.range.first))); continue }
             }
             val at = m.find(s)!!.range
-            s = s.replaceRange(at, SharedTerms.resolve(r, s.substring(0, at.first)))
+            // «в 9301 году»: a mark after «в» is read as a year, a term never is one
+            s = s.substring(0, at.first) + SharedTerms.resolve(r, s.substring(0, at.first)) + s.substring(at.last + 1).let { it.drop(yearAfter(it)) }
         }
         return s
     }
