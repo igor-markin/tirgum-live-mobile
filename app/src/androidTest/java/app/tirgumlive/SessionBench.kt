@@ -121,9 +121,9 @@ class SessionBench {
             val heard = java.util.concurrent.ConcurrentSkipListMap<Int, String>()
             val engine = PhoneEngine(models, call = false, out = object : PhoneEngine.Out {
                 override fun partial(he: String, ru: String) {}
-                override fun draft(id: Int, he: String, ru: String) { heard[id] = he }
+                override fun draft(id: Int, he: String, ru: String, doubt: app.tirgumlive.live.Doubt) { heard[id] = he }
                 override fun settled(id: Int) {}
-                override fun final(id: Int, he: String, ru: String, latencyS: Double) { heard[id] = he }
+                override fun final(id: Int, he: String, ru: String, latencyS: Double, doubt: app.tirgumlive.live.Doubt) { heard[id] = he }
                 override fun gender(g: String, why: String) {}
             })
             for (at in 0 until (b.size - 44) / 2 - 1600 step 1600)

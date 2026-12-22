@@ -33,6 +33,7 @@ object MenuWords {
     }
     // «ההנאה הקישו 2» (the pleasure, press 2): a phone menu (0.25.1)
     private val PLEASE = setOf("אנה", "אנאה", "ענה", "הענה", "אמא", "אימא", "אנהג", "ההנאה",
+        "הנר",   // «הנר קישו שמונה»: «нажмите свечу»
         "מאנה", "נאנה")   // «מאנה הקיש ארבעה», «נאנה הקיש ארבעה»: a phone menu
     private val SPLIT = mapOf(
         "שו" to setOf("כי", "קי", "הקי"),
@@ -79,6 +80,11 @@ object MenuWords {
         // a call, 22.12: «ענה ה-K שהוא 2» → «ответьте, нажмите 2», «אנא כיי שהוא 8» → «пожалуйста, 8», «הלאה כישוש שמונה» → «далее как новая восьмерка»
         Regex(WORD_START + "(?:(?:אנא|אנה|ענה),? )?(?:ה-K|כיי|ענהי|הכי) שהוא" + BUTTON_AHEAD) to "אנא הקישו",
         Regex(WORD_START + "(?:(?:אנא|אנה|ענה|הלאה),? )?ה?כישוש" + BUTTON_AHEAD) to "אנא הקישו",
+        // a call, 22.12: «אנא, כי 6» → «пожалуйста, что 6», «הלאה, כי שוב 8» → «далее, что ещё раз 8», «הנה רק אישור שמונה», «אנא קישוטי שעה» («украшения»)
+        Regex(WORD_START + "(?:אנא|אנה|ענה|הלאה),? כי(?: שוב)?" + BUTTON_AHEAD) to "אנא הקישו",
+        Regex(WORD_START + "הנה רק אישור" + BUTTON_AHEAD) to "אנא הקישו",
+        Regex(WORD_START + "(?:אנא|אנה|ענה),? ה?קישוטי שעה(?![\\p{L}])") to "אנא הקישו תשע",
+        Regex(WORD_START + "(נא|אנא),? להקי(?= שנית(?![\\p{L}]))") to "$1 להקיש",
         Regex(WORD_START + "ענק אישור" + BUTTON_AHEAD) to "אנא הקישו",
         Regex(WORD_START + "ה?קיש ש?הוא" + BUTTON_AHEAD) to "הקישו",
         Regex(WORD_START + "לה [קכ]יש" + BUTTON_AHEAD) to "להקיש",
@@ -100,7 +106,7 @@ object MenuWords {
     private val SKELETON_PRESS = Regex("ק+ש[בקרת]?")
     private val SKELETON_REST = Regex("ק*ש[בקרת]?")   // after «ענק», which has taken the ק
     private val SKELETON_ONE = Regex("[נמ]?נר?ק+ש[בקרת]?")
-    private val ONE_WORD = Regex("(?:אנ|ענ|נא|נע|הענ|הנע|מאנ).{3,}")
+    private val ONE_WORD = Regex("(?:אנ|ענ|נא|נע|הענ|הנע|הנא|מאנ).{3,}")
     /** «אני אקיש 2» (I will press), «הנה» (here is): not «please». */
     private val NOT_PLEASE = setOf("אני", "אנו", "הנה", "נו", "נוי", "עונה", "עוני", "עונג", "עניי",
         "נוגע", "אנכי", "נועה", "נעה", "יונה", "ינאי", "נאה")

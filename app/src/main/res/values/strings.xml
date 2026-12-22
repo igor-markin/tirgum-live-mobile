@@ -91,6 +91,14 @@
     <string name="cards_call_open">Open the call</string>
     <string name="card_draft">⋯ draft</string>
     <string name="card_done">✓ done</string>
+    <string name="card_doubt">\? not sure</string>
+    <string name="speaker">Speaker</string>
+    <string name="speaker_turn_on">Turn the loudspeaker on</string>
+    <string name="speaker_turn_off">Turn the loudspeaker off</string>
+    <string name="speaker_is_on">The loudspeaker is on</string>
+    <string name="speaker_is_off">The loudspeaker is off</string>
+    <string name="speaker_no">✕ The loudspeaker could not be switched. Switch it in the dialer.</string>
+    <string name="mic_word">Mic</string>
     <string name="to_last">To the last phrase</string>
     <string name="listen_start">▶ Listen</string>
     <string name="listen_pause">⏸ Pause</string>

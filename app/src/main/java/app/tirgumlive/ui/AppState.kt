@@ -28,6 +28,8 @@ data class CardUi(
     val langSet: Boolean = false,
     /** Not a phrase but a word from the app itself; its id is below 0, away from the phrases'. */
     val notice: String = "",
+    /** What the recognizer was unsure of: «? не точно». */
+    val doubt: app.tirgumlive.live.Doubt = app.tirgumlive.live.Doubt.NONE,
 )
 
 /** One English or Russian phrase of a card: as heard, and in Russian (null while it is being translated). */
@@ -160,6 +162,8 @@ class AppState {
     var version by mutableStateOf("")
     /** My microphone is off in the call (0.24.5): the call's mute. */
     var micOff by mutableStateOf(false)
+    /** The call is heard on the loudspeaker. */
+    var speakerOn by mutableStateOf(false)
     /** The call that just ended, for «💾 Сохранить» and «📤 Отправить» on the live screen. */
     var lastCall by mutableStateOf<String?>(null)
     /** Its title: the other side's name or number, or «Звонок». */
@@ -200,6 +204,8 @@ interface AppActions {
     fun armTest() {}
     /** «Микрофон» on or off in the call (0.24.5). */
     fun micToggle() {}
+    /** «Громкая»: the call on the loudspeaker, or back. */
+    fun speakerToggle() {}
     fun setPref(name: String, value: String) {}
     /** Downloads a pack, or goes on where it stopped; over Wi-Fi alone unless `mobile`. */
     fun downloadPack(pack: app.tirgumlive.Pack, mobile: Boolean = false) {}

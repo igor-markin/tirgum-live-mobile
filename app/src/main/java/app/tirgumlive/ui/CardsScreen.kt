@@ -51,12 +51,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.tirgumlive.MacLink
 import app.tirgumlive.R
+import app.tirgumlive.live.Doubt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -122,8 +127,9 @@ private fun Empty(state: AppState, go: (String) -> Unit) {
     }
 }
 
+/** The phrases of the first page and of a call: calm cards ([CalmList]) and, while [live], the open one below them. [clock]: each says when it was said. */
 @Composable
-private fun Phrases(state: AppState, live: Boolean) {
+fun Phrases(state: AppState, live: Boolean, clock: Boolean = false, other: String? = null) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     // scrolling back by hand stops following the last phrase; the button, or the end of the list, follows it again
@@ -157,8 +163,16 @@ private fun Phrases(state: AppState, live: Boolean) {
     val byId = phrases.indices.associate { phrases[it].id to taken[it] }
     val items = state.cards.map { card ->
         if (card.notice.isNotEmpty()) CalmItem("n${card.id}", bright = false) { NoticeCard(card) }
+        // Russian or English speech from the Mac: its own card, with its language
+        else if (card.lang != "he" || card.speech.isNotEmpty()) CalmItem(byId.getValue(card.id), bright = card.final) { LiveCard(card, null, state.showHebrew, now = false, other = other) }
         else CalmItem(byId.getValue(card.id), bright = card.final) { lit ->
-            PhraseCard(if (state.showHebrew || card.russian.isBlank()) card.hebrew.joinToString(" ") else "", card.russian, card.final, lit)
+            var hebrew by remember { mutableStateOf(false) }
+            val shown = state.showHebrew || hebrew || card.russian.isBlank()
+            val tap = if (state.showHebrew) Modifier else Modifier.clip(RoundedCornerShape(16.dp))
+                .clickable(onClickLabel = stringResource(if (hebrew) R.string.hebrew_hide else R.string.hebrew_show)) { hebrew = !hebrew }
+            Box(tap) {
+                PhraseCard(if (shown) card.hebrew.joinToString(" ") else "", card.russian, card.final, lit, doubt = card.doubt, at = card.at.takeIf { clock })
+            }
         }
     } + if (live) listOf(CalmItem(keys.open, bright = false, open = true, shown = listening) { lit ->
         PhraseCard(if (open.first.isBlank()) " " else open.first + " …", open.second, final = false, lit, open = true)
@@ -181,10 +195,11 @@ fun NoticeCard(card: CardUi) = Notice(card.notice, Modifier.semantics(mergeDesce
 
 /**
  * One phrase: the Hebrew small on top, the Russian large; a draft is grey, in italics, dashed and says so, a done one says so too.
+ * [doubt]: «? не точно» instead of «готово», and the doubtful Hebrew words underlined with a «?» each. [at]: seconds from the start.
  * [lit]: 1 the bright card (lighter, framed), 0 the others. [open]: the card being said, with room for two lines, so that its words do not move the others.
  */
 @Composable
-fun PhraseCard(hebrew: String, russian: String, final: Boolean, lit: State<Float>, open: Boolean = false) {
+fun PhraseCard(hebrew: String, russian: String, final: Boolean, lit: State<Float>, open: Boolean = false, doubt: Doubt = Doubt.NONE, at: Double? = null) {
     val p = LocalPalette.current
     val scale = LocalTextScale.current
     // with a very large font the empty second line would push the finished phrase off the screen
@@ -200,7 +215,7 @@ fun PhraseCard(hebrew: String, russian: String, final: Boolean, lit: State<Float
             style = Stroke(line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
         if (lit.value > 0f) drawRoundRect(p.primary, Offset(line / 2, line / 2), inside, round, alpha = lit.value, style = Stroke(line))
     }.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (hebrew.isNotEmpty()) Text(hebrew, Modifier.fillMaxWidth(), color = p.muted, fontSize = (16 * scale).sp, lineHeight = (23 * scale).sp, style = HebrewStyle)
+        if (hebrew.isNotEmpty()) Text(marked(hebrew, doubt), Modifier.fillMaxWidth(), color = p.muted, fontSize = (16 * scale).sp, lineHeight = (23 * scale).sp, style = HebrewStyle)
         // the draft's words change as they come; the finished text fades in over them
         val draft = remember { mutableStateOf(russian) }
         if (!final) draft.value = russian
@@ -208,7 +223,21 @@ fun PhraseCard(hebrew: String, russian: String, final: Boolean, lit: State<Float
             Text((ready ?: draft.value).ifBlank { "…" }, color = text, fontSize = (23 * scale).sp, lineHeight = (31 * scale).sp, minLines = if (open && roomy) 2 else 1,
                 fontStyle = if (ready != null) FontStyle.Normal else FontStyle.Italic, fontWeight = if (ready != null) FontWeight.Medium else FontWeight.Normal)
         }
-        T(stringResource(if (final) R.string.card_done else R.string.card_draft), 13.sp, p.muted, FontWeight.Medium)
+        val unsure = final && doubt.phrase
+        T(stringResource(if (unsure) R.string.card_doubt else if (final) R.string.card_done else R.string.card_draft) + at?.let { " · " + clock(it) }.orEmpty(),
+            13.sp, if (unsure) p.text else p.muted, if (unsure) FontWeight.Bold else FontWeight.Medium)
+    }
+}
+
+/** The Hebrew with its doubtful words underlined, a «?» after each. */
+private fun marked(hebrew: String, doubt: Doubt) = buildAnnotatedString {
+    if (doubt.words.isEmpty()) append(hebrew)
+    else hebrew.split(' ').forEachIndexed { i, w ->
+        if (i > 0) append(' ')
+        if (i in doubt.words) {
+            withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(w) }
+            append("(?)")
+        } else append(w)
     }
 }
 

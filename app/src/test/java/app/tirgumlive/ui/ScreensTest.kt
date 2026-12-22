@@ -81,7 +81,7 @@ class ScreensTest {
         session = SessionUi("call", "Лотем Дент", now - 72_000, "звонок, голос собеседника")
         elapsed = 72
         cards += CardUi(1, "לוטם דנט שלום, המרפאות והמוקד סגורים כעת".split(' '), 7, "«Лотем Дент», здравствуйте. Клиники и центр сейчас закрыты.", at = 16.0, final = true)
-        cards += CardUi(2, "מועדי פעילות המוקד הינם בימים א' עד ה'".split(' '), 8, "Центр работает с воскресенья по четверг с 8:00 до 20:00.", at = 20.0, final = true)
+        cards += CardUi(2, "מועדי פעילות המוקד הינם בימים א' עד ה'".split(' '), 8, "Центр работает с воскресенья по четверг с 8:00 до 20:00.", at = 20.0, final = true, doubt = app.tirgumlive.live.Doubt(setOf(2), true))
         cards += CardUi(3, "לקבלת קישור להורדת אפליקציית לוטם דנט למכשיר".split(' '), 4, "Для получения ссылки на загрузку приложения…", open = true, at = 50.0)
         menu += MenuItemUi('1', "Клиники Рамат-Ган", "למרפאת רמת גן", false)
         menu += MenuItemUi('2', "Клиники Хайфа", "למרפאת חיפה", false)
@@ -196,7 +196,9 @@ class ScreensTest {
     @Test fun live() {
         shot("live", inCall(), "live")
         rule.onNodeWithText("Лотем Дент · ", substring = true).assertExists()
-        rule.onNodeWithText("ЛОТЕМ ДЕНТ · 0:16", substring = true).assertExists()
+        rule.onNodeWithText("✓ готово · 0:16").assertExists()
+        rule.onNodeWithText("? не точно · 0:20").assertExists()          // the phrase says it, and its doubtful word
+        rule.onNodeWithText("מועדי פעילות המוקד(?) הינם בימים א' עד ה'").assertExists()
         rule.onNodeWithText("Запись").assertDoesNotExist()
         rule.onNodeWithText("Мак выкл.").assertExists()
         rule.onNodeWithText("Авто").assertExists()
@@ -205,9 +207,6 @@ class ScreensTest {
         rule.onNodeWithText("запись и расшифровка").assertDoesNotExist()
         rule.onNodeWithText("Собеседник").assertDoesNotExist()
         rule.onNodeWithText("чистовик").assertDoesNotExist()
-        rule.onNodeWithText("מועדי פעילות המוקד הינם בימים א' עד ה'").assertDoesNotExist()   // an earlier phrase: Hebrew on a tap
-        rule.onNodeWithText("Центр работает с воскресенья по четверг с 8:00 до 20:00.").performClick()
-        rule.onNodeWithText("מועדי פעילות המוקד הינם בימים א' עד ה'").assertExists()
         rule.onNodeWithText("Сказать").assertDoesNotExist()
         rule.onNodeWithText("Клавиши").assertExists()
         rule.onNodeWithText("Завершить").assertExists()
@@ -215,7 +214,8 @@ class ScreensTest {
         rule.onNodeWithText("Пауза перевода").assertDoesNotExist()
         rule.onNodeWithText("Говорю сам").assertDoesNotExist()
         rule.onNodeWithText("Собеседник говорит:").assertDoesNotExist()
-        rule.onNodeWithText("черновик").assertExists()
+        rule.onNodeWithText("⋯ черновик · 0:50").assertExists()
+        rule.onNodeWithText("⋯ черновик").assertExists()                 // the open card
         rule.onNodeWithText("перевожу").assertDoesNotExist()
     }
     /** The packs: sizes in words, a phone without the memory, a download, and no Wi-Fi with its two ways out. */
@@ -392,6 +392,31 @@ class ScreensTest {
         rule.onNodeWithText("🔇").assertExists()
         rule.onNodeWithContentDescription("Микрофон выключен").assertExists()
         save("live-mic-off")
+    }
+    /** With «Показывать иврит» off a tap shows a phrase's Hebrew. */
+    @Test fun hebrewOnATap() {
+        shot("live-no-hebrew", inCall().apply { showHebrew = false }, "live")
+        val he = "לוטם דנט שלום, המרפאות והמוקד סגורים כעת"
+        rule.onNodeWithText(he).assertDoesNotExist()
+        rule.onNodeWithText("«Лотем Дент», здравствуйте", substring = true).performClick()
+        rule.onNodeWithText(he).assertExists()
+    }
+    /** «📢 Громкая»: the button follows the phone's word, not the tap. */
+    @Test fun loudspeaker() {
+        var taps = 0
+        val st = inCall()
+        val acts = object : AppActions by actions { override fun speakerToggle() { taps++ } }
+        rule.setContent { Frame(false, 1f) { TirgumApp(st, acts, "live") } }
+        rule.waitForIdle()
+        rule.onNodeWithText("Громкая").assertExists()
+        rule.onNodeWithContentDescription("Громкая связь выключена").performClick()
+        rule.waitForIdle()
+        assertEquals(1, taps)
+        rule.onNodeWithContentDescription("Громкая связь выключена").assertExists()
+        st.speakerOn = true
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Громкая связь включена").assertExists()
+        save("live-speaker")
     }
     /** After the call: 💾 Сохранить, 📤 Отправить, ✅ Готово. */
     /** 17.12: a call with nothing heard ends on one «Готово»; no «Сохранить · Отправить» (a call with words opens its transcript). */

@@ -49,9 +49,9 @@ class PhoneReplayTest {
         var drafts = 0
         val engine = PhoneEngine(models, call, out = object : PhoneEngine.Out {
             override fun partial(he: String, ru: String) { if (ru.isNotEmpty()) drafts++ }
-            override fun draft(id: Int, he: String, ru: String) {}
+            override fun draft(id: Int, he: String, ru: String, doubt: app.tirgumlive.live.Doubt) {}
             override fun settled(id: Int) {}
-            override fun final(id: Int, he: String, ru: String, latencyS: Double) {
+            override fun final(id: Int, he: String, ru: String, latencyS: Double, doubt: app.tirgumlive.live.Doubt) {
                 finals += JSONObject().put("id", id).put("he", he).put("ru", ru).put("latency_s", latencyS)
             }
             override fun gender(g: String, why: String) { genders.put("$g $why") }
