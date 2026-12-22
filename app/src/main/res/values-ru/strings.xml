@@ -471,7 +471,9 @@
     <string name="diag_language">Язык: %1$s</string>
     <string name="diag_gain">Усиление микрофона: %1$s</string>
     <string name="diag_times">половина до %1$d мс, девять из десяти до %2$d мс (замеров: %3$d)</string>
-    <string name="diag_heard">Слово на экране: %1$s</string>
+    <string name="diag_seen">Слово на экране: %1$s</string>
+    <string name="diag_read">Перевод слова на экране: %1$s</string>
+    <string name="diag_heard">Слово в точном тексте: %1$s</string>
     <string name="diag_draft">Перевод черновика: %1$s</string>
     <string name="diag_final">Готовый текст после фразы: %1$s</string>
     <string name="diag_exact">«Точный»: %1$s</string>

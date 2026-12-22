@@ -75,9 +75,14 @@ and reads the audio, but gives it to `PhoneEngine`, which sends the same events 
 
 ```text
 audio ─► zipformer2 int8 (ivrit.ai, sherpa-onnx) ─► AppendLive: phrases, drafts ─► Bergamot he→en→ru (Firefox) ─► the same screens
-                                  └─► pitch of the voice: the other side's gender
+  │                               └─► pitch of the voice: the other side's gender
+  └─► the same model in shorter chunks (Ahead) ─► Bergamot ─► the pale end of the open phrase
 ```
 
+- Two recognizers listen (`Ahead.kt`, `live/Tail.kt`). The exact one works in chunks of 1.28 s and alone writes the cards and the
+  history. The same model with chunks of 0.64 s is sooner and wrong a little more often, so its words are only shown, pale, after
+  the exact ones, with their translation. It rests while the app is not in front or the phone is warm, stops for the session when it
+  falls 1.5 s behind, and is not loaded on a phone with less than 6 GB.
 - A phrase ends as on the Mac: at a sentence's end, or after 1 s of quiet. The last word does not wait for the next one: it is taken
   as whole once the recognizer has heard 0.5 s past it, and every heard word is translated at once.
   A menu item waits for its «press N» (`live/AppendLive.kt`, `live/MenuWords.kt`: ports of the server's `append_live.py`
@@ -144,7 +149,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 `-Pvocabulary=<vocabulary.json>` builds the owner's names into the phone mode; the file is never in the repository. The
-release APK is about 93 MB, most of it the recognizer.
+release APK is about 180 MB, most of it the two encoders of the recognizer.
 
 The release key is not in the repository. `signingConfig` reads it from `~/.gradle/gradle.properties`:
 

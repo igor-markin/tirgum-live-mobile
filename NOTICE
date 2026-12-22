@@ -1,7 +1,8 @@
 Tirgum Live for Android
 
 The app captures audio and shows text; recognition and translation run on the owner's Mac (Tirgum core) or, in the phone
-mode, in this app. It bundles the Hebrew recognizer zipformer2-66m by ivrit.ai (CC BY 4.0).
+mode, in this app. It bundles the Hebrew recognizer zipformer2-66m by ivrit.ai (CC BY 4.0),
+and its encoder exported again with a shorter chunk (0.64 s) and quantized.
 
 The app's own code is licensed under the Apache License, Version 2.0 (see LICENSE).
 See THIRD_PARTY_NOTICES.md for every library in the app.
