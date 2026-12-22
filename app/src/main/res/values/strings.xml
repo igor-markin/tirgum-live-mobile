@@ -471,7 +471,9 @@
     <string name="diag_language">Language: %1$s</string>
     <string name="diag_gain">Microphone gain: %1$s</string>
     <string name="diag_times">half within %1$d ms, nine of ten within %2$d ms (%3$d)</string>
-    <string name="diag_heard">A word on the screen: %1$s</string>
+    <string name="diag_seen">A word on the screen: %1$s</string>
+    <string name="diag_read">A word\'s translation on the screen: %1$s</string>
+    <string name="diag_heard">A word in the exact text: %1$s</string>
     <string name="diag_draft">Translating a draft: %1$s</string>
     <string name="diag_final">Ready text after the phrase: %1$s</string>
     <string name="diag_exact">Accurate: %1$s</string>

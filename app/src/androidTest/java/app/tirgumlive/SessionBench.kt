@@ -201,7 +201,8 @@ class SessionBench {
         val pssMs = SystemClock.elapsedRealtime()
         val pss = Debug.getPss() / 1024
         return JSONObject().put("mode", mode).put("seconds", wall / 1000).put("finals", lat.size)
-            .put("latency_s", stats(lat)).put("latency_all", JSONArray(lat.map { Math.round(it * 100) / 100.0 }))
+            .put("latency_s", stats(lat)).put("words_ms", JSONObject(listOf(SessionStats.Stage.SEEN, SessionStats.Stage.READ, SessionStats.Stage.HEARD).associate { s ->
+                s.name.lowercase() to SessionStats.of(s)?.let { "${it.median.toInt()}/${it.p90.toInt()} n=${it.count}" } })).put("latency_all", JSONArray(lat.map { Math.round(it * 100) / 100.0 }))
             .put("audio_behind_s", stats(b)).put("behind_end_s", b.lastOrNull() ?: 0.0)
             .put("main_late_ms", stats(stalls)).put("main_over_100ms", stalls.count { it > 100 })
             .put("frame_ms", stats(frames.drop(firstFrame))).put("frames", frames.size - firstFrame)
