@@ -11,7 +11,7 @@ out = ["# Third-party software and models", "",
        "Made by `scripts/notices.py` from `app/src/main/assets/licenses.tsv`, which the app's About page shows too. Change that file,",
        "then run the script. `LicensesTest` fails when a dependency of the release build has no row.", "",
        "Nothing here is changed by us, except the pairing and adb client from Shizuku-Next (`adb/Adb*.kt`, `cpp/adb_pairing.cpp`) and the",
-       "translator engine (`scripts/patches`). The word list stays under CC BY-SA 4.0.", ""]
+       "translator engine (`scripts/patches`); the font is cut down by `scripts/font.py`. The word list stays under CC BY-SA 4.0.", ""]
 for key, title in SECTIONS.items():
     out += [f"## {title}", "", "| What | Licence |", "| --- | --- |"]
     out += [f"| [{r[2]}]({r[4]}) | [{r[3]}]({r[5]}) |" for r in rows if r[0] == key] + [""]

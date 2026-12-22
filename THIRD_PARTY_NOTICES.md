@@ -4,7 +4,7 @@ Made by `scripts/notices.py` from `app/src/main/assets/licenses.tsv`, which the 
 then run the script. `LicensesTest` fails when a dependency of the release build has no row.
 
 Nothing here is changed by us, except the pairing and adb client from Shizuku-Next (`adb/Adb*.kt`, `cpp/adb_pairing.cpp`) and the
-translator engine (`scripts/patches`). The word list stays under CC BY-SA 4.0.
+translator engine (`scripts/patches`); the font is cut down by `scripts/font.py`. The word list stays under CC BY-SA 4.0.
 
 ## Models and data inside the APK
 
@@ -12,6 +12,7 @@ translator engine (`scripts/patches`). The word list stays under CC BY-SA 4.0.
 | --- | --- |
 | [ivrit.ai zipformer2-66m (Hebrew recognizer)](https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [FrequencyWords (list of Hebrew words)](https://github.com/hermitdave/FrequencyWords) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| [Inter (the font; cut down to the letters the app shows)](https://github.com/rsms/inter) | [OFL 1.1](https://openfontlicense.org/open-font-license-official-text/) |
 
 ## Models the app downloads when the user asks
 

@@ -1,6 +1,7 @@
 # section	covers	name	licence	project	licence text. The About page and THIRD_PARTY_NOTICES.md come from this file; LicensesTest checks it against the build.
 app	assets/asr ivrit-ai/zipformer2-66m-streaming-he	ivrit.ai zipformer2-66m (Hebrew recognizer)	CC BY 4.0	https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he	https://creativecommons.org/licenses/by/4.0/
 app	assets/lex	FrequencyWords (list of Hebrew words)	CC BY-SA 4.0	https://github.com/hermitdave/FrequencyWords	https://creativecommons.org/licenses/by-sa/4.0/
+app	res/font/inter	Inter (the font; cut down to the letters the app shows)	OFL 1.1	https://github.com/rsms/inter	https://openfontlicense.org/open-font-license-official-text/
 download	https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/	Firefox Translations / Bergamot models he→en, en→ru	MPL 2.0	https://github.com/mozilla/firefox-translations-models	https://github.com/mozilla/firefox-translations-models/blob/main/LICENSE
 download	https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/	Gemma 4 E4B (Google)	Apache 2.0	https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm	https://www.apache.org/licenses/LICENSE-2.0
 library	com.google.ai.edge.litertlm	LiteRT-LM	Apache 2.0	https://github.com/google-ai-edge/LiteRT-LM	https://github.com/google-ai-edge/LiteRT-LM/blob/main/LICENSE

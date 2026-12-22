@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -50,9 +51,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
-/** Text in the mockups' sizes (sp: the phone's font size applies). */
+/** Text in the mockups' sizes (sp: the phone's font size applies); [digits]: all of one width, for a running clock. */
 @Composable
 fun T(
     text: String,
@@ -63,12 +65,16 @@ fun T(
     modifier: Modifier = Modifier,
     align: TextAlign? = null,
     maxLines: Int = Int.MAX_VALUE,
-    spacing: TextUnit = TextUnit.Unspecified,
+    spacing: TextUnit = tight(size),
+    digits: Boolean = false,
 ) {
     Text(text, modifier, color = color, fontSize = size, fontWeight = weight, lineHeight = line, textAlign = align,
         maxLines = maxLines, overflow = if (maxLines < Int.MAX_VALUE) TextOverflow.Ellipsis else TextOverflow.Clip,
-        letterSpacing = spacing)
+        letterSpacing = spacing, style = if (digits) LocalTextStyle.current.copy(fontFeatureSettings = "tnum") else LocalTextStyle.current)
 }
+
+/** Large letters stand closer to each other. */
+fun tight(size: TextUnit): TextUnit = if (size.isSp && size.value >= 17f) (-.015f).em else 0.sp
 
 /** A small label in capitals («СОБЕСЕДНИК · 0:16»). */
 @Composable
@@ -100,7 +106,7 @@ fun Btn(
     container: Color = LocalPalette.current.primary,
     content: Color = LocalPalette.current.onPrimary,
     border: BorderStroke? = null,
-    shape: Shape = RoundedCornerShape(16.dp),
+    shape: Shape = CardShape,
     minHeight: Dp = 56.dp,
     size: TextUnit = 16.sp,
     enabled: Boolean = true,
@@ -228,9 +234,9 @@ fun SectionTitle(text: String) {
 fun BoxCard(
     modifier: Modifier = Modifier,
     color: Color = LocalPalette.current.surface,
-    shape: Shape = RoundedCornerShape(16.dp),
-    border: BorderStroke? = null,
-    padding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+    shape: Shape = CardShape,
+    border: BorderStroke? = BorderStroke(1.dp, LocalPalette.current.edge),
+    padding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
     gap: Dp = 8.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -263,18 +269,23 @@ fun Avatar(letter: String?, icon: ImageVector? = null) {
     }
 }
 
-/** A header: back arrow, title and subtitle, actions. */
+/** A header: back arrow, title and subtitle, actions, on a glass pill; [more] stands under them on the same glass. */
 @Composable
-fun Header(title: String, subtitle: String? = null, back: (() -> Unit)? = null, maxLines: Int = 2, actions: @Composable RowScope.() -> Unit = {}) {
+fun Header(title: String, subtitle: String? = null, back: (() -> Unit)? = null, maxLines: Int = 2,
+           more: (@Composable () -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
     val p = LocalPalette.current
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = if (back != null) 4.dp else 16.dp, end = 4.dp),
+    // inside a [GlassScreen] the bar's place is the screen's; elsewhere the header keeps its own
+    Column((if (LocalGlass.current == null) Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 10.dp) else Modifier).fillMaxWidth().glassBar(BarShape)) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(start = if (back != null) 5.dp else 20.dp, end = 5.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (back != null) IconBtn(Icons.Back, tr(R.string.back), p.text, back)
         Column(Modifier.weight(1f)) {
-            T(title, if (subtitle != null) 20.sp else 22.sp, weight = if (subtitle != null) FontWeight.Medium else FontWeight.Normal, line = 28.sp, maxLines = maxLines)
-            if (subtitle != null) T(subtitle, 13.sp, p.muted, line = 18.sp)
+            T(title, 18.sp, weight = FontWeight.SemiBold, line = 23.sp, maxLines = maxLines)
+            if (subtitle != null) T(subtitle, 13.5.sp, p.muted, line = 18.sp, digits = true)
         }
         actions()
+    }
+    more?.invoke()
     }
 }
 

@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -99,7 +100,7 @@ fun TirgumApp(state: AppState, actions: AppActions, start: String = "home") {
             seenStart = at
         }
         val p = LocalPalette.current
-        Box(Modifier.fillMaxSize().background(p.bg)) {
+        Box(Modifier.fillMaxSize().drawBehind { drawBackdrop(p) }) {
             when {
                 top == "home" -> CardsScreen(state, actions, ::go)
                 top == "live" -> LiveScreen(state, actions, ::go, ::back)
