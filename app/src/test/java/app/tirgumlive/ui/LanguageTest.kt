@@ -51,7 +51,7 @@ class LanguageTest {
     }
 
     /** Names that have no Russian form; everything else in Latin letters is a text somebody forgot. */
-    private val names = Regex("Загрузки/Tirgum|Android|Wi.Fi|Hugging Face|Mozilla|Google|GitHub|Apache|MIT|BSD|MPL|Senior AI Engineer|AI Engineer|LinkedIn|Telegram|Hi|English|txt|srt|" +
+    private val names = Regex("(?:Загрузки/|папка )Tirgum|Android|Wi.Fi|Hugging Face|Mozilla|Google|GitHub|Apache|MIT|BSD|MPL|Senior AI Engineer|AI Engineer|LinkedIn|Telegram|Hi|English|txt|srt|" +
         "[\\w.-]+@[\\w.-]+|https?://\\S+")
 
     @Test fun russianOnAnEnglishPhone() {

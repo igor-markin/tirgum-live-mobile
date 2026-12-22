@@ -560,9 +560,13 @@ class ScreensTest {
         assertEquals("record=true", set)
     }
     @Test fun callWithSound() {
-        shot("call-sound", ready().apply { sounds[call.id] = 1_200_000L }, "call:${call.id}")
-        rule.onNodeWithText("▶ Слушать").assertExists()
+        shot("call-sound", ready().apply { sounds[call.id] = 358_330L }, "call:${call.id}")
+        rule.onNodeWithText("Звук разговора · 0,4 МБ").assertExists()
+        rule.onNodeWithText("копию звука", substring = true).assertExists()
+        val tops = listOf("▶ Слушать", "Сохранить", "Поделиться").map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }
+        assertEquals("one row", 1, tops.distinct().size)
     }
+    @Test fun callWithSoundXl() = shot("call-sound-xl", ready().apply { sounds[call.id] = 358_330L }, "call:${call.id}", dark = true, font = 2f)
     @Test fun cardsRecording() = shot("cards-recording", ready().apply { session = SessionUi("mic", "Микрофон", now); recording = true; phoneReady = true }, "home")
 
     /** The letter is on the screen in full; without the phrases ticked they leave it, and the button hands over the same text. */
