@@ -86,6 +86,11 @@ class BergamotEngine(dirs: Map<String, File>, engine: Map<String, Map<String, St
         }
         var out = run(a, b)
         if (to == "ru") out = TranslatorText.russian(out)
+        if (from == "he" && to == "ru") out = TranslatorText.withPress(source, out) { subject ->
+            val (m, t) = app.tirgumlive.live.Terms.mark(subject)
+            TranslatorText.russian(app.tirgumlive.live.Terms.unmark(NativeBergamot.translate(a, b, m).trim(), t)
+                ?: NativeBergamot.translate(a, b, subject).trim())
+        }
         val ms = (System.nanoTime() - t0) / 1e6
         lastStats = MtStats(out.split(' ').count { it.isNotEmpty() }, ms, "eos")
         return out

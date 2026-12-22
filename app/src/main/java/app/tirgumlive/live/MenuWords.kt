@@ -74,6 +74,7 @@ object MenuWords {
      * the log review, П1–П5). Only these exact forms; some change the count of words.
      */
     private val HEARD = listOf(
+        Regex("(?<!\\p{L})כוכב(?=[0-9])") to "כוכבית ",
         // «הקישו כוכבית3»: the star and its digit written as one word
         Regex("(?<!\\p{L})(כוכבית|סולמית)(?=[0-9])") to "$1 ",
         // «הענה כי שוש 2» → «есть ответ, что Shosh 2»
@@ -101,6 +102,54 @@ object MenuWords {
         Regex(WORD_START + "ה?קישוטי שעה" + WORD_END) to "הקישו 9",
     )
 
+    /**
+     * «אנא הקישו» told by likeness: every call brings a new spelling («ענק יישוב», «אנארקישוב», «אנא קישוק»). The skeleton is the
+     * consonants that stay: א ה ע ו י fall out, כ and ג are ק. «Please press» is then נ (or נק, נרק: «ענק», «אנארקי») and קש.
+     * Used only before a button's number.
+     */
+    private fun skeleton(word: String) = buildString {
+        for (c in word) when (c) {
+            'א', 'ה', 'ע', 'ו', 'י', '-', '\'' -> {}
+            'כ', 'ך', 'ג' -> append('ק')
+            else -> append(c)
+        }
+    }
+    private val SKELETON_PLEASE = Regex("[נמ]?נ(?:ר?ק)?")
+    private val SKELETON_PRESS = Regex("ק+ש[בקרת]?")
+    private val SKELETON_REST = Regex("ק*ש[בקרת]?")   // after «ענק», which has taken the ק
+    private val SKELETON_ONE = Regex("[נמ]?נר?ק+ש[בקרת]?")
+    private val ONE_WORD = Regex("(?:אנ|ענ|נא|נע|הענ|הנע|מאנ).{3,}")
+    /** «אני אקיש 2» (I will press), «הנה» (here is): not «please». */
+    private val NOT_PLEASE = setOf("אני", "אנו", "הנה", "נו", "נוי", "עונה", "עוני", "עונג", "עניי",
+        "נוגע", "אנכי", "נועה", "נעה", "יונה", "ינאי", "נאה")
+    private val PRESSES = listOf("הקישו", "קישו", "הקישי", "לחצו", "להקיש")
+    /** Two letters from «הקישו», and a word of its own after «please»: ask, listen, look for, put… */
+    private val OTHER_ASKS = setOf("בקשו", "הקדישו", "הקשיבו", "דרשו", "חפשו", "הישארו", "המשיכו", "השאירו", "הגיעו", "חדשו", "הקשו",
+        "הלבישו", "הרישמו", "פרשו", "גרשו", "כבשו", "לבשו", "רכשו", "הפרישו", "הדגישו",
+        "עכשיו", "שוב")
+
+    /** `please` and `press`, two words before a button's number, are «אנא הקישו» as heard. */
+    private fun pleasePress(please: String, press: String): Boolean {
+        if (please in NOT_PLEASE || please.removePrefix("ו") in NOT_PLEASE || press in DIGITS || press in OTHER_ASKS || press in VERBS) return false
+        val lead = skeleton(please)
+        val said = skeleton(press)
+        if (SKELETON_PLEASE.matches(lead) && (if ('ק' in lead) SKELETON_REST else SKELETON_PRESS).matches(said)) return true
+        // after a clear «please»: a letter off, or two while the ש inside is heard («אנא קחו 2», take two, is not a button)
+        if (please !in PLEASE && please != "אנא" && please != "נא") return false
+        val off = PRESSES.minOf { edits(press, it) }
+        return off <= 1 || off == 2 && press.length >= 4 && press.indexOf('ש') > 0
+    }
+
+    /** Letters added, lost, changed or swapped with the next one. */
+    internal fun edits(a: String, b: String): Int {
+        val d = Array(a.length + 1) { i -> IntArray(b.length + 1) { j -> if (i == 0) j else if (j == 0) i else 0 } }
+        for (i in 1..a.length) for (j in 1..b.length) {
+            d[i][j] = minOf(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+            if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) d[i][j] = minOf(d[i][j], d[i - 2][j - 2] + 1)
+        }
+        return d[a.length][b.length]
+    }
+
     private fun core(word: String) = word.trim { it in EDGE }
     private fun tail(word: String) = word.substring(word.trimEnd { it in EDGE }.length)
     private fun number(word: String) = core(word) in NUMBERS || TWO_DIGITS.matches(core(word))
@@ -110,7 +159,9 @@ object MenuWords {
         val out = words.toMutableList()
         for ((i, word) in words.withIndex()) {
             val core = core(word)
-            val beforeNumber = i + 1 < words.size && number(words[i + 1])
+            // «אנא קישוק כוכב שלוש»: the star without its end
+            val beforeNumber = i + 1 < words.size && (number(words[i + 1]) || core(words[i + 1]) == "כוכב")
+            val before = if (i > 0 && tail(words[i - 1]).let { it.isEmpty() || it == "," }) core(words[i - 1]) else ""
             val joined = JOINED.matchEntire(core)
             var press = core == "הקישו"
             if (core in PRESS || core in NEAR && beforeNumber) {
@@ -133,6 +184,14 @@ object MenuWords {
             } else if (core in SPLIT_GLUED && i > 0 && core(words[i - 1]) in SPLIT.getValue("ישו")) {
                 out[i - 1] = "אנא"
                 out[i] = "הקישו-" + SPLIT_GLUED.getValue(core) + tail(word)
+            }
+            else if (!press && beforeNumber && before.isNotEmpty() && pleasePress(before, core)) {
+                out[i - 1] = "אנא"
+                out[i] = "הקישו"
+            } else if (!press && beforeNumber && ONE_WORD.matches(core) && SKELETON_ONE.matches(skeleton(core))) {
+                out[i] = "הקישו"
+            } else if (!press && core !in GLUED) GLUED.keys.firstOrNull { core.endsWith(it) && SKELETON_PLEASE.matches(skeleton(core.removeSuffix(it))) }?.let {
+                out[i] = "הקישו-" + GLUED.getValue(it) + tail(word)
             }
             FOR[core]?.let { (to, next) ->
                 if (i + 1 < words.size && core(words[i + 1]) == next) out[i] = word.replace(core, to)
@@ -187,6 +246,7 @@ object MenuWords {
     fun lead(word: String): Boolean {
         val core = core(word)
         if (core in LEAD || SIX.matches(core)) return true
+        if (core !in NOT_PLEASE && core.length >= 2 && (SKELETON_PLEASE.matches(skeleton(core)) || ONE_WORD.matches(core) && SKELETON_ONE.matches(skeleton(core)))) return true
         val first = JOINED.matchEntire(core)?.groupValues?.get(1) ?: return false
         return first in PRESS || first in NEAR || first in VERBS
     }
