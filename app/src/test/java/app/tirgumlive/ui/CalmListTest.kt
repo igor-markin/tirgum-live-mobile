@@ -125,4 +125,44 @@ class CalmListTest {
         rule.waitForIdle()
         rule.onNodeWithText("Фраза номер 21").assertExists()
     }
+
+    /**
+     * A call as it comes: the words of a phrase one by one, its draft, its final text, the next phrase at once or after a pause. After each
+     * phrase the open card is whole on the screen, just above the buttons (22.12: after a few phrases it stayed below the edge).
+     */
+    @Test fun theOpenCardIsAlwaysInSight() {
+        val state = AppState().apply { micAllowed = true; phoneReady = true; session = SessionUi("call", "*3555", 0, "звонок") }
+        rule.setContent { CompositionLocalProvider(LocalForceDark provides false) { TirgumApp(state, object : AppActions {}, "live") } }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        fun frames(n: Int) {
+            // the clock stands: what was changed is told to the screen by hand
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            repeat(n) { rule.mainClock.advanceTimeByFrame() }
+        }
+        val lost = mutableListOf<String>()
+        fun look(where: String) {
+            val floor = rule.onNodeWithText("Завершить").fetchSemanticsNode().positionInRoot.y
+            // the open card is the only one that says «черновик» without a time
+            val open = rule.onAllNodesWithText("⋯ черновик").fetchSemanticsNodes().map { it.positionInRoot.y + it.size.height }
+            if (open.isEmpty() || open.max() > floor) lost += "$where: $open of $floor"
+        }
+        for (id in 1..12) {
+            val words = List(3 + id * 5 % 14) { "слово$it" }
+            for (n in 1..words.size) {
+                rule.runOnUiThread { say(List(n) { "מילה" }.joinToString(" "), words.take(maxOf(0, n - 2)).joinToString(" ")) }
+                frames(3 + n % 9)
+            }
+            frames(60); look("phrase $id said")      // a new line opens smoothly
+            val ru = words.joinToString(" ")
+            rule.runOnUiThread { state.cards += card(id, ru, final = false); if (id % 3 != 0) say("", "") }
+            frames(if (id % 2 == 0) 2 else 30)
+            rule.runOnUiThread { state.cards[state.cards.lastIndex] = card(id, "$ru и ещё немного слов в конце"); if (id % 3 == 0) say("הבא", "") }
+            frames(if (id % 4 == 0) 4 else 70)
+            if (id % 4 != 0) look("phrase $id done")
+            if (id % 5 == 0) { rule.runOnUiThread { state.cards.removeAt(state.cards.lastIndex) }; frames(70); look("phrase $id dropped") }
+        }
+        frames(120); look("end")
+        assertTrue(lost.joinToString("\n"), lost.isEmpty())
+    }
 }

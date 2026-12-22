@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -162,14 +163,15 @@ fun CalmList(list: LazyListState, items: List<CalmItem>, follow: Boolean, modifi
             }
             val alpha = animateFloatAsState(goal, calm(.005f), label = "alpha")
             val lit = animateFloatAsState(if (item.bright && focus.value == item.key) 1f else 0f, calm(.005f), label = "lit")
-            AnimatedVisibility(shown, enter = expandVertically(calm(IntSize(1, 1)), Alignment.Top) + fadeIn(calm(.005f)),
+            // never of no height: the list leaves out an empty first item for good, and the card opening at the bottom would stay below the edge
+            Box(Modifier.layout { it, c -> it.measure(c).run { layout(width, max(1, height)) { place(0, 0) } } }) { AnimatedVisibility(shown, enter = expandVertically(calm(IntSize(1, 1)), Alignment.Top) + fadeIn(calm(.005f)),
                 exit = shrinkVertically(calm(IntSize(1, 1)), Alignment.Top) + fadeOut(calm(.005f))) {
                 Box(Modifier.fillMaxWidth().animateContentSize(calm(IntSize(1, 1)), Alignment.TopStart).padding(bottom = 10.dp).graphicsLayer {
                     this.alpha = alpha.value
                     scaleX = .97f + .03f * lit.value
                     scaleY = scaleX
                 }) { item.content(lit) }
-            }
+            } }
         }
     }
 }

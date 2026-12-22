@@ -329,6 +329,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
             open()
         } else if (done.add(c.id)) {
             if (c.id !in drafted) pitch(c)
+            c.doubt().let { d -> trace("doubt", mapOf("card" to c.id, "phrase" to d.phrase, "words" to d.words.size, "of" to c.words.size, "log_prob" to c.logProb())) }
             if (!LiveText.hasWords(he)) out.settled(c.id)
             else if (!c.notHebrew && exact() && !ending) {
                 out.draft(c.id, he, c.russianText(), c.doubt())
