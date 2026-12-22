@@ -91,6 +91,9 @@ object MenuWords {
         // The server's forms since (menu_words.py): phone menus, only before a button
         Regex(WORD_START + "אנא,? כי שהוא" + BUTTON_AHEAD) to "אנא הקישו",
         Regex(WORD_START + "(?:אנא,?|פנה) כשהוא" + BUTTON_AHEAD) to "אנא הקישו",
+        // a call, 22.12: «ענה ה-K שהוא 2» → «ответьте, нажмите 2», «אנא כיי שהוא 8» → «пожалуйста, 8», «הלאה כישוש שמונה» → «далее как новая восьмерка»
+        Regex(WORD_START + "(?:(?:אנא|אנה|ענה),? )?(?:ה-K|כיי|ענהי|הכי) שהוא" + BUTTON_AHEAD) to "אנא הקישו",
+        Regex(WORD_START + "(?:(?:אנא|אנה|ענה|הלאה),? )?ה?כישוש" + BUTTON_AHEAD) to "אנא הקישו",
         Regex(WORD_START + "אנא להגישו" + BUTTON_AHEAD) to "אנא הקישו",
         Regex(WORD_START + "אנא ה?גישו" + BUTTON_AHEAD) to "אנא הקישו",
         Regex(WORD_START + "נענק איש" + BUTTON_AHEAD) to "אנא הקישו",
