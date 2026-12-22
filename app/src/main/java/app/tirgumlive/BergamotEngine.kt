@@ -32,7 +32,7 @@ class BergamotEngine(dirs: Map<String, File>, engine: Map<String, Map<String, St
 
     init {
         try {
-            for ((pair, dir) in dirs) models[pair] = NativeBergamot.load(config(dir, engine[pair].orEmpty()))
+            for ((pair, dir) in dirs) models[pair] = NativeBergamot.load(config(dir, engine[pair].orEmpty(), shortlist = pair != "enru"))
         } catch (e: Throwable) {
             close()
             throw e
@@ -156,14 +156,17 @@ class BergamotEngine(dirs: Map<String, File>, engine: Map<String, Map<String, St
          * As Firefox runs these models (toolkit/components/translations, bergamot-translator's tiny settings), but
          * max-length-factor 3: with 2 a one-word source is cut, «שלום» → «Hello» → «Здравству» (measured on a Pixel;
          * bergamot 0.4.5: 3 and 5 give «Здравствуйте»).
+         *
+         * `shortlist`: write only words lex.bin lists for the source. Faster, but where the right Russian word is not
+         * listed, en→ru builds one from pieces («shekels» → «стиков», «on hold» → «в отснку»), so that way goes without it.
          */
-        fun config(dir: File, engine: Map<String, String> = emptyMap()): String {
+        fun config(dir: File, engine: Map<String, String> = emptyMap(), shortlist: Boolean = true): String {
             val d = dir.absolutePath
             // a source and a target vocab where the folder has two (Mozilla's models share one vocab)
             val vocabs = if (File(dir, "srcvocab.spm").isFile) "[$d/srcvocab.spm, $d/trgvocab.spm]" else "[$d/vocab.spm, $d/vocab.spm]"
             val settings = LinkedHashMap(SETTINGS).apply { putAll(engine) }
             return (listOf("models: [$d/model.bin]", "vocabs: $vocabs") +
-                (if (File(dir, "lex.bin").isFile) listOf("shortlist: [$d/lex.bin, false]") else emptyList()) +
+                (if (shortlist && File(dir, "lex.bin").isFile) listOf("shortlist: [$d/lex.bin, false]") else emptyList()) +
                 settings.map { (k, v) -> "$k: $v" }).joinToString("\n")
         }
 

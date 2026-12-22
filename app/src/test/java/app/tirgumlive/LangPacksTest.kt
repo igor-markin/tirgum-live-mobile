@@ -32,6 +32,8 @@ class LangPacksTest {
         assertTrue(c, c.contains("shortlist: [$dir/lex.bin, false]"))
         assertTrue(c, c.contains("gemm-precision: int8shiftAlphaAll"))
         assertTrue(c, c.contains("max-length-factor: 3.0"))
+        // English to Russian writes with its whole vocabulary, though lex.bin is there
+        assertFalse(BergamotEngine.config(dir, shortlist = false).contains("shortlist"))
     }
 
     @Test fun configOfBigModel() {
