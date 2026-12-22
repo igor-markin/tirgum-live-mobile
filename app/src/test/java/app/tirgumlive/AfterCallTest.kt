@@ -44,6 +44,27 @@ class AfterCallTest {
         assertFalse(CallWatch.inCall(false))
     }
 
+    /** The voice is off at the start of every call, even when it was on in the last one or kept by an older version. */
+    @Test fun everyCallBeginsWithoutTheVoice() {
+        val core = App.core
+        val prefs = app.getSharedPreferences("app", android.content.Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("speak_ru", true).commit()      // as an older version kept it
+        core.refreshAll()
+        assertFalse(core.state.speakRu)
+        prefs.edit().remove("speak_ru").commit()
+        core.setPref("speak_ru", "true")
+        assertTrue(core.state.speakRu)
+        assertFalse(prefs.contains("speak_ru"))
+        core.callStarted()
+        try {
+            assertEquals("call", core.sessionKind)
+            assertFalse(core.state.speakRu)
+            core.setPref("speak_ru", "true")
+            core.refreshAll()                       // the app comes to the front in the middle of the call
+            assertTrue(core.state.speakRu)
+        } finally { core.stopSession() }
+    }
+
     @Test fun aStartRefusedInTheBackgroundIsNoError() {
         App.core.state.session = SessionUi("mic", "", 0L)
         fun start(e: RuntimeException) = CallService.update(object : ContextWrapper(app) {

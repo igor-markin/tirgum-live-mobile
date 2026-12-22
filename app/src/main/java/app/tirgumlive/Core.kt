@@ -56,9 +56,9 @@ class Core(private val app: Application) : AppActions {
     private val nets = Nets(app)
     private val packs = PackDownload(models, nets::unmetered, nets::any, { models.folder.usableSpace }, { stopDownload })
     val calls = CallAudio(app)
-    private val ruVoice = RuVoice(app).also { v -> v.start { main.post { state.tick++ } } }.also { it.onSpeaking = ::duck }
+    private val ruVoice = RuVoice(app).also { v -> v.start { main.post { state.tick++ } } }
     /** The voice from the Mac, in a call too since 0.54.0. */
-    private val macVoice = MacVoice(app).also { it.onSpeaking = ::duck }
+    private val macVoice = MacVoice(app)
     /**
      * Phrases of this call whose voice the Mac has not sent yet; those it never sent, read by the phone; and whether it
      * missed [MAC_VOICE_MISSES] in a row, so the phone reads the rest of the call. All on the main thread.
@@ -69,16 +69,6 @@ class Core(private val app: Application) : AppActions {
     private val macVoiceLost get() = misses >= MAC_VOICE_MISSES
     private fun forgetMacVoice() { awaited.clear(); missed.clear(); misses = 0 }
 
-    /**
-     * The other side through the app is made quieter while the voice reads (0.53.4: on a Bluetooth headset
-     * the call and the voice shared one volume).
-     */
-    private fun duck(on: Boolean) {
-        if (state.relayOut != "off" && session?.kind == "call") thread(name = "relay-duck") {
-            val gain = (state.relayGain.toFloatOrNull() ?: 1f) * if (on) RELAY_DUCK else 1f
-            Trace.event("relay_duck", "speaking" to on, "result" to calls.relayVolume(gain))
-        }
-    }
     init {
         // Telecom has no call left: the session ends too (0.53.5, 18.12 13:47: with the other side through the app the audio
         // mode stayed MODE_CALL_REDIRECT after the call, so the mode alone never said the call was over)
@@ -223,7 +213,7 @@ class Core(private val app: Application) : AppActions {
     }
 
     override fun startCallAccess() {
-        calls.bind(force = true)
+        calls.bind(force = true, asked = true)
         refreshCallAccess()
     }
 
@@ -292,14 +282,12 @@ class Core(private val app: Application) : AppActions {
         readyPhone()
         state.listen = Listen.of(prefs.getString("listen", null)); ListenInput.choice = state.listen
         prefs.edit().remove("back_way").apply()                      // 0.56.0-0.56.2: the back microphone only after its recording
-        state.speakRu = prefs.getBoolean("speak_ru", false)
         state.voiceF = prefs.getString("voice_f", "") ?: ""
         state.voiceEngine = if (state.macMode) prefs.getString("voice_engine", "google") ?: "google" else "google"
         state.voiceM = prefs.getString("voice_m", "") ?: ""
         state.voiceRate = prefs.getString("voice_rate", "1.5") ?: "1.5"
         state.voiceVolume = prefs.getString("voice_volume", "1.0") ?: "1.0"
-        state.relayOut = prefs.getString("relay_out", "off") ?: "off"
-        state.relayGain = prefs.getString("relay_gain", "1.0") ?: "1.0"
+        prefs.edit().remove("relay_out").remove("relay_gain").remove("speak_ru").apply()      // the call through the app is gone; the voice is not kept
         mixVoice()
         askMacVoice()
         state.textSize = prefs.getString("text_size", "large") ?: "large"
@@ -407,6 +395,12 @@ class Core(private val app: Application) : AppActions {
         readyPhone()
     }
 
+    /** The Russian voice on or off, for this session. */
+    private fun speak(on: Boolean) {
+        state.speakRu = on
+        if (!on) { ruVoice.stop(); macVoice.stop(); forgetMacVoice() }
+        askMacVoice()
+    }
     /** The Mac reads only while its voice is wanted: it takes the Mac's processor and 0.7 GB of its memory. */
     private fun askMacVoice() = MacLink.setBlueVoice(state.speakRu && state.voiceEngine == "blue")
 
@@ -437,11 +431,8 @@ class Core(private val app: Application) : AppActions {
             "record" -> { prefs.edit().putBoolean(name, value.toBoolean()).apply(); state.record = value.toBoolean() }
             "journal" -> { prefs.edit().putBoolean(name, value.toBoolean()).apply(); state.journal = value.toBoolean(); Trace.writing = state.journal }
             "text_size" -> { prefs.edit().putString(name, value).apply(); state.textSize = value }
-            "speak_ru" -> {
-                prefs.edit().putBoolean(name, value.toBoolean()).apply(); state.speakRu = value.toBoolean()
-                if (!state.speakRu) { ruVoice.stop(); macVoice.stop(); forgetMacVoice() }
-                askMacVoice()
-            }
+            // this session only: never kept
+            "speak_ru" -> speak(value.toBoolean())
             "voice_f" -> { prefs.edit().putString(name, value).apply(); state.voiceF = value }
             "voice_engine" -> {
                 prefs.edit().putString(name, value).apply(); state.voiceEngine = value
@@ -450,16 +441,6 @@ class Core(private val app: Application) : AppActions {
                 askMacVoice()
             }
             "voice_m" -> { prefs.edit().putString(name, value).apply(); state.voiceM = value }
-            "relay_out" -> {
-                prefs.edit().putString(name, value).apply(); state.relayOut = value
-                // at once, also in the middle of a call; the old output ends first
-                val s = session
-                if (s != null && s.kind == "call") relay(s, value) else if (value == "off") thread { calls.redirect(false, 0) }
-            }
-            "relay_gain" -> {
-                prefs.edit().putString(name, value).apply(); state.relayGain = value
-                thread { Trace.event("relay_volume", "result" to calls.relayVolume(value.toFloatOrNull() ?: 1f)) }
-            }
             "voice_rate", "voice_volume" -> {
                 prefs.edit().putString(name, value).apply()
                 if (name == "voice_rate") state.voiceRate = value else state.voiceVolume = value
@@ -637,7 +618,8 @@ class Core(private val app: Application) : AppActions {
         // 0.37.0: the Mac hears and translates every session; the phone's own
         // recognizer no longer takes the call's audio, so the call's screen shows what the Mac sends
         ruVoice.reset(); macVoice.reset(); forgetMacVoice()
-        if (kind == "call" && state.relayOut != "off") relay(s, state.relayOut)
+        // every session begins without the voice, whatever the last one had
+        speak(false)
         if (state.record) record(s)
         MacLink.start(app, if (kind == "call") MacLink.Source.CALL else MacLink.Source.MIC, macSink(s), recorder)
         exactMode()
@@ -704,47 +686,6 @@ class Core(private val app: Application) : AppActions {
         recordings.delete(id)
         refreshSounds()
         Trace.event("sound_delete", "id" to id)
-    }
-
-    /**
-     * The other side through the app while session `s` lasts (trial 16.12, back in 0.53.4). The shell needs a «yes» each
-     * 2 s; the state and both sides' levels go to the log each 2 s.
-     */
-    @Volatile private var relayThread: Thread? = null
-
-    private fun relay(s: History.Session, choice: String) {
-        val before = relayThread
-        relayThread = thread(name = "relay") {
-            // the previous output's loop ends (its choice changed) and turns the redirect off; then this one starts
-            before?.join(3000)
-            if (choice == "off") { Trace.event("relay", "result" to calls.redirect(false, 0), "why" to "off"); return@thread }
-            relayLoop(s, choice.toInt())
-        }
-    }
-
-    private fun relayLoop(s: History.Session, out: Int) {
-        var on = false
-        var tries = 0
-        while (session === s && state.relayOut == out.toString()) {
-            val r = calls.redirect(true, out)
-            if (!on || !r.startsWith("уже")) Trace.event("relay", "out" to out, "result" to r)
-            if (!on) main.post {
-                // what happened, in words on the call's screen (the trial is otherwise silent when it fails)
-                state.note = if (r.startsWith("вкл")) tr(R.string.relay_on, r.substringAfter("(").substringBefore(")"))
-                    else tr(R.string.relay_failed, r.take(80))
-            }
-            if (r.startsWith("вкл") && !on) {
-                on = true
-                Trace.event("relay_volume", "result" to calls.relayVolume(state.relayGain.toFloatOrNull() ?: 1f))
-            }
-            if (!r.startsWith("вкл") && !r.startsWith("уже") && ++tries >= 5) break
-            Thread.sleep(2000)
-            Trace.event("relay_info", "line" to calls.relayInfo())
-        }
-        if (on) {
-            Trace.event("relay", "out" to out, "result" to calls.redirect(false, out))
-            if (session === s) main.post { state.note = tr(R.string.relay_back) }
-        }
     }
 
     /** The Mac's side of session `s`: its phrases become the screen's cards and the history's lines. */
@@ -881,7 +822,6 @@ class Core(private val app: Application) : AppActions {
         SessionStats.end()
         main.removeCallbacks(exactCheck); state.exactDropped = false
         ruVoice.stop(); macVoice.stop()
-        if (state.relayOut != "off") thread { Trace.event("relay", "result" to calls.redirect(false, 0), "why" to "session end") }
         state.lastCall = if (s.kind == "call") s.id else null
         state.lastTitle = state.session?.title ?: tr(R.string.call)
         state.session = null
@@ -1160,8 +1100,6 @@ class Core(private val app: Application) : AppActions {
         const val IDLE_MS = 5 * 60_000L
         /** How long the history waits for the last phrase of a session that has ended (over [PhoneEngine.FINISH_MS]). */
         const val REST_MS = 4000L
-        /** How loud the other side through the app is while the voice reads. */
-        const val RELAY_DUCK = 0.2f   // 0.3 until 0.53.5
         fun clock(seconds: Double): String {
             val s = seconds.toLong().coerceAtLeast(0)
             return "${s / 60}:${(s % 60).toString().padStart(2, '0')}"

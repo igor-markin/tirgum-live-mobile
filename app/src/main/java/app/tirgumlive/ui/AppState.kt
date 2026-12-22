@@ -144,9 +144,6 @@ class AppState {
     var voiceM by mutableStateOf("")
     var voiceRate by mutableStateOf("1.5")
     var voiceVolume by mutableStateOf("1.0")
-    /** The other side through the app ("off", "0", "1", "2"; 16.12, back in 0.53.4) and its loudness. */
-    var relayOut by mutableStateOf("off")
-    var relayGain by mutableStateOf("1.0")
     var textSize by mutableStateOf("large")
     /** The microphone of a «Микрофон» session (0.56.0), and how the check got the back one ("": it did not). */
     var listen by mutableStateOf(app.tirgumlive.Listen.USUAL)

@@ -136,7 +136,8 @@
     <string name="size_huge">Очень крупный</string>
     <string name="voice">Озвучка</string>
     <string name="voice_on">Читать перевод вслух</string>
-    <string name="voice_on_hint">По-русски, слышишь только ты: в трубке или наушниках. Включается и на экране звонка</string>
+    <string name="voice_on_hint">По-русски, слышишь только ты: в трубке или наушниках. До конца этого разговора</string>
+    <string name="voice_when">Каждый разговор начинается без озвучки. Включить её на один разговор можно кнопкой «Без озвучки» на экране звонка.</string>
     <string name="voice_none">Русских голосов без интернета на телефоне нет: Настройки Android → Синтез речи → Google → русский</string>
     <string name="voice_f">Голос для собеседницы 👩</string>
     <string name="voice_m">Голос для собеседника 👨</string>
@@ -149,15 +150,6 @@
     <string name="vol_100">100 % громко</string>
     <string name="vol_30">30 % тихо</string>
     <string name="vol_15">15 % тихо</string>
-    <string name="relay_title">Проба: собеседник через приложение</string>
-    <string name="relay_about">Приложение само играет собеседника, а твой микрофон само передаёт в звонок. Тогда у собеседника своя громкость, и пока читается перевод, он в пять раз тише. Включается сразу, и посреди звонка</string>
-    <string name="relay">Собеседник через приложение</string>
-    <string name="relay_off">Выкл — звонок как обычно</string>
-    <string name="relay_1">Наушники, без них динамик</string>
-    <string name="relay_0">Как звонок</string>
-    <string name="relay_2">Трубка (как медиа)</string>
-    <string name="relay_gain">Громкость собеседника</string>
-    <string name="relay_gain_hint">Только когда он идёт через приложение</string>
     <string name="mic_gain">Усиливать микрофон</string>
     <string name="mic_gain_hint">+20 дБ для тихого зала, громкое не искажается</string>
     <string name="log_ask">Очистить журнал?</string>
@@ -262,9 +254,6 @@
     <string name="delete_text">Удалятся его текст и перевод на телефоне. Вернуть их будет нельзя.</string>
     <string name="answer_failed">Не получилось ответить отсюда. Ответь на звонилке и нажми «Перевести»</string>
     <string name="need_mic">Нужен доступ к микрофону</string>
-    <string name="relay_on">Собеседник через приложение: %1$s</string>
-    <string name="relay_failed">Через приложение не вышло: %1$s</string>
-    <string name="relay_back">Звонок снова как обычно</string>
     <string name="voice_headphones">Озвучка играет только в наушники: подключи их</string>
     <string name="hang_up_failed">Не получилось завершить звонок отсюда. Заверши его на звонилке</string>
     <string name="press_failed">Не получилось нажать %1$s: нет доступа к звонку. Нажми %1$s на звонилке</string>

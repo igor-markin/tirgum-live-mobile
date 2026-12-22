@@ -43,8 +43,8 @@ class CallAudio(private val context: Context) {
     /** Why the last start failed, for the setup screen. */
     val startError: String get() = ShellLink.lastError
 
-    /** Starts the shell process if it should run and does not (at most once a minute; [force]: now). */
-    fun bind(force: Boolean = false) = ShellLink.kick(context, force)
+    /** Starts the shell process if it should run and does not (at most once a minute; [force]: now; [asked]: the user pressed it). */
+    fun bind(force: Boolean = false, asked: Boolean = false) = ShellLink.kick(context, force, asked)
 
     /**
      * Opens the other side's voice of the current call (VOICE_DOWNLINK, as the desktop's phone mode),
@@ -123,15 +123,6 @@ class CallAudio(private val context: Context) {
     }
 
     val isConnected: Boolean get() = service != null
-
-    /** The call through the app (back in 0.53.4); `out` 0 as a call, 1 headphones or loudspeaker, 2 earpiece as media. */
-    fun redirect(on: Boolean, out: Int): String =
-        service?.let { s -> runCatching { s.redirect(on, out) }.getOrElse { "binder: ${it.message}" } } ?: "нет служебного процесса"
-
-    fun relayVolume(gain: Float): String =
-        service?.let { s -> runCatching { s.relayVolume(gain) }.getOrElse { "binder: ${it.message}" } } ?: "нет служебного процесса"
-
-    fun relayInfo(): String = runCatching { service?.relayInfo() }.getOrNull().orEmpty()
 
     /** Asks the shell to let [CallWatch] follow calls: Telecom binds it from the next call on. */
     private fun allowCallControl(s: ICallAudio) {

@@ -36,8 +36,8 @@ android {
         minSdk = 31
         targetSdk = 36
         // raise both with every build that goes to a phone: the shell process is renewed only for a new versionCode
-        versionCode = 168
-        versionName = "0.57.1"
+        versionCode = 169
+        versionName = "0.58.0"
         // the phone is arm64
         ndk { abiFilters += listOf("arm64-v8a") }
         manifestPlaceholders["appLabel"] = (project.findProperty("idSuffix") as String?)?.let { "Tirgum$it" } ?: "Тиргум"

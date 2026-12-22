@@ -136,7 +136,8 @@
     <string name="size_huge">Very large</string>
     <string name="voice">Voice</string>
     <string name="voice_on">Read the translation aloud</string>
-    <string name="voice_on_hint">In Russian, heard by you alone: in the earpiece or headphones. It can be turned on during a call too</string>
+    <string name="voice_on_hint">In Russian, heard by you alone: in the earpiece or headphones. Until this talk ends</string>
+    <string name="voice_when">Every talk begins without the voice. The «No voice» button on the call screen turns it on for one talk.</string>
     <string name="voice_none">The phone has no Russian voice that works offline: Android settings → Text-to-speech → Google → Russian</string>
     <string name="voice_f">Voice for a woman 👩</string>
     <string name="voice_m">Voice for a man 👨</string>
@@ -149,15 +150,6 @@
     <string name="vol_100">100 % loud</string>
     <string name="vol_30">30 % quiet</string>
     <string name="vol_15">15 % quiet</string>
-    <string name="relay_title">Trial: the other side through the app</string>
-    <string name="relay_about">The app plays the other side itself and passes your microphone into the call. The other side then has its own volume and is five times quieter while the translation is read. It works at once, also during a call</string>
-    <string name="relay">The other side through the app</string>
-    <string name="relay_off">Off: the call as usual</string>
-    <string name="relay_1">Headphones, else the loudspeaker</string>
-    <string name="relay_0">As a call</string>
-    <string name="relay_2">Earpiece (as media)</string>
-    <string name="relay_gain">Volume of the other side</string>
-    <string name="relay_gain_hint">Only when it goes through the app</string>
     <string name="mic_gain">Boost the microphone</string>
     <string name="mic_gain_hint">+20 dB for a quiet hall; loud sound is not distorted</string>
     <string name="log_ask">Clear the journal?</string>
@@ -262,9 +254,6 @@
     <string name="delete_text">Its text and translation are deleted from the phone. They cannot be brought back.</string>
     <string name="answer_failed">Could not answer from here. Answer in the dialer and tap «Translate»</string>
     <string name="need_mic">Access to the microphone is needed</string>
-    <string name="relay_on">The other side goes through the app: %1$s</string>
-    <string name="relay_failed">It did not work through the app: %1$s</string>
-    <string name="relay_back">The call is as usual again</string>
     <string name="voice_headphones">The voice plays into headphones only: connect them</string>
     <string name="hang_up_failed">Could not end the call from here. End it in the dialer</string>
     <string name="press_failed">Could not press %1$s: no access to the call. Press %1$s in the dialer</string>
