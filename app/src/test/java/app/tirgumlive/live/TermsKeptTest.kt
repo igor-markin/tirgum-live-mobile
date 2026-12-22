@@ -32,6 +32,18 @@ class TermsKeptTest {
         assertEquals("Я живу в Хоуп." to true, translate("אני גר בפתח תקווה.", "Я живу в Хоуп.", "Я живу там."))
     }
 
+    /** A menu's phrase and a name that has no cases: one call, with marks. */
+    @Test fun aTermOfOneFormGoesAsAMarkAtOnce() {
+        val m = Terms.markOf(0)
+        assertEquals("Чтобы вернуться в предыдущее меню, нажмите 9." to false, translate("לחזרה לתפריט קודם, לחצו 9.", "$m, нажмите 9."))
+        assertEquals(listOf("$m, לחצו 9."), asked)
+        assertEquals("Я звонил в Маккаби." to false, translate("התקשרתי למכבי.", "Я звонил в $m."))
+        assertEquals(1, asked.size)
+        // the mark is lost: the text without it
+        assertEquals("Я звонил в Макаби." to true, translate("התקשרתי למכבי.", "Я звонил.", "Я звонил в Макаби."))
+        assertEquals("התקשרתי למכבי.", asked[1])
+    }
+
     @Test fun aMarkIsNeverAYear() {
         val m = Terms.markOf(0)
         assertEquals("Я родился в Хайфе.", translate("נולדתי בחיפה.", "Я родился.", "Я родился в $m году.").first)
