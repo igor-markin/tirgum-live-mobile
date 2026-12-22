@@ -112,15 +112,18 @@ object Terms {
 
     /**
      * [text] translated by [raw] with its terms. First without marks: when the translator writes every term right itself, its case and
-     * preposition are better («переехал в Хайфу», with a mark «перешёл на Хайфе»). Else all go as marks. True: a mark was lost,
+     * preposition are better («переехал в Хайфу», with a mark «перешёл на Хайфе»). Else all go as marks. A term of one form (a menu's
+     * whole phrase, «Маккаби») gains nothing from that and the translator seldom writes it: marks at once, one call. True: a mark was lost,
      * and this is the translation without them.
      */
     fun translate(text: String, raw: (String) -> String): Pair<String, Boolean> {
         val terms = mutableListOf<List<String>>()
-        val plain = raw(mark(text) { terms += it }.first)
-        if (terms.all { forms -> forms.any { says(plain, it) } }) return plain to false
+        val bare = mark(text) { terms += it }.first
+        val fixed = terms.any { it.distinct().size == 1 }
+        val plain = if (fixed) null else raw(bare)
+        if (plain != null && terms.all { forms -> forms.any { says(plain, it) } }) return plain to false
         val (marked, ru) = mark(text)
-        return unmark(raw(marked), ru)?.let { it to false } ?: (plain to true)
+        return unmark(raw(marked), ru)?.let { it to false } ?: ((plain ?: raw(bare)) to true)
     }
 
     private fun says(text: String, term: String) =
