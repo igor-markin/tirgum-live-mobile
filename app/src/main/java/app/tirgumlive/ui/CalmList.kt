@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -106,9 +108,12 @@ private fun <V> calm(threshold: V? = null): FiniteAnimationSpec<V> {
 
 private class Place(val top: Float, val bottom: Float)
 
+/** The height of the list that no bar covers. */
+private fun LazyListLayoutInfo.open() = max(1, viewportEndOffset - afterContentPadding).toFloat()
+
 private fun LazyListLayoutInfo.places(): Map<Any, Place> {
-    // laid out from the bottom: an item's offset is the distance of its lower edge from the bottom
-    val end = viewportEndOffset.toFloat()
+    // laid out from the bottom: an item's offset is the distance of its lower edge from the bottom; the bars over the list are left out
+    val end = open()
     return visibleItemsInfo.associate { it.key to Place(end - it.offset - it.size, end - it.offset) }
 }
 
@@ -116,7 +121,7 @@ private fun LazyListLayoutInfo.places(): Map<Any, Place> {
 private fun LazyListLayoutInfo.bright(items: List<CalmItem>, follow: Boolean): String? {
     val can = items.filter { it.bright }
     if (follow || visibleItemsInfo.isEmpty()) return can.lastOrNull()?.key
-    val height = viewportSize.height.toFloat()
+    val height = open()
     val places = places()
     val first = visibleItemsInfo.minBy { it.index }
     val last = visibleItemsInfo.maxBy { it.index }
@@ -131,7 +136,7 @@ private fun LazyListLayoutInfo.bright(items: List<CalmItem>, follow: Boolean): S
  * amount in the same frame, and following the last phrase needs no scrolling. One card is bright, the others pale with distance.
  */
 @Composable
-fun CalmList(list: LazyListState, items: List<CalmItem>, follow: Boolean, modifier: Modifier = Modifier) {
+fun CalmList(list: LazyListState, items: List<CalmItem>, follow: Boolean, modifier: Modifier = Modifier, bars: PaddingValues = PaddingValues()) {
     val now by rememberUpdatedState(items)
     val following by rememberUpdatedState(follow)
     // what has been on the screen: it does not open again when it is scrolled back to
@@ -140,8 +145,10 @@ fun CalmList(list: LazyListState, items: List<CalmItem>, follow: Boolean, modifi
     val was = remember { arrayOf(bottom) }
     // a new card at the bottom: stay at the bottom, where it opens from nothing
     SideEffect { if (bottom != was[0]) { was[0] = bottom; if (follow) list.requestScrollToItem(0) } }
+    val glass = LocalGlass.current
+    SideEffect { glass?.moves = { list.layoutInfo } }
     val focus = remember(list) { derivedStateOf { list.layoutInfo.bright(now, following) } }
-    LazyColumn(modifier.fillMaxSize(), state = list, reverseLayout = true, contentPadding = PaddingValues(start = 16.dp, end = 16.dp)) {
+    LazyColumn(modifier.fillMaxSize(), state = list, reverseLayout = true, contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = bars.calculateTopPadding(), bottom = bars.calculateBottomPadding())) {
         items(items.asReversed(), key = { it.key }) { item ->
             val shown = remember { MutableTransitionState(item.key in seen) }
             shown.targetState = item.shown
@@ -155,7 +162,7 @@ fun CalmList(list: LazyListState, items: List<CalmItem>, follow: Boolean, modifi
                     val lead = focus.value?.let { places[it] }
                     val gap = when {
                         me == null || lead == null -> 1f
-                        else -> max(lead.top - me.bottom, me.top - lead.bottom) / max(1, info.viewportSize.height)
+                        else -> max(lead.top - me.bottom, me.top - lead.bottom) / info.open()
                     }
                     // steps of 5 %: a scroll does not compose every card in every frame
                     (brightness(item.key == focus.value, gap) * 20).roundToInt() / 20f
@@ -163,6 +170,7 @@ fun CalmList(list: LazyListState, items: List<CalmItem>, follow: Boolean, modifi
             }
             val alpha = animateFloatAsState(goal, calm(.005f), label = "alpha")
             val lit = animateFloatAsState(if (item.bright && focus.value == item.key) 1f else 0f, calm(.005f), label = "lit")
+            if (glass != null) LaunchedEffect(glass, alpha, lit) { snapshotFlow { alpha.value to lit.value }.collect { glass.touch() } }
             // never of no height: the list leaves out an empty first item for good, and the card opening at the bottom would stay below the edge
             Box(Modifier.layout { it, c -> it.measure(c).run { layout(width, max(1, height)) { place(0, 0) } } }) { AnimatedVisibility(shown, enter = expandVertically(calm(IntSize(1, 1)), Alignment.Top) + fadeIn(calm(.005f)),
                 exit = shrinkVertically(calm(IntSize(1, 1)), Alignment.Top) + fadeOut(calm(.005f))) {

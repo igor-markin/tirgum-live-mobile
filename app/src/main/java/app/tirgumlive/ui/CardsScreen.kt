@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +44,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -74,20 +76,20 @@ import kotlinx.coroutines.launch
 fun CardsScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
     val p = LocalPalette.current
     val s = state.session?.takeIf { it.kind != "call" }
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    GlassScreen(top = {
+        Column(Modifier.fillMaxWidth().glassBar(BarShape).padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.place == "phone" && state.exactOffered) ModeSwitch(state, actions) { go("packs") }
             StatusLine(state)
         }
-        if (state.session?.kind == "call") Btn(stringResource(R.string.cards_call_open), Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        if (state.session?.kind == "call") Btn(stringResource(R.string.cards_call_open), Modifier.fillMaxWidth().padding(top = 8.dp),
             icon = Icons.Ears, minHeight = 52.dp) { go("live") }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            // a call's phrases are on the call's own screen
-            if (state.session?.kind != "call" && (state.cards.isNotEmpty() || MacLink.partial.isNotBlank()) && state.lastCall == null) Phrases(state, live = s != null)
-            else Empty(state, go)
-        }
-        state.note?.let { Notice(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+    }, bottom = {
+        state.note?.let { Notice(it, Modifier.padding(bottom = 8.dp)) }
         Buttons(state, actions, s, go)
+    }) { bars ->
+        // a call's phrases are on the call's own screen
+        if (state.session?.kind != "call" && (state.cards.isNotEmpty() || MacLink.partial.isNotBlank()) && state.lastCall == null) Phrases(state, live = s != null, bars = bars)
+        else Box(Modifier.padding(bars)) { Empty(state, go) }
     }
 }
 
@@ -128,9 +130,9 @@ private fun Empty(state: AppState, go: (String) -> Unit) {
     }
 }
 
-/** The phrases of the first page and of a call: calm cards ([CalmList]) and, while [live], the open one below them. [clock]: each says when it was said. */
+/** The phrases of the first page and of a call: calm cards ([CalmList]) and, while [live], the open one below them. [clock]: each says when it was said. [bars]: what the bars over the list take. */
 @Composable
-fun Phrases(state: AppState, live: Boolean, clock: Boolean = false, other: String? = null) {
+fun Phrases(state: AppState, live: Boolean, clock: Boolean = false, other: String? = null, bars: PaddingValues = PaddingValues()) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     // scrolling back by hand stops following the last phrase; the button, or the end of the list, follows it again
@@ -169,7 +171,7 @@ fun Phrases(state: AppState, live: Boolean, clock: Boolean = false, other: Strin
         else CalmItem(byId.getValue(card.id), bright = card.final) { lit ->
             var hebrew by remember { mutableStateOf(false) }
             val shown = state.showHebrew || hebrew || card.russian.isBlank()
-            val tap = if (state.showHebrew) Modifier else Modifier.clip(RoundedCornerShape(16.dp))
+            val tap = if (state.showHebrew) Modifier else Modifier.clip(CardShape)
                 .clickable(onClickLabel = stringResource(if (hebrew) R.string.hebrew_hide else R.string.hebrew_show)) { hebrew = !hebrew }
             Box(tap) {
                 PhraseCard(if (shown) card.hebrew.joinToString(" ") else "", card.russian, card.final, lit, doubt = card.doubt, at = card.at.takeIf { clock })
@@ -179,8 +181,8 @@ fun Phrases(state: AppState, live: Boolean, clock: Boolean = false, other: Strin
         PhraseCard(if (open.first.isBlank()) " " else open.first + " …", open.second, final = false, lit, open = true)
     }) else emptyList()
     Box(Modifier.fillMaxSize()) {
-        CalmList(list, items, follow, Modifier.nestedScroll(byHand))
-        if (!follow && items.isNotEmpty()) Btn(stringResource(R.string.to_last), Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).shadow(6.dp, RoundedCornerShape(24.dp)),
+        CalmList(list, items, follow, Modifier.nestedScroll(byHand), bars)
+        if (!follow && items.isNotEmpty()) Btn(stringResource(R.string.to_last), Modifier.align(Alignment.BottomCenter).padding(bottom = bars.calculateBottomPadding() + 8.dp).shadow(6.dp, RoundedCornerShape(24.dp)),
             icon = Icons.Down, shape = RoundedCornerShape(24.dp), minHeight = 48.dp, size = 15.sp) {
             follow = true; scope.launch { list.animateScrollToItem(0) }
         }
@@ -209,29 +211,32 @@ fun PhraseCard(hebrew: String, russian: String, final: Boolean, lit: State<Float
     val done by animateFloatAsState(if (final) 1f else 0f, tween(450), label = "done")
     val text = lerp(p.muted, p.text, done)
     Column(Modifier.fillMaxWidth().drawBehind {
-        val round = CornerRadius(16.dp.toPx())
+        val round = CornerRadius(24.dp.toPx())
         drawRoundRect(lerp(p.surface, p.surfaceHigh, lit.value), alpha = done, cornerRadius = round)
         val line = 2.dp.toPx()
         val inside = Size(size.width - line, size.height - line)
         if (done < 1f) drawRoundRect(p.outline, Offset(line / 2, line / 2), inside, round, alpha = 1f - done,
             style = Stroke(line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
+        // the edge of a finished card, until the bright card's frame takes its place
+        val thin = 1.dp.toPx()
+        drawRoundRect(p.edge, Offset(thin / 2, thin / 2), Size(size.width - thin, size.height - thin), round, alpha = done * (1f - lit.value), style = Stroke(thin))
         if (lit.value > 0f) drawRoundRect(p.primary, Offset(line / 2, line / 2), inside, round, alpha = lit.value, style = Stroke(line))
-    }.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    }.padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (open) {
             // the place for what is being said never changes: its words do not move the cards above
             FitText(hebrew, 2, (23 * scale).sp, p.muted, HebrewStyle)
-            FitText(russian.ifBlank { "…" }, if (roomy) 3 else 2, (31 * scale).sp, text, LocalTextStyle.current.copy(fontStyle = FontStyle.Italic))
+            FitText(russian.ifBlank { "…" }, if (roomy) 3 else 2, (31 * scale).sp, text, LocalTextStyle.current.copy(fontStyle = FontStyle.Italic, letterSpacing = tight(23.sp)))
         } else if (hebrew.isNotEmpty()) Text(marked(hebrew, doubt), Modifier.fillMaxWidth(), color = p.muted, fontSize = (16 * scale).sp, lineHeight = (23 * scale).sp, style = HebrewStyle)
         // the draft's words change as they come; the finished text fades in over them
         val draft = remember { mutableStateOf(russian) }
         if (!final) draft.value = russian
         if (!open) Crossfade(if (final) russian else null, animationSpec = tween(450), label = "text") { ready ->
-            Text((ready ?: draft.value).ifBlank { "…" }, color = text, fontSize = (23 * scale).sp, lineHeight = (31 * scale).sp,
+            Text((ready ?: draft.value).ifBlank { "…" }, color = text, fontSize = (23 * scale).sp, lineHeight = (31 * scale).sp, letterSpacing = tight(23.sp),
                 fontStyle = if (ready != null) FontStyle.Normal else FontStyle.Italic, fontWeight = if (ready != null) FontWeight.Medium else FontWeight.Normal)
         }
         val unsure = final && doubt.phrase
         T(stringResource(if (unsure) R.string.card_doubt else if (final) R.string.card_done else R.string.card_draft) + at?.let { " · " + clock(it) }.orEmpty(),
-            13.sp, if (unsure) p.text else p.muted, if (unsure) FontWeight.Bold else FontWeight.Medium)
+            13.sp, if (unsure) p.text else p.muted, if (unsure) FontWeight.Bold else FontWeight.Medium, digits = true)
     }
 }
 
@@ -247,36 +252,36 @@ private fun marked(hebrew: String, doubt: Doubt) = buildAnnotatedString {
     }
 }
 
-/** ⚙, the big button, ⚑. A paused session has «Закончить» beside «Продолжить». */
+/** The settings, the big button, the report. A paused session has «Закончить» beside «Продолжить». */
 @Composable
 private fun Buttons(state: AppState, actions: AppActions, s: SessionUi?, go: (String) -> Unit) {
     val p = LocalPalette.current
-    Row(Modifier.fillMaxWidth().background(p.bar).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp),
+    Row(Modifier.fillMaxWidth().glassBar(KeysShape).padding(9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Sign("⚙", stringResource(R.string.settings)) { go("settings") }
+        Sign(Icons.Gear, stringResource(R.string.settings)) { go("settings") }
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
             maxItemsInEachRow = if (bigFont()) 1 else 2) {
             when {
                 state.session?.kind == "call" -> Btn(stringResource(R.string.cards_call_open), Modifier.weight(1f), minHeight = 60.dp, size = 18.sp) { go("live") }
-                s == null -> Btn(stringResource(R.string.listen_start), Modifier.weight(1f), minHeight = 60.dp, size = 20.sp,
+                s == null -> Btn(stringResource(R.string.listen_start), Modifier.weight(1f), icon = Icons.Play, minHeight = 60.dp, size = 20.sp,
                     enabled = state.place != "phone" || state.phoneReady) { actions.startMic() }
                 s.paused -> {
                     Btn(stringResource(R.string.listen_go_on), Modifier.weight(1f), minHeight = 60.dp, size = 16.sp, sidePadding = 8.dp) { actions.togglePause() }
                     Btn(stringResource(R.string.listen_end), Modifier.weight(1f), minHeight = 60.dp, size = 16.sp, sidePadding = 8.dp,
                         container = p.secondaryBox, content = p.onSecondaryBox) { actions.stopSession() }
                 }
-                else -> Btn(stringResource(R.string.listen_pause), Modifier.weight(1f), minHeight = 60.dp, size = 20.sp) { actions.togglePause() }
+                else -> Btn(stringResource(R.string.listen_pause), Modifier.weight(1f), icon = Icons.Pause, minHeight = 60.dp, size = 20.sp) { actions.togglePause() }
             }
         }
-        Sign("⚑", stringResource(R.string.report_title)) { go("report") }
+        Sign(Icons.Flag, stringResource(R.string.report_title)) { go("report") }
     }
 }
 
 @Composable
-private fun Sign(sign: String, label: String, onClick: () -> Unit) {
+private fun Sign(sign: ImageVector, label: String, onClick: () -> Unit) {
     val p = LocalPalette.current
     Box(Modifier.size(56.dp).heightIn(min = 56.dp).clip(CircleShape).background(p.secondaryBox)
         .clickable(role = Role.Button, onClickLabel = label, onClick = onClick).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-        T(sign, 26.sp, p.onSecondaryBox)
+        Ico(sign, p.onSecondaryBox, 25.dp)
     }
 }

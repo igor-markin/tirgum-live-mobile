@@ -79,7 +79,7 @@
     <string name="settings">Настройки</string>
     <string name="status_off">○ Не слушаю</string>
     <string name="status_listening">● Слушаю</string>
-    <string name="status_paused">⏸ Пауза</string>
+    <string name="status_paused">‖ Пауза</string>
     <string name="status_loading">⋯ Готовлюсь</string>
     <string name="status_broken">✕ Перевод не идёт</string>
     <string name="status_call">● Перевожу звонок</string>
@@ -100,10 +100,10 @@
     <string name="speaker_no">✕ Не получилось переключить громкую связь. Переключи её в звонилке.</string>
     <string name="mic_word">Микрофон</string>
     <string name="to_last">К последней фразе</string>
-    <string name="listen_start">▶ Слушать</string>
-    <string name="listen_pause">⏸ Пауза</string>
-    <string name="listen_go_on">▶ Продолжить</string>
-    <string name="listen_end">⏹ Закончить</string>
+    <string name="listen_start">Слушать</string>
+    <string name="listen_pause">Пауза</string>
+    <string name="listen_go_on">Продолжить</string>
+    <string name="listen_end">Закончить</string>
     <string name="report_title">Сообщить о проблеме</string>
     <string name="no_mic">Нет доступа к микрофону</string>
     <string name="calls_starting_long">Звук звонка запускается</string>
@@ -361,8 +361,8 @@
     <string name="rec_no_room">Запись остановлена: на телефоне мало места. Перевод идёт дальше.</string>
     <string name="rec_failed">Запись не идёт. Перевод идёт дальше.</string>
     <string name="rec_title">Звук разговора · %1$s</string>
-    <string name="rec_play">▶ Слушать</string>
-    <string name="rec_pause">⏸ Пауза</string>
+    <string name="rec_play">Слушать</string>
+    <string name="rec_pause">Пауза</string>
     <string name="rec_position">Место в записи</string>
     <string name="rec_save">Сохранить</string>
     <string name="rec_save_hint">«Сохранить» кладёт копию звука в «Записи», папка Tirgum</string>

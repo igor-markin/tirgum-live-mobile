@@ -2,6 +2,7 @@ package app.tirgumlive.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -14,19 +15,33 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.tirgumlive.R
 
 /**
  * The mockups' colours, light and dark. For people who tell colours apart badly: meaning is blue and yellow only,
  * yellow only as a background under dark text, and every colour has a word or an icon beside it. Every pair here
- * was measured: text 4.5:1 or more, icons and switches 3:1 or more (SI 5568 = WCAG 2.0 AA, 2.1 for non-text).
+ * is measured by ContrastTest where the backdrop is lightest and darkest: text 4.5:1 or more, icons and switches 3:1 or
+ * more (SI 5568 = WCAG 2.0 AA, 2.1 for non-text).
  */
 @Immutable
 data class Palette(
     val bg: Color,
+    /** The soft lights of the backdrop, over [bg]. */
+    val lights: List<Light>,
+    /** The fills of cards, bars and keys let the backdrop through; [sheet] does not: menus, dialogs and sheets. */
     val surface: Color,
     val bar: Color,
     val surfaceHigh: Color,
+    val edge: Color,
+    val sheet: Color,
     val text: Color,
     val muted: Color,
     val outline: Color,
@@ -46,18 +61,20 @@ data class Palette(
 )
 
 val LightPalette = Palette(
-    bg = Color(0xFFF9F9FF), surface = Color(0xFFF3F3FA), bar = Color(0xFFEDEDF4), surfaceHigh = Color(0xFFE2E2E9),
-    text = Color(0xFF1A1B20), muted = Color(0xFF44474F), outline = Color(0xFF74777F), outlineSoft = Color(0xFFC4C6D0),
-    primary = Color(0xFF2F5DA8), onPrimary = Color(0xFFFFFFFF), primaryBox = Color(0xFFD8E2FF), onPrimaryBox = Color(0xFF001A41),
-    secondaryBox = Color(0xFFDAE2F9), onSecondaryBox = Color(0xFF131C2B), unheard = Color(0xFF5D5F67),
+    bg = Color(0xFFE9EDF6), lights = listOf(Light(.88f, .04f, Color(0xFFB9CCF7)), Light(0f, .48f, Color(0xFFBFE0EA)), Light(.95f, .96f, Color(0xFFD2CBF5))),
+    surface = Color(0x8CFFFFFF), bar = Color(0x9EFAFBFF), surfaceHigh = Color(0xDBFFFFFF), edge = Color(0xF2FFFFFF), sheet = Color(0xFFF4F6FC),
+    text = Color(0xFF15171D), muted = Color(0xFF454A57), outline = Color(0xFF626670), outlineSoft = Color(0xFFB4B9C8),
+    primary = Color(0xFF1F55B5), onPrimary = Color(0xFFFFFFFF), primaryBox = Color(0xFFD3DFFF), onPrimaryBox = Color(0xFF001A41),
+    secondaryBox = Color(0xB3FFFFFF), onSecondaryBox = Color(0xFF15171D), unheard = Color(0xFF454A57),
     scrim = Color(0xFF4A4B50), dark = false,
 )
 
 val DarkPalette = Palette(
-    bg = Color(0xFF111318), surface = Color(0xFF1D2024), bar = Color(0xFF1D2024), surfaceHigh = Color(0xFF33353A),
-    text = Color(0xFFE2E2E9), muted = Color(0xFFC4C6D0), outline = Color(0xFF8E9099), outlineSoft = Color(0xFF44474F),
-    primary = Color(0xFFADC6FF), onPrimary = Color(0xFF002E69), primaryBox = Color(0xFF284777), onPrimaryBox = Color(0xFFD8E2FF),
-    secondaryBox = Color(0xFF3E4759), onSecondaryBox = Color(0xFFDAE2F9), unheard = Color(0xFFA9ABB4),
+    bg = Color(0xFF0D1018), lights = listOf(Light(.88f, .04f, Color(0xFF2B4479)), Light(0f, .48f, Color(0xFF1B4152)), Light(.95f, .96f, Color(0xFF3A3568))),
+    surface = Color(0x1AFFFFFF), bar = Color(0x8C222632), surfaceHigh = Color(0x2BFFFFFF), edge = Color(0x42FFFFFF), sheet = Color(0xFF1E222D),
+    text = Color(0xFFF3F4F8), muted = Color(0xFFD0D5E0), outline = Color(0xFFB4B8C4), outlineSoft = Color(0x4DFFFFFF),
+    primary = Color(0xFFA9C6FF), onPrimary = Color(0xFF08152F), primaryBox = Color(0xFF284777), onPrimaryBox = Color(0xFFE4ECFF),
+    secondaryBox = Color(0x24FFFFFF), onSecondaryBox = Color(0xFFF3F4F8), unheard = Color(0xFFD0D5E0),
     scrim = Color(0xFF08090B), dark = true,
 )
 
@@ -73,6 +90,19 @@ fun textScale(size: String) = when (size) {
     else -> 1f
 }
 
+/** Inter (OFL), one file for every weight; the Hebrew is the phone's own font. */
+@OptIn(ExperimentalTextApi::class)
+val Inter = FontFamily(listOf(400, 500, 600, 700).map {
+    Font(R.font.inter, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it)))
+})
+
+private val InterType = Typography().run {
+    fun TextStyle.inter() = copy(fontFamily = Inter, letterSpacing = 0.sp)
+    Typography(displayLarge.inter(), displayMedium.inter(), displaySmall.inter(), headlineLarge.inter(), headlineMedium.inter(), headlineSmall.inter(),
+        titleLarge.inter(), titleMedium.inter(), titleSmall.inter(), bodyLarge.inter(), bodyMedium.inter(), bodySmall.inter(),
+        labelLarge.inter(), labelMedium.inter(), labelSmall.inter())
+}
+
 @Composable
 fun TirgumTheme(textSize: String = "large", dark: Boolean = LocalForceDark.current ?: isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -81,18 +111,18 @@ fun TirgumTheme(textSize: String = "large", dark: Boolean = LocalForceDark.curre
     val scheme = if (dark) darkColorScheme(
         primary = p.primary, onPrimary = p.onPrimary, primaryContainer = p.primaryBox, onPrimaryContainer = p.onPrimaryBox,
         secondaryContainer = p.secondaryBox, onSecondaryContainer = p.onSecondaryBox, background = p.bg, onBackground = p.text,
-        surface = p.bg, onSurface = p.text, surfaceVariant = p.surface, onSurfaceVariant = p.muted, outline = p.outline,
-        outlineVariant = p.outlineSoft, surfaceContainer = p.surface, surfaceContainerHigh = p.surfaceHigh,
-        surfaceContainerHighest = p.surfaceHigh,
+        surface = p.sheet, onSurface = p.text, surfaceVariant = p.sheet, onSurfaceVariant = p.muted, outline = p.outline,
+        outlineVariant = p.outlineSoft, surfaceContainer = p.sheet, surfaceContainerHigh = p.sheet,
+        surfaceContainerHighest = p.sheet,
     ) else lightColorScheme(
         primary = p.primary, onPrimary = p.onPrimary, primaryContainer = p.primaryBox, onPrimaryContainer = p.onPrimaryBox,
         secondaryContainer = p.secondaryBox, onSecondaryContainer = p.onSecondaryBox, background = p.bg, onBackground = p.text,
-        surface = p.bg, onSurface = p.text, surfaceVariant = p.surface, onSurfaceVariant = p.muted, outline = p.outline,
-        outlineVariant = p.outlineSoft, surfaceContainer = p.surface, surfaceContainerHigh = p.surfaceHigh,
-        surfaceContainerHighest = p.surfaceHigh,
+        surface = p.sheet, onSurface = p.text, surfaceVariant = p.sheet, onSurfaceVariant = p.muted, outline = p.outline,
+        outlineVariant = p.outlineSoft, surfaceContainer = p.sheet, surfaceContainerHigh = p.sheet,
+        surfaceContainerHighest = p.sheet,
     )
     CompositionLocalProvider(LocalPalette provides p, LocalTextScale provides textScale(textSize)) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        MaterialTheme(colorScheme = scheme, typography = InterType, content = content)
     }
 }
 
@@ -140,6 +170,15 @@ object Icons {
     val Wave = icon("wave", "M4 12h2M9 12h2M14 12h2M19 12h1")
     val Stop = icon("stop", "M6 6h12v12H6z", filled = true)
     val Speaker = icon("speaker", "M11 5L6 9H3v6h3l5 4z", "M15.5 8.5a5 5 0 0 1 0 7")
+    /** The loudspeaker: the speaker with a second wave. */
+    val Loud = icon("loud", "M11 5L6 9H3v6h3l5 4z", "M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13")
+    val SpeakerOff = icon("speaker-off", "M11 5L6 9H3v6h3l5 4z", "M16 9.5l5 5M21 9.5l-5 5")
+    val MicOff = icon("mic-off", "M9 5.500a3 3 0 0 1 6 .5v5M15 13a3 3 0 0 1-6-1V9", "M19 11a7 7 0 0 1-1 3.600M15.800 16.900A7 7 0 0 1 5 11M12 18v3", "M4 3l16 18")
+    val Keypad = icon("keypad", listOf(5f, 11.5f, 18f).joinToString("") { y -> listOf(6f, 12f, 18f).joinToString("") { x ->
+        "M${x - 1.8f} ${y}a1.8 1.8 0 1 1 3.6 0a1.8 1.8 0 1 1-3.6 0z" } }, filled = true)
+    val HangUp = icon("hang-up", "M1.5 14.5c0-1.8.7-3.2 2-4.2C5.9 8.5 8.9 7.6 12 7.6s6.1.9 8.5 2.7c1.3 1 2 2.4 2 4.2l-.3 1.7-5.2-.6-.6-3.1a14 14 0 0 0-8.8 0l-.6 3.1-5.2.6z", filled = true)
+    val Person = icon("person", "M12 4a4 4 0 1 1 0 8a4 4 0 1 1 0-8z", "M4.500 21a7.500 7.500 0 0 1 15 0")
+    val Mobile = icon("mobile", "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z", "M11 18h2")
     val CaretDown = icon("caret", "M6 9l6 6 6-6")
     val Phone = icon("phone", "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2")
     val Doc = icon("doc", "M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z", "M14 3v5h5", "M9 13h6M9 17h6")

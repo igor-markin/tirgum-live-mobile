@@ -79,7 +79,7 @@
     <string name="settings">Settings</string>
     <string name="status_off">○ Not listening</string>
     <string name="status_listening">● Listening</string>
-    <string name="status_paused">⏸ Paused</string>
+    <string name="status_paused">‖ Paused</string>
     <string name="status_loading">⋯ Getting ready</string>
     <string name="status_broken">✕ Translation is not running</string>
     <string name="status_call">● Translating a call</string>
@@ -100,10 +100,10 @@
     <string name="speaker_no">✕ The loudspeaker could not be switched. Switch it in the dialer.</string>
     <string name="mic_word">Mic</string>
     <string name="to_last">To the last phrase</string>
-    <string name="listen_start">▶ Listen</string>
-    <string name="listen_pause">⏸ Pause</string>
-    <string name="listen_go_on">▶ Continue</string>
-    <string name="listen_end">⏹ Finish</string>
+    <string name="listen_start">Listen</string>
+    <string name="listen_pause">Pause</string>
+    <string name="listen_go_on">Continue</string>
+    <string name="listen_end">Finish</string>
     <string name="report_title">Report a problem</string>
     <string name="no_mic">No access to the microphone</string>
     <string name="calls_starting_long">The call sound is starting</string>
@@ -361,8 +361,8 @@
     <string name="rec_no_room">The recording has stopped: the phone is low on space. The translation goes on.</string>
     <string name="rec_failed">The recording does not work. The translation goes on.</string>
     <string name="rec_title">The sound of the talk · %1$s</string>
-    <string name="rec_play">▶ Listen</string>
-    <string name="rec_pause">⏸ Pause</string>
+    <string name="rec_play">Listen</string>
+    <string name="rec_pause">Pause</string>
     <string name="rec_position">Place in the recording</string>
     <string name="rec_save">Save</string>
     <string name="rec_save_hint">“Save” puts a copy of the sound in Recordings, folder Tirgum</string>

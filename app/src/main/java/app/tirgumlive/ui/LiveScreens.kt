@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +51,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -85,7 +87,7 @@ private fun sideLabel(side: String, other: String? = null) = when (side) {
 /** A dashed outline: the card that is still being heard. */
 private fun Modifier.dashed(color: Color) = drawBehind {
     drawRoundRect(color, style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
-        cornerRadius = CornerRadius(16.dp.toPx()))
+        cornerRadius = CornerRadius(24.dp.toPx()))
 }
 
 /** «по-русски», «по-английски»: the language of a card that is not Hebrew. */
@@ -101,8 +103,8 @@ fun LiveCard(card: CardUi, partial: String?, showHebrew: Boolean, now: Boolean, 
     val scale = LocalTextScale.current
     val open = card.open
     var choosing by remember(card.id) { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (open) p.bg else p.surface)
-        .then(if (open) Modifier.dashed(p.outline) else Modifier)
+    Column(Modifier.fillMaxWidth().clip(CardShape).background(if (open) Color.Transparent else p.surface)
+        .then(if (open) Modifier.dashed(p.outline) else Modifier.border(1.dp, p.edge, CardShape))
         .then(if (onLanguage != null) Modifier.clickable(onClickLabel = tr(R.string.pick_language)) { choosing = !choosing } else Modifier)
         .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -163,7 +165,7 @@ fun LiveCard(card: CardUi, partial: String?, showHebrew: Boolean, now: Boolean, 
                 for ((lang, label) in listOf("he" to tr(R.string.in_hebrew), "ru" to tr(R.string.in_russian), "en" to tr(R.string.in_english))) {
                     val current = card.lang == lang
                     Row(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp))
-                        .background(if (current) p.primaryBox else p.bg).border(1.dp, p.outlineSoft, RoundedCornerShape(10.dp))
+                        .background(if (current) p.primaryBox else p.surface).border(1.dp, p.outlineSoft, RoundedCornerShape(10.dp))
                         .clickable(role = Role.Button) { choosing = false; if (!current) onLanguage(lang) }
                         .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (current) Ico(Icons.Check, p.onPrimaryBox, 16.dp)
@@ -182,51 +184,43 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
     val p = LocalPalette.current
     val s = state.session
     val cards = state.cards
-    // a call that just ended keeps its screen: its name, its cards and «💾 📤 ✅»
+    // a call that just ended keeps its screen: its name, its cards and «Готово»
     val ended = s == null && state.lastCall != null
     val call = s?.kind == "call" || ended
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        val title = s?.title ?: if (ended) state.lastTitle else tr(R.string.translation)
-        val subtitle = when {
-            ended -> null
-            s == null -> tr(R.string.ended)
-            state.recording -> tr(R.string.rec_now)
-            else -> null
-        }
-        Header(if (call) "$title · ${duration(state.elapsed)}" else title, subtitle, back = back, maxLines = if (call) 1 else 2) {
+    val live = s?.kind == "call"
+    val word = tr(R.string.call)
+    val title = s?.title ?: if (ended) state.lastTitle else tr(R.string.translation)
+    // «Звонок · 01:12» under the name; a call without a name is «Звонок» itself
+    val subtitle = if (call) listOfNotNull(word.takeIf { live && title != word }, tr(R.string.call_ended).takeIf { ended }, duration(state.elapsed),
+        tr(R.string.rec_now).takeIf { live && state.recording }).joinToString(" · ")
+        else if (s == null) tr(R.string.ended) else if (state.recording) tr(R.string.rec_now) else null
+    GlassScreen(top = {
+        // a call in progress: the engine, the other side, the voice and the menu in one row of signs and words, on the same glass
+        Header(title, subtitle, back = back, maxLines = if (call) 1 else 2, more = if (live) ({ CallStatusRow(state, actions) { go("menu") } }) else null) {
             IconBtn(Icons.Gear, tr(R.string.settings)) { go("settings") }
         }
-        val live = s?.kind == "call"
-        // a call in progress: the Mac, the other side and the menu in one row of signs and words
-        if (live) CallStatusRow(state, actions) { go("menu") }
-        if (call && !live) Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).semantics(mergeDescendants = true) {},
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            T(if (ended) tr(R.string.call_ended) else tr(R.string.transcript_word), 12.sp, p.muted)
-        }
         // on a call the Mac's plate is there only when something is wrong: big, a sign and words
-        if (live && (MacLink.conn == MacLink.Conn.OFFLINE || MacLink.conn == MacLink.Conn.BUSY))
-            MacStatus(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (cards.isEmpty() && (s == null || MacLink.partial.isBlank())) T(when {
+        if (live && (MacLink.conn == MacLink.Conn.OFFLINE || MacLink.conn == MacLink.Conn.BUSY)) MacStatus(Modifier.padding(top = 8.dp))
+    }, bottom = {
+        when {
+            ended -> AfterCall(state, actions, back)
+            live -> CallControls(state, actions)
+            else -> Btn(tr(R.string.done), Modifier.fillMaxWidth()) { back() }
+        }
+    }) { bars ->
+        if (cards.isEmpty() && (s == null || MacLink.partial.isBlank())) Box(Modifier.fillMaxSize().padding(bars)) {
+            T(when {
                 s == null && !ended -> tr(R.string.nothing_heard)
                 s != null && MacLink.conn != MacLink.Conn.ONLINE -> if (!state.macMode || MacLink.phoneSession) tr(R.string.soon_models) else "Перевод появится, когда Мак будет на связи."
                 else -> tr(R.string.soon_other)
-            }, 16.sp, p.muted, line = 24.sp, modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp, vertical = 24.dp))
-            else Phrases(state, live = s != null, clock = true, other = (s?.title ?: state.lastTitle).takeIf { call && it.isNotEmpty() && it != tr(R.string.call) })
-        }
-        when {
-            ended -> AfterCall(state, actions, back)
-            s?.kind == "call" -> CallControls(state, actions)
-            else -> Column(Modifier.fillMaxWidth().background(p.bar).navigationBarsPadding().padding(16.dp)) {
-                Btn(tr(R.string.done), Modifier.fillMaxWidth()) { back() }
-            }
-        }
+            }, 16.sp, p.muted, line = 24.sp, modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 24.dp))
+        } else Phrases(state, live = s != null, clock = true, other = (s?.title ?: state.lastTitle).takeIf { call && it.isNotEmpty() && it != word }, bars = bars)
     }
 }
 
 /**
- * The call's buttons: my microphone 🎙️ (on, framed with ✓; off: 🔇; a long press says what it does), «📢 Громкая» (the loudspeaker, on and off), «🔢 Клавиши» (the
- * app's own keypad: the tones go straight into the call, no jump to the dialer) and «📞 Завершить» (ends the call
+ * The call's buttons: my microphone (on: filled, with ✓; off: struck out; a long press says what it does), «Громкая» (the loudspeaker, on and off), «Клавиши» (the
+ * app's own keypad: the tones go straight into the call, no jump to the dialer) and «Завершить» (ends the call
  * here). Each is a sign and a word, never a colour alone.
  */
 @Composable
@@ -236,51 +230,49 @@ fun CallControls(state: AppState, actions: AppActions) {
     var tip by remember { mutableStateOf<String?>(null) }
     var keypad by remember { mutableStateOf(false) }
     LaunchedEffect(tip) { if (tip != null) { kotlinx.coroutines.delay(1800); tip = null } }
-    Column(Modifier.fillMaxWidth().background(p.bar).navigationBarsPadding().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().glassBar(KeysShape).padding(9.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         tip?.let { t ->
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                T(t, 14.sp, p.bg, FontWeight.Medium, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(p.text)
+                T(t, 14.sp, p.sheet, FontWeight.Medium, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(p.text)
                     .padding(horizontal = 12.dp, vertical = 6.dp))
             }
         }
-        state.note?.let { T(it, 14.sp, p.text, line = 20.sp) }
+        state.note?.let { T(it, 14.sp, p.text, line = 20.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 3.dp)) }
         if (keypad) Keypad { actions.press(it, fromApp = true) }
         // the phone's largest font would break the words of four keys: they grow to 1.15 at most
         val d = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.15f))) {
-            Row(Modifier.fillMaxWidth().height(68.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().height(78.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 val off = state.micOff
-                CallKey(if (off) "🔇" else "🎙️", tr(R.string.mic_word), !off, if (off) tr(R.string.mic_turn_on) else tr(R.string.mic_turn_off),
+                CallKey(if (off) Icons.MicOff else Icons.Mic, tr(R.string.mic_word), !off, if (off) tr(R.string.mic_turn_on) else tr(R.string.mic_turn_off),
                     if (off) tr(R.string.mic_is_off) else tr(R.string.mic_is_on), { tip = it }) { actions.micToggle() }
                 val loud = state.speakerOn
-                CallKey("📢", tr(R.string.speaker), loud, if (loud) tr(R.string.speaker_turn_off) else tr(R.string.speaker_turn_on),
+                CallKey(Icons.Loud, tr(R.string.speaker), loud, if (loud) tr(R.string.speaker_turn_off) else tr(R.string.speaker_turn_on),
                     if (loud) tr(R.string.speaker_is_on) else tr(R.string.speaker_is_off), { tip = it }) { actions.speakerToggle() }
-                CallKey(if (keypad) "✕" else "🔢", if (keypad) tr(R.string.hide) else tr(R.string.keys), keypad,
+                CallKey(if (keypad) Icons.Close else Icons.Keypad, if (keypad) tr(R.string.hide) else tr(R.string.keys), keypad,
                     if (keypad) tr(R.string.keys_hide) else tr(R.string.keys_show), null, { tip = it }) { keypad = !keypad }
-                CallKey("📞", tr(R.string.hang_up), false, tr(R.string.hang_up_long), null, { tip = it }, role = Role.Button, bg = END_CALL, fg = Color.White) { actions.hangUp() }
+                CallKey(Icons.HangUp, tr(R.string.hang_up), false, tr(R.string.hang_up_long), null, { tip = it }, role = Role.Button, bg = END_CALL, fg = Color.White) { actions.hangUp() }
             }
         }
     }
 }
 
-/** One key of the call: a sign above its word; [on] is a frame and a ✓. A long press says what it does. */
+/** One key of the call: a sign above its word; [on] is a fill and a ✓. A long press says what it does. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.CallKey(sign: String, word: String, on: Boolean, hint: String, said: String?, showTip: (String) -> Unit,
+private fun androidx.compose.foundation.layout.RowScope.CallKey(sign: ImageVector, word: String, on: Boolean, hint: String, said: String?, showTip: (String) -> Unit,
                                                                 role: Role = Role.Switch, bg: Color? = null, fg: Color? = null, onClick: () -> Unit) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(20.dp)
-    val ink = fg ?: if (on) p.onPrimaryBox else p.onSecondaryBox
-    Box(Modifier.weight(1f).fillMaxHeight().clip(shape).background(bg ?: if (on) p.primaryBox else p.secondaryBox)
-        .then(if (on) Modifier.border(2.5.dp, p.primary, shape) else Modifier)
+    val shape = RoundedCornerShape(25.dp)
+    val ink = fg ?: if (on) p.onPrimary else p.onSecondaryBox
+    Box(Modifier.weight(1f).fillMaxHeight().clip(shape).background(bg ?: if (on) p.primary else p.secondaryBox)
         .combinedClickable(role = role, onClickLabel = hint, onLongClick = { showTip(hint) }, onClick = onClick)
         .semantics { if (said != null) contentDescription = said }, contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            T(sign, 22.sp, ink, line = 28.sp)
-            T(word, 13.sp, ink, FontWeight.SemiBold, line = 16.sp, maxLines = 1)
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Ico(sign, ink, 27.dp)
+            T(word, 13.sp, ink, FontWeight.Medium, line = 16.sp, maxLines = 1)
         }
-        if (on) T("✓", 12.sp, ink, FontWeight.ExtraBold, modifier = Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = 9.dp))
+        if (on) T("✓", 12.sp, ink, FontWeight.ExtraBold, modifier = Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 11.dp))
     }
 }
 
@@ -307,33 +299,21 @@ private fun Keypad(press: (Char) -> Unit) {
     }
 }
 
-/** After a call with nothing heard: one «✅ Готово»; a call with words opens its transcript by itself. */
+/** After a call with nothing heard: one «✓ Готово»; a call with words opens its transcript by itself. */
 @Composable
 private fun AfterCall(state: AppState, actions: AppActions, back: () -> Unit) {
     val p = LocalPalette.current
     state.lastCall ?: return
-    Column(Modifier.fillMaxWidth().background(p.bar).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 16.dp),
+    Column(Modifier.fillMaxWidth().glassBar(KeysShape).padding(9.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         state.note?.let { T(it, 13.sp, p.muted, line = 18.sp) }
-        Wide("✅", tr(R.string.done), Modifier.fillMaxWidth(), p.primaryBox, p.onPrimaryBox, framed = true) { state.lastCall = null; back() }
-    }
-}
-
-@Composable
-private fun Wide(icon: String, label: String, modifier: Modifier, bg: Color, fg: Color, framed: Boolean = false, onClick: () -> Unit) {
-    val p = LocalPalette.current
-    Row(modifier.height(60.dp).clip(RoundedCornerShape(30.dp)).background(bg)
-        .then(if (framed) Modifier.border(2.dp, p.primary, RoundedCornerShape(30.dp)) else Modifier)
-        .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
-        T(icon, 18.sp)
-        T(label, 14.5.sp, fg, FontWeight.SemiBold, maxLines = 1)
+        Btn(tr(R.string.done), Modifier.fillMaxWidth(), icon = Icons.Check, minHeight = 60.dp) { state.lastCall = null; back() }
     }
 }
 
 /**
  * The call's state in one row: the Mac «✓ Мак 14 мс», the other
- * side «👩 Женщина ▾» (a tap chooses) and «🔢 Меню 5» (a tap opens it). Each is a sign and a word, never a colour alone.
+ * side «Женщина ▾» (a tap chooses) and «Меню 5» (a tap opens it). Each is a sign and a word, never a colour alone.
  */
 @Composable
 private fun CallStatusRow(state: AppState, actions: AppActions, openMenu: () -> Unit) {
@@ -343,35 +323,34 @@ private fun CallStatusRow(state: AppState, actions: AppActions, openMenu: () -> 
     // the phone's largest font would break the words of five cells: the row grows to 1.15 at most
     val d = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.15f))) {
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(start = 9.dp, end = 9.dp, bottom = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         val cell = Modifier.weight(1f).fillMaxHeight()
         val (sign, word) = if (!state.macMode || MacLink.phoneSession) when (MacLink.conn) {
-            MacLink.Conn.ONLINE -> "📱" to tr(R.string.phone)
-            MacLink.Conn.CONNECTING -> "…" to tr(R.string.loading)
-            else -> "✕" to tr(R.string.not_running)
+            MacLink.Conn.ONLINE -> Icons.Mobile to tr(R.string.phone)
+            MacLink.Conn.CONNECTING -> Icons.Clock to tr(R.string.loading)
+            else -> Icons.Warning to tr(R.string.not_running)
         } else when (MacLink.conn) {
-            MacLink.Conn.ONLINE -> "✓" to ("Мак" + (MacLink.rttMs?.let { " $it мс" } ?: ""))
-            MacLink.Conn.CONNECTING -> "…" to "Мак: подключаюсь"
-            MacLink.Conn.BUSY -> "⛔" to "Мак занят"
-            MacLink.Conn.OFFLINE -> "✕" to "Мак недоступен"
-            MacLink.Conn.OFF -> "○" to "Мак выкл."
+            MacLink.Conn.ONLINE -> Icons.Check to ("Мак" + (MacLink.rttMs?.let { " $it мс" } ?: ""))
+            MacLink.Conn.CONNECTING -> Icons.Clock to "Мак: подключаюсь"
+            MacLink.Conn.BUSY -> Icons.Warning to "Мак занят"
+            MacLink.Conn.OFFLINE -> Icons.Warning to "Мак недоступен"
+            MacLink.Conn.OFF -> Icons.Close to "Мак выкл."
         }
         Chip(sign, word, modifier = cell)
         var choosing by remember { mutableStateOf(false) }
-        val genders = listOf(Triple("", "❔", tr(R.string.auto)), Triple("f", "👩", tr(R.string.woman)), Triple("m", "👨", tr(R.string.man)))
+        val genders = listOf("" to tr(R.string.auto), "f" to tr(R.string.woman), "m" to tr(R.string.man))
         val now = genders.firstOrNull { it.first == MacLink.otherGender } ?: genders[0]
-        // on auto (the default since 16.12) the sign shows whom the Mac hears, and the word says it is a guess
+        // on auto (the default since 16.12) the word shows whom the Mac hears and that it is a guess
         val heard = MacLink.heardGender.takeIf { MacLink.otherGender.isEmpty() }
-        val gSign = when (heard) { "f" -> "👩"; "m" -> "👨"; else -> now.second }
-        val gWord = when (heard) { "f" -> tr(R.string.auto_f); "m" -> tr(R.string.auto_m); else -> now.third }
-        val said = when (heard) { "f" -> tr(R.string.auto_f_said); "m" -> tr(R.string.auto_m_said); else -> now.third.lowercase() }
+        val gWord = when (heard) { "f" -> tr(R.string.auto_f); "m" -> tr(R.string.auto_m); else -> now.second }
+        val said = when (heard) { "f" -> tr(R.string.auto_f_said); "m" -> tr(R.string.auto_m_said); else -> now.second.lowercase() }
         Box(cell) {
-            Chip(gSign + "▾", gWord, said = tr(R.string.other_said, said), modifier = Modifier.fillMaxSize()) { choosing = true }
+            Chip(Icons.Person, gWord, caret = true, said = tr(R.string.other_said, said), modifier = Modifier.fillMaxSize()) { choosing = true }
             DropdownMenu(choosing, { choosing = false }) {
-                for ((value, sign2, word2) in genders) {
+                for ((value, word2) in genders) {
                     val on = value == MacLink.otherGender
-                    DropdownMenuItem(text = { T((if (on) "✓ " else "    ") + sign2 + " " + word2, 17.sp, p.text, if (on) FontWeight.Bold else FontWeight.Normal) },
+                    DropdownMenuItem(text = { T((if (on) "✓ " else "    ") + word2, 17.sp, p.text, if (on) FontWeight.Bold else FontWeight.Normal) },
                         modifier = Modifier.semantics {
                             contentDescription = tr(R.string.other_side) + ": " + (if (value.isEmpty()) tr(R.string.auto_by_speech) else word2.lowercase()) + if (on) ", " + tr(R.string.chosen) else ""
                         },
@@ -380,20 +359,20 @@ private fun CallStatusRow(state: AppState, actions: AppActions, openMenu: () -> 
             }
         }
         // the Russian voice: a tap turns it on or off; the sign and the word say which
-        Chip(if (state.speakRu) "🔊" else "🔈", if (state.speakRu) tr(R.string.voice) else tr(R.string.voice_off),
+        Chip(if (state.speakRu) Icons.Speaker else Icons.SpeakerOff, if (state.speakRu) tr(R.string.voice) else tr(R.string.voice_off),
             said = if (state.speakRu) tr(R.string.voice_is_on) else tr(R.string.voice_is_off), modifier = cell) {
             actions.setPref("speak_ru", (!state.speakRu).toString())
         }
-        if (state.menu.isNotEmpty()) Chip("🔢", tr(R.string.menu_n, state.menu.size), said = trn(R.plurals.menu_said, state.menu.size), modifier = cell, onClick = openMenu)
+        if (state.menu.isNotEmpty()) Chip(Icons.Keypad, tr(R.string.menu_n, state.menu.size), said = trn(R.plurals.menu_said, state.menu.size), modifier = cell, onClick = openMenu)
     }
     }
 }
 
-/** One sign above its word in a frame; with [onClick] a button. */
+/** One sign above its word in a frame; with [onClick] a button, with [caret] a list to open. */
 @Composable
-private fun Chip(sign: String, word: String, said: String? = null, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+private fun Chip(sign: ImageVector, word: String, said: String? = null, caret: Boolean = false, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(18.dp)
     val fg = if (onClick != null) p.onSecondaryBox else p.text
     Column(modifier.heightIn(min = 48.dp).clip(shape)
         .background(if (onClick != null) p.secondaryBox else Color.Transparent).border(1.dp, p.outlineSoft, shape)
@@ -401,7 +380,10 @@ private fun Chip(sign: String, word: String, said: String? = null, modifier: Mod
         .semantics(mergeDescendants = true) { if (said != null) contentDescription = said }
         .padding(horizontal = 2.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically)) {
-        T(sign, 15.sp, fg, FontWeight.Bold, maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Ico(sign, fg, 19.dp)
+            if (caret) Ico(Icons.CaretDown, fg, 14.dp)
+        }
         T(word, 12.sp, fg, FontWeight.Medium, line = 14.sp, align = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)
     }
 }
@@ -413,7 +395,7 @@ fun MenuScreen(state: AppState, actions: AppActions, back: () -> Unit) {
     val p = LocalPalette.current
     Column(Modifier.fillMaxSize().background(p.scrim)) {
         Box(Modifier.weight(1f).fillMaxWidth().clickable(onClickLabel = tr(R.string.close), onClick = back))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(p.surface)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(p.sheet)
             .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(32.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(p.outline).align(Alignment.CenterHorizontally))
             Row(verticalAlignment = Alignment.Top) {
@@ -427,7 +409,7 @@ fun MenuScreen(state: AppState, actions: AppActions, back: () -> Unit) {
                 if (state.menu.isEmpty()) T(tr(R.string.menu_empty), 16.sp, p.muted, line = 24.sp)
                 for (m in state.menu) {
                     val big = bigFont()
-                    FlowRow(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (m.now) p.primaryBox else p.bg)
+                    FlowRow(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (m.now) p.primaryBox else p.surface)
                         .then(if (m.now) Modifier.border(2.dp, p.primary, RoundedCornerShape(16.dp)) else Modifier)
                         .padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically,
@@ -513,7 +495,8 @@ fun CallScreen(state: AppState, actions: AppActions, id: String, back: () -> Uni
     var confirm by remember { mutableStateOf(false) }
     var confirmSound by remember { mutableStateOf(false) }
     val sound = state.sounds[id]
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    val scroll = rememberScrollState()
+    GlassScreen(top = {
         Header(name, "${day(s.startMs)}, ${time(s.startMs)} · ${tr(R.string.min_sec, s.seconds / 60, s.seconds % 60)}", back = back) {
             IconBtn(Icons.Share, tr(R.string.share_text)) { actions.shareCall(id) }
             Box {
@@ -526,7 +509,10 @@ fun CallScreen(state: AppState, actions: AppActions, id: String, back: () -> Uni
                 }
             }
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+    }) { bars ->
+        val glass = LocalGlass.current
+        SideEffect { glass?.moves = { scroll.value } }
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bars)) {
             if (sound != null) SoundCard(sound, { actions.soundFile(id) }, { actions.saveSound(id) }, { actions.shareSound(id) })
             TranscriptPanel(s)
             state.note?.let { T(it, 14.sp, p.muted, line = 20.sp, modifier = Modifier.padding(horizontal = 16.dp)) }
@@ -539,7 +525,7 @@ fun CallScreen(state: AppState, actions: AppActions, id: String, back: () -> Uni
                 if (events.isEmpty()) T(tr(R.string.nothing_translated), 16.sp, p.muted)
                 for ((_, e) in events) when (e) {
                     is History.Line -> HistoryCard(e, CallText.translation(s, e), null, state.showHebrew)
-                    is History.Press -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.secondaryBox).padding(12.dp),
+                    is History.Press -> Row(Modifier.fillMaxWidth().clip(CardShape).background(p.surface).border(1.dp, p.edge, CardShape).padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         DigitBadge(e.digit, 28.dp, 14f, p.primary, p.onPrimary)
                         T("${tr(R.string.you_pressed)} ${e.digit}${if (e.label.isNotEmpty()) ": ${e.label.replaceFirstChar { it.lowercase() }}" else ""} · ${clock(e.at)}",
@@ -566,7 +552,7 @@ fun CallScreen(state: AppState, actions: AppActions, id: String, back: () -> Uni
 private fun TranscriptPanel(s: History.Session) {
     val p = LocalPalette.current
     val (lang, transcript, translation) = CallText.labels(s)
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.surface).padding(14.dp),
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(CardShape).background(p.surface).border(1.dp, p.edge, CardShape).padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (label in listOf(lang, transcript, translation)) T(label, 15.sp, p.text, line = 20.sp)
     }

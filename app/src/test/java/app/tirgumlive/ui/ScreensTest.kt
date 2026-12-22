@@ -113,10 +113,27 @@ class ScreensTest {
         // captureToImage waits for a redraw that never comes under Robolectric here: the window is drawn by hand
         rule.waitForIdle()
         val v = rule.activity.window.decorView
-        val bitmap = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-        v.draw(android.graphics.Canvas(bitmap))
+        val bitmap = drawn(v)
         File(dir).mkdirs()
         File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** The window as the phone's graphics chip draws it: a plain bitmap's canvas has no blur. */
+    private fun drawn(v: android.view.View): Bitmap {
+        val node = android.graphics.RenderNode("window").apply { setPosition(0, 0, v.width, v.height) }
+        v.draw(node.beginRecording(v.width, v.height)); node.endRecording()
+        return android.media.ImageReader.newInstance(v.width, v.height, android.graphics.PixelFormat.RGBA_8888, 1).use { reader ->
+            android.graphics.HardwareRenderer().run {
+                setSurface(reader.surface); setContentRoot(node)
+                createRenderRequest().setWaitForPresent(true).syncAndDraw()
+                val image = reader.acquireNextImage()
+                val plane = image.planes[0]
+                val wide = Bitmap.createBitmap(plane.rowStride / plane.pixelStride, v.height, Bitmap.Config.ARGB_8888)
+                wide.copyPixelsFromBuffer(plane.buffer)
+                image.close(); destroy()
+                Bitmap.createBitmap(wide, 0, 0, v.width, v.height)
+            }
+        }
     }
 
     private fun nearby() = ready().apply {
@@ -158,16 +175,16 @@ class ScreensTest {
         rule.onAllNodesWithText("⋯ черновик").assertCountEquals(2)      // the phrase waiting for its final text, and the open card
         rule.onAllNodesWithText("✓ готово").assertCountEquals(2)
         rule.onNodeWithText("קחו מספר וחכו, יקראו לכם").assertExists()
-        rule.onNodeWithText("⏸ Пауза").performClick()
+        rule.onNodeWithText("Пауза").performClick()
         state.session = state.session!!.copy(paused = true)
         rule.waitForIdle(); save("cards-paused")
-        rule.onNodeWithText("⏸ Пауза · на телефоне · без интернета").assertExists()
-        rule.onNodeWithText("▶ Продолжить").performClick()
-        rule.onNodeWithText("⏹ Закончить").performClick()
+        rule.onNodeWithText("‖ Пауза · на телефоне · без интернета").assertExists()
+        rule.onNodeWithText("Продолжить").performClick()
+        rule.onNodeWithText("Закончить").performClick()
         state.session = null
         rule.waitForIdle()
         rule.onNodeWithText("○ Не слушаю · на телефоне · без интернета").assertExists()
-        rule.onNodeWithText("▶ Слушать").performClick()
+        rule.onNodeWithText("Слушать").performClick()
         assertEquals(listOf("pause", "pause", "stop", "start"), got)
     }
     /** «Точный» can be brought back: its switch, with its words. */
@@ -195,7 +212,7 @@ class ScreensTest {
     /** 16.12: one row of signs and words (Mac, other side, menu); the last phrase big; two buttons below. */
     @Test fun live() {
         shot("live", inCall(), "live")
-        rule.onNodeWithText("Лотем Дент · ", substring = true).assertExists()
+        rule.onNodeWithText("Звонок · 01:12").assertExists()
         rule.onNodeWithText("✓ готово · 0:16").assertExists()
         rule.onNodeWithText("? не точно · 0:20").assertExists()          // the phrase says it, and its doubtful word
         rule.onNodeWithText("מועדי פעילות המוקד(?) הינם בימים א' עד ה'").assertExists()
@@ -364,7 +381,7 @@ class ScreensTest {
         assertEquals(listOf("f", "m"), got)
         MacLink.heardGender = ""
     }
-    /** 16.12: «🔇 Без звука» in the call's row turns the Russian voice on. */
+    /** 16.12: «Без звука» in the call's row turns the Russian voice on. */
     @Test fun voiceChip() {
         val got = mutableListOf<String>()
         val acts = object : AppActions by actions { override fun setPref(name: String, value: String) { got += "$name=$value" } }
@@ -378,18 +395,18 @@ class ScreensTest {
         rule.onNodeWithText("Мужчина").assertExists()
         rule.onNodeWithText("Авто").assertExists()
     }
-    /** 🎙️ on by default, framed; a tap turns it off and the picture is 🔇. */
+    /** The microphone is on by default, with a ✓; a tap turns it off: struck out, no ✓. */
     @Test fun micToggles() {
         val got = mutableListOf<String>()
         val st = inCall()
         val acts = object : AppActions by actions { override fun micToggle() { got += "mic"; st.micOff = !st.micOff } }
         rule.setContent { Frame(false, 1f) { TirgumApp(st, acts, "live") } }
         rule.waitForIdle()
-        rule.onNodeWithText("🎙️").assertExists()
+        rule.onNodeWithText("✓").assertExists()
         rule.onNodeWithContentDescription("Микрофон включён").assertExists().performClick()
         rule.waitForIdle()
         assertEquals(listOf("mic"), got)
-        rule.onNodeWithText("🔇").assertExists()
+        rule.onNodeWithText("✓").assertDoesNotExist()
         rule.onNodeWithContentDescription("Микрофон выключен").assertExists()
         save("live-mic-off")
     }
@@ -401,7 +418,7 @@ class ScreensTest {
         rule.onNodeWithText("«Лотем Дент», здравствуйте", substring = true).performClick()
         rule.onNodeWithText(he).assertExists()
     }
-    /** «📢 Громкая»: the button follows the phone's word, not the tap. */
+    /** «Громкая»: the button follows the phone's word, not the tap. */
     @Test fun loudspeaker() {
         var taps = 0
         val st = inCall()
@@ -418,7 +435,6 @@ class ScreensTest {
         rule.onNodeWithContentDescription("Громкая связь включена").assertExists()
         save("live-speaker")
     }
-    /** After the call: 💾 Сохранить, 📤 Отправить, ✅ Готово. */
     /** 17.12: a call with nothing heard ends on one «Готово»; no «Сохранить · Отправить» (a call with words opens its transcript). */
     @Test fun afterCall() {
         val st = inCall().apply { session = null; lastCall = call.id; lastTitle = "Лотем Дент" }
@@ -563,7 +579,7 @@ class ScreensTest {
         shot("call-sound", ready().apply { sounds[call.id] = 358_330L }, "call:${call.id}")
         rule.onNodeWithText("Звук разговора · 0,4 МБ").assertExists()
         rule.onNodeWithText("копию звука", substring = true).assertExists()
-        val tops = listOf("▶ Слушать", "Сохранить", "Поделиться").map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }
+        val tops = listOf("Слушать", "Сохранить", "Поделиться").map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }
         assertEquals("one row", 1, tops.distinct().size)
     }
     @Test fun callWithSoundXl() = shot("call-sound-xl", ready().apply { sounds[call.id] = 358_330L }, "call:${call.id}", dark = true, font = 2f)
