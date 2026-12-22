@@ -40,7 +40,7 @@ object SharedTerms {
      * [text] with the shared terms replaced. Each mark gets the number [first] + the size of [ru] and its entry is added
      * to [ru]. A text with Hebrew points is left alone (the reader works on the text without them, so positions differ).
      */
-    fun mark(text: String, ru: MutableList<String>, first: Int): String {
+    fun mark(text: String, ru: MutableList<String>, first: Int, found: ((List<String>) -> Unit)? = null): String {
         val idx = index ?: return text
         if (normalize(text).length != text.length) return text
         val plan = idx.plan(text, "speech")
@@ -48,6 +48,7 @@ object SharedTerms {
         val out = StringBuilder()
         var at = 0
         for (m in plan.matches) {
+            if (m.scope == "inline-forced" && found != null) { found(forms(m.he) + m.ru); continue }
             // a prefix stays in front as its own word, except ה, which goes with the term (tirgum-core spec/PREFIX-MEASUREMENT.md)
             val keep = if (m.pre.endsWith("ה")) m.pre.dropLast(1) else m.pre
             val from = m.s - m.pre.length
@@ -70,6 +71,9 @@ object SharedTerms {
         }
         return out.append(text, at, text.length).toString()
     }
+
+    /** The Russian of the term [he] in every case; empty when the dictionary has none. */
+    fun forms(he: String): List<String> = index?.termFor(he, "speech")?.let { it.forms + it.ru }.orEmpty().filter(String::isNotEmpty)
 
     /** The shared terms said in [text] with their Russian, for a model that is told them instead of getting marks. */
     fun pairs(text: String): List<Pair<String, String>> {

@@ -127,6 +127,10 @@ object TranslatorText {
         val head = number(first.core, allowTwoBefore = at + 1 < tokens.size && number(split(tokens[at + 1]).core, false)
             ?.let { it.first.isEmpty() && it.second == 'x' } == true) ?: return null
         if (head.first.contains('ה')) return null   // «השלושה» the three, «המאה ה-20» the century
+        // «במאה ה-17» in the 17th century, not «in 100»; «במאה השנים האחרונות» stays in words too
+        if (head.second == 'h' && head.third == 100 && first.tail.isEmpty() && at + 1 < tokens.size && split(tokens[at + 1]).core.startsWith("ה")) return null
+        // «האחד עשר» the eleventh: its «עשר» is not a ten
+        if (head.second == 'x' && before != null && number(before, true).let { it != null && it.second == 'u' && it.first.contains('ה') }) return null
         var total = 0L
         var current = 0L
         var words = 0
