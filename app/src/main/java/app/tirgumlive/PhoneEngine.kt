@@ -190,7 +190,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
     private val ahead: Ahead? = models.quick?.let { Ahead(it, ::quickRussian, ::open) }
 
     private fun quickRussian(he: String): String? {
-        val card = Card(0, 0.0, "")
+        val card = Card(0, 0.0)
         he.split(' ').forEach { card.words += Word(it, 0.0) }
         val text = card.hebrew()
         val ru = synchronized(models.translator) { models.translator.translateText(text, "he", "ru") } ?: return null

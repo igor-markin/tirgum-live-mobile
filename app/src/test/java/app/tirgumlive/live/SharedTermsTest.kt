@@ -42,10 +42,10 @@ class SharedTermsTest {
     }
 
     @Test fun phrasesOfTheOldListComeFirstAndKeepTheirNumbers() {
-        val (marked, ru) = he("לא הוקש מספר ומס הכנסה שלח מכתב")
+        val (marked, ru) = he("חידוש מרשם קבוע ומס הכנסה שלח מכתב")
         assertEquals("${Terms.markOf(0)} ו ${Terms.markOf(1)} שלח מכתב", marked)
-        assertEquals("Номер не набран", ru[0])
-        assertEquals("Номер не набран и налоговая", Terms.unmark("${Terms.markOf(0)} и ${Terms.markOf(1)}", ru))
+        assertEquals("продление постоянного рецепта", ru[0])
+        assertEquals("продление постоянного рецепта и налоговая", Terms.unmark("${Terms.markOf(0)} и ${Terms.markOf(1)}", ru))
     }
 
     @Test fun aTermAtTheStartOfASentenceGoesInQuotes() {

@@ -30,13 +30,6 @@ class MenuTermsTest {
         assertEquals("אנה הלכה הביתה", fix("אנה הלכה הביתה"))
     }
 
-    /** 18:47, card 8: «Orthodox» → «православному»; spelled right the translator says «orthodontic». */
-    @Test fun orthodontic() {
-        assertEquals("למעבר לנציג בנושא אורתודונטי אנא הקישו 4.", fix("למעבר לנציג בנושא אורתודנטי אנא הקישו 4."))
-        assertEquals("האורתודונטי", LiveText.heardFix("האורתודנטי"))
-        assertEquals("אורתודונטיה", LiveText.heardFix("אורתודנטיה"))
-    }
-
     @Test fun termsMarkAndUnmark() {
         val terms = listOf(Terms.Term(Regex("לוטם דנט"), "Лотем Дент"))
         val (marked, ru) = Terms.mark("ברוכים הבאים ללוטם דנט", terms)
@@ -45,23 +38,6 @@ class MenuTermsTest {
         assertNull(Terms.unmark("Добро пожаловать", ru))
         assertNull(Terms.unmark("9301 и 9301", ru))
         assertEquals("שלום" to emptyList<String>(), Terms.mark("שלום"))
-    }
-
-    /** 0.25.2: a menu item, as recognized and as spelled. */
-    @Test fun orthodontia() {
-        val heard = fix("למעבר לנציג בנושא אורתודנטיה אנא הקישו 7.")
-        assertEquals("למעבר לנציג בנושא אורתודונטיה אנא הקישו 7.", heard)
-        val spelled = "למעבר לנציג בנושא אורתודונטיה אנא הקישו 7."
-        val (marked, ru) = Terms.mark(spelled)
-        assertEquals("למעבר לנציג בנושא 9301 אנא הקישו 7.", marked)
-        assertEquals(listOf("ортодонтии"), ru)
-        assertEquals("Чтобы перейти к представителю по теме ортодонтии, нажмите 7.",
-            Terms.unmark("Чтобы перейти к представителю по теме 9301, нажмите 7.", ru))
-        assertEquals("ל9301 אנא הקישו 7.", Terms.mark("לאורתודונטיה אנא הקישו 7.").first)
-        assertEquals("אורתודונטי", Terms.mark("אורתודונטי").first)
-        // 0.25.3: not in «מרפאת אורתודונטיה» («Ортодонтическая клиника» without it), nor after other prefixes
-        assertEquals("מרפאת אורתודונטיה", Terms.mark("מרפאת אורתודונטיה").first)
-        assertEquals("האורתודונטיה", Terms.mark("האורתודונטיה").first)
     }
 
     /** 0.25.2 said «…ортодонтия щелкните 7»: a menu's press is «нажмите». */

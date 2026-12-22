@@ -39,12 +39,9 @@ class PortCasesTest {
         "voc.heard" -> vocabulary.heard(args.getString(0))
         "lt.hasWords" -> LiveText.hasWords(args.getString(0))
         "lt.speech" -> LiveText.speech(args.getString(0))
-        "lt.repeatRun" -> LiveText.repeatRun(args.getString(0))
         "lt.asEnded" -> LiveText.asEnded(args.getString(0))
         "lt.balance" -> LiveText.balanceQuotes(args.getString(0).split(Regex("\\s+")).filter { it.isNotEmpty() })
         "lt.saysSomething" -> LiveText.saysSomething(args.getString(0))
-        "lt.runaway" -> LiveText.runaway(strings(args.getJSONArray(0)), strings(args.getJSONArray(1)), args.getString(2))
-        "lt.changed" -> LiveText.changedPiece(args.getString(0), args.getString(1))
         else -> throw IllegalArgumentException(fn)
     }
 

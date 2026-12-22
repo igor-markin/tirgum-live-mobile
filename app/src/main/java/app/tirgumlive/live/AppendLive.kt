@@ -11,7 +11,7 @@ class Word(var text: String, var end: Double) {
 }
 
 /** One card on screen: Hebrew words and their translation, both only ever added to. */
-class Card(val id: Int, val start: Double, val source: String) {
+class Card(val id: Int, val start: Double) {
     val words = mutableListOf<Word>()
     /** Translation words shown. */
     val out = mutableListOf<String>()
@@ -30,8 +30,7 @@ class Card(val id: Int, val start: Double, val source: String) {
     /**
      * Its last call translated the whole sentence to its end ([LiveSettings.draftWhole], a sentence end): the final
      * pass would make the same call on the same Hebrew, so the draft is final at once (0.29.2, a call: the
-     * final pass came 2.04 s after speech, median, against 1.7 s on 0.28.0, and was «same» 13 times of 13). Only when
-     * the final pass uses the same model as the draft ([ClauseMt.finalDiffers]); no model is bigger since 0.32.2, so the shortcut always applies.
+     * final pass came 2.04 s after speech, median, against 1.7 s on 0.28.0, and was «same» 13 times of 13).
      */
     var wholeClose = false
     /** Times a final pass of this card gave way to a draft. */
@@ -66,9 +65,6 @@ class Card(val id: Int, val start: Double, val source: String) {
     }
 
     fun hebrewText() = words.joinToString(" ") { it.text }
-    /** The Russian the screen shows: without drafts ([LiveSettings.drafts]) a Hebrew card has none until its final translation. */
-    fun screenRussian(drafts: Boolean = LiveSettings.drafts) =
-        if (!notHebrew && !drafts && !(closed && finalState != null)) "" else russianText()
     /** Seconds of speech in it so far. */
     fun speechSeconds() = (words.lastOrNull()?.end ?: start) - (start - FIRST_WORD)
     fun russianText() = if (notHebrew) NotHebrew.TEXT else refined ?: out.joinToString(" ")
@@ -132,11 +128,11 @@ class AppendLive(
     /** The last cards, closed ones too: a menu is told by the buttons of the cards before. */
     private val recent = ArrayDeque<Card>()
     /** Finished sentences (Hebrew, translation, input): context for the next calls on the same input. */
-    private class Done(val he: String, val ru: String, val source: String, val card: Int)
+    private class Done(val he: String, val ru: String, val card: Int)
     private val pairs = mutableListOf<Done>()
-    private fun contextFor(c: Card) = pairs.filter { it.source == c.source }.takeLast(LiveSettings.context).map { it.he to it.ru }
+    private fun contextFor(c: Card) = pairs.takeLast(LiveSettings.context).map { it.he to it.ru }
     /** Context of a card's final pass: the sentences before it, not its own. */
-    private fun contextBefore(c: Card) = pairs.filter { it.source == c.source && it.card < c.id }.takeLast(LiveSettings.context).map { it.he to it.ru }
+    private fun contextBefore(c: Card) = pairs.filter { it.card < c.id }.takeLast(LiveSettings.context).map { it.he to it.ru }
     /** Closed cards waiting for their final pass, oldest first. */
     private val finals = ArrayDeque<Card>()
     /** The call running now is a final pass; `preempt`: a draft is due, so it stops. */
@@ -146,7 +142,6 @@ class AppendLive(
     private var counter = 0
     /** Audio clock: audio seconds = now() - clock. */
     @Volatile private var clock: Double? = null
-    private var source = ""
     @Volatile var cancelled = false
         private set
 
@@ -156,10 +151,6 @@ class AppendLive(
     private var idle = 0
     private var streamStart = 0.0
     private var partial: String? = null
-
-    /** Lag of every word's translation (seconds from the end of the word in the audio), for the screen. */
-    private val lags = ArrayDeque<Double>()
-    fun lagSnapshot(): List<Double> = synchronized(lock) { lags.toList() }
 
     private val worker = Thread({ translateLoop() }, "append-mt").apply {
         isDaemon = true
@@ -176,24 +167,6 @@ class AppendLive(
     /** The audio clock: `audioSeconds` of audio have been heard by now. */
     fun setClock(audioSeconds: Double) {
         clock = now() - audioSeconds
-    }
-
-    /** Another translator took over: the sentences the old one translated are not given to it as context. */
-    fun forgetContext() {
-        synchronized(lock) {
-            val n = pairs.size
-            pairs.clear()
-            listener.trace("context_forgotten", mapOf("pairs" to n))
-        }
-    }
-
-    /** The input changed (microphone ↔ call): close what is open, and no context crosses over. */
-    fun setSource(label: String) {
-        synchronized(lock) {
-            if (label == source) return
-            if (source.isNotEmpty()) closeAll("input")
-            source = label
-        }
     }
 
     /**
@@ -319,7 +292,7 @@ class AppendLive(
             }
             if (card == null || card!!.closing) {
                 counter++
-                val c = Card(counter, word.end, source)
+                val c = Card(counter, word.end)
                 card = c
                 cards += c
                 remember(c)
@@ -579,7 +552,7 @@ class AppendLive(
         val hebrew = c.hebrew(c.base, c.covered)
         val shown = c.out.subList(c.baseOut, c.out.size).joinToString(" ")
         val before = contextFor(c)
-        pairs += Done(hebrew, shown, c.source, c.id)
+        pairs += Done(hebrew, shown, c.id)
         c.base = c.covered
         c.baseOut = c.out.size
         c.endMark = null
@@ -697,10 +670,6 @@ class AppendLive(
                 c.tried = c.words.size to reach
             }
             lagList = covered.map { Math.round(maxOf(0.0, t - it.end) * 1000) / 1000.0 }
-            if (added.isNotEmpty()) for (lag in lagList) {
-                lags.addLast(lag)
-                while (lags.size > 50) lags.removeFirst()
-            }
             timings.addLast(maxOf(1, covered.size) to (System.nanoTime() - began) / 1e9)
             while (timings.size > 20) timings.removeFirst()
             if (added.isNotEmpty() || close || replaced != null) publish(c)
@@ -712,7 +681,7 @@ class AppendLive(
                 // this one call too; its final pass was «same» 3 of 3 in a call and cost 0.2–0.4 s.
                 val ended = result?.stop in setOf("end", "sentence") && stop in setOf("end", "sentence") &&
                     !LiveText.endedEarly(result!!.words, words.size)
-                c.wholeClose = !mt.finalDiffers && whole && c.base == 0 && c.out.isNotEmpty() && words.size == c.words.size &&
+                c.wholeClose = whole && c.base == 0 && c.out.isNotEmpty() && words.size == c.words.size &&
                     (c.reason == "sentence" && result?.stop == "end" && stop == "end" ||
                         !LiveSettings.drafts && c.reason != "sentence" && ended)
                 if (stop == "cap" && c.out.isNotEmpty() && !c.out.last().endsWith("…")) {
@@ -726,11 +695,11 @@ class AppendLive(
             synchronized(lock) {
                 val shown = c.out.subList(minOf(c.baseOut, c.out.size), c.out.size).joinToString(" ")
                 if (LiveText.saysSomething(shown) && stop != "cap") {
-                    pairs += Done(LiveText.asEnded(c.hebrew(c.base)), LiveText.asEnded(shown), c.source, c.id)
+                    pairs += Done(LiveText.asEnded(c.hebrew(c.base)), LiveText.asEnded(shown), c.id)
                 }
                 // a sentence split off earlier in this card went to the context with its quote open
                 val from = maxOf(0, pairs.size - CONTEXT)
-                for (i in from until pairs.size) pairs[i] = pairs[i].let { Done(it.he, LiveText.balanceQuotes(it.ru.split(" ")).joinToString(" "), it.source, it.card) }
+                for (i in from until pairs.size) pairs[i] = pairs[i].let { Done(it.he, LiveText.balanceQuotes(it.ru.split(" ")).joinToString(" "), it.card) }
                 while (pairs.size > 64) pairs.removeAt(0)
                 close(c)
             }
@@ -835,7 +804,7 @@ class AppendLive(
                 val at = pairs.indexOfFirst { it.card == c.id }
                 if (at >= 0) {
                     pairs.removeAll { it.card == c.id }
-                    pairs.add(minOf(at, pairs.size), Done(LiveText.asEnded(text), LiveText.asEnded(again), c.source, c.id))
+                    pairs.add(minOf(at, pairs.size), Done(LiveText.asEnded(text), LiveText.asEnded(again), c.id))
                 }
             }
             publish(c)

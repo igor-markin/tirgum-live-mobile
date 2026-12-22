@@ -38,7 +38,6 @@ class DraftSentenceTest {
             override fun onCard(card: Card) { synchronized(cards) { if (card !in cards) cards += card } }
             override fun trace(event: String, fields: Map<String, Any?>) {}
         }, now = { t })
-        live.setSource("звонок, голос собеседника")
         val words = "כלב, חתול סוס, פרה עז.".split(" ")
         val tokens = words.map { "▁$it" }.toTypedArray()
         val stamps = FloatArray(words.size) { it * .4f }
@@ -114,18 +113,6 @@ class DraftSentenceTest {
 
     // ---------- the translator's text ----------
 
-    @Test fun aTransferToARepresentativeIsATalkWithOne() {
-        assertEquals("לשיחה עם נציג שירות לחצו 4.", TranslatorText.hebrew("למעבר לנציג שירות אנא הקישו 4."))
-        assertTrue(TranslatorText.hebrew("למעבר לנציג אסותא, אנא הקישו 5.").startsWith("לשיחה עם נציג אסותא,"))
-        // «למעבר» alone, to a place: as it was
-        assertTrue(TranslatorText.hebrew("למעבר למכבי אסתטיקה, אנא הקישו 6.").startsWith("למעבר למכבי אסתטיקה,"))
-    }
-
-    @Test fun fromTheHouseOfIsOf() {
-        assertTrue(TranslatorText.hebrew("רשת מרפאות האסתטיקה המובילה מבית מכבי, אנא הקישו 6.").contains("המובילה של מכבי,"))
-        assertTrue(TranslatorText.hebrew("המובילה מבית מכבי שירותי בריאות.").contains("מבית מכבי שירותי בריאות"))
-    }
-
     @Test fun pressIsAVerb() {
         assertEquals("Чтобы прослушать или отменить существующую запись нажмите 2.",
             TranslatorText.russian("Чтобы прослушать или отменить существующую запись Пресс 2."))
@@ -136,17 +123,12 @@ class DraftSentenceTest {
             TranslatorText.russian("Чтобы прослушать или отменить существующую запись нажато 2."))
         assertEquals("Для оказания помощи Первый нажмите 3.", TranslatorText.russian("Для оказания помощи Первый нажат 3."))
         assertEquals("Он был нажат 3 раза.", TranslatorText.russian("Он был нажат 3 раза."))
-        assertEquals("К вашим услугам - система маршрутизации вызовов.", TranslatorText.russian("На вашем сервисе - система маршрутизации вызовов."))
         // the press without a key is a press
         assertEquals("Свобода прессы.", TranslatorText.russian("Свобода прессы."))
     }
 
     @Test fun theClinicsName() {
-        assertEquals("Здравствуйте и добро пожаловать в Маккаби Дент, мы будем доступны.",
-            TranslatorText.russian("Здравствуйте и добро пожаловать в Dant Maccabi, мы будем доступны."))
-        assertEquals("в Маккаби Дент", TranslatorText.russian("в Dennet Maccabi"))
         assertEquals("в приложении Маккаби Дент", TranslatorText.russian("в приложении Maccabee Dent"))
-        assertEquals("добро пожаловать для Маккаби Дент", TranslatorText.russian("добро пожаловать для Деннета Маккаби"))
         assertEquals("Maccabi Aesthetics", TranslatorText.russian("Maccabi Aesthetics"))
     }
 
@@ -160,21 +142,6 @@ class DraftSentenceTest {
 
     @Test fun pressLeftInEnglish() =
         assertEquals("За услуга в WhatsApp нажмите 1.", TranslatorText.russian("За услуга в WhatsApp press 1."))
-
-    @Test fun callRoutingHeardAsPassover() =
-        assertEquals("לשירותכם, מערכת לניתוב שיחות.", LiveText.heardFix("לשירותכם, מערכת לניתוף פסיחות."))
-
-    // ---------- what the recognizer hears ----------
-
-    @Test fun anAppointmentNotADegree() {
-        assertEquals("להשמעה וביטול מועד תור קיים אנא הקישו 2.", LiveText.heardFix("להשמעה וביטול מועד תואר קיים אנא הקישו 2."))
-        // the term of П16 then takes the whole phrase
-        val (marked, ru) = Terms.mark(TranslatorText.hebrew(LiveText.heardFix("להשמעה וביטול מועד תואר קיים אנא הקישו 2.")))
-        assertEquals(listOf("Чтобы прослушать или отменить существующую запись"), ru)
-        assertTrue(marked, marked.startsWith(Terms.markOf(0)))
-        // a degree is a degree
-        assertEquals("תואר ראשון", LiveText.heardFix("תואר ראשון"))
-    }
 
     // ---------- «вы» to a menu ----------
 

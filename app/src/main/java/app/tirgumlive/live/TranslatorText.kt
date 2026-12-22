@@ -77,8 +77,7 @@ object TranslatorText {
     /** The Hebrew a translator call gets. */
     fun hebrew(text: String): String {
         if (text.isBlank()) return text
-        val said = SAID_PLAINER.fold(text) { t, (re, to) -> re.replace(t, to) }
-        val tokens = TWELVE.replace(STOP_BEFORE_PRESS.replace(said, ",")) { it.groupValues[1] + "שתים" }.split(" ")
+        val tokens = TWELVE.replace(STOP_BEFORE_PRESS.replace(text, ",")) { it.groupValues[1] + "שתים" }.split(" ")
         val out = mutableListOf<String>()
         var i = 0
         while (i < tokens.size) {
@@ -195,61 +194,14 @@ object TranslatorText {
     private val CLICK = Regex("(?<![\\p{L}])([Щщ])[её]лкните(?=\\s+[0-9*#])")
 
     /**
-     * en→ru 3.0 repeats the key with a made-up verb (Pixel 07.12, mt_ab: «нажмите 2 клинуть 2», then «нажмите 2 клики 2»,
-     * П19 of the log review); only «нажмите N клинуть N» or «… клики N» with the same N becomes «нажмите N».
-     */
-    private val CLICK_TWICE = Regex("(?<![\\p{L}])([Нн]ажмите\\s+([0-9*#]+))\\s+(?:клинуть|клики)\\s+\\2(?![0-9*#])")
-
-    /**
-     * en→ru 3.0's «without waiting» (mt_ab 07.12; 2.1 wrote «не дожидаясь»): П18 of the log review.
-     */
-    private val NOT_WAITING = listOf(
-        Regex("(?<![\\p{L}])([Нн])е дожимая(?![\\p{L}])") to "$1е дожидаясь",
-        Regex("(?<![\\p{L}])([Нн])е дожидается на линии(?![\\p{L}])") to "$1е дожидаясь на линии",
-        // П28: «не дожим на линии» (0.27.0, mt_ab)
-        Regex("(?<![\\p{L}])([Нн])е дожим(?![\\p{L}])") to "$1е дожидаясь",
-        // П24: the whole phrase of П16 without a comma before «press»: «…существующую запись клик 2» (0.27.0, mt_ab)
-        Regex("(?<![\\p{L}])существующую запись клик\\s+(?=[0-9*#])") to "существующую запись, нажмите ",
-        // П27: the term of П20 lost its comma: «обращаться в клинику войти в медицинскую карту» (0.27.0, mt_ab)
-        Regex("(?<![\\p{L}])в клинику войти в медицинскую карту(?![\\p{L}])") to "в клинику, войти в медицинскую карту",
-    )
-
-    /**
-     * Menu phrases said the way both he→en models understand them (0.29.0, a call, OPUS-MT big and
-     * tiny checked on the menu's phrases with bergamot 0.4.5): «למעבר לנציג» (to a transfer to a representative) went
-     * «Для репрезентативного хода», «Для пропуска представителя Assuta»; «לשיחה עם נציג» (to talk with one) goes
-     * «Для беседы с представителем Assuta». «…המובילה מבית מכבי,» (from the house of Maccabi) went «из Бейт-Макаби»;
-     * «של מכבי» goes «Маккаби». «מבית מכבי שירותי בריאות» stays: it is «от Maccabi Health Services».
-     */
-    private val SAID_PLAINER = listOf(
-        Regex("(?<![\\p{L}])([ו]?)למעבר לנציג(?![\\p{L}])") to "$1לשיחה עם נציג",
-        Regex("(?<![\\p{L}])מבית מכבי(?![\\p{L}])(?!\\s+שירותי)") to "של מכבי",
-    )
-
-    /**
      * «Press N» that en→ru 3.0 leaves a noun: «9301 Press 2.» → «Пресс 2.», the draft's «Пресса 2» (a call
      * 15:28, OPUS-MT big then en→ru 3.0).
      */
     private val PRESS_RU = Regex("(?<![\\p{L}])(?:([Пп])ресс[аеуы]?|([Нн])ажат[оаы]?|[Pp]ress)(?=\\s+(?:(?:зв[её]здочк|реш[её]тк)[ауи]\\s*(?:[0-9]+)?|[0-9*#]+)\\s*(?:[.,;!?]|$))")
 
-    /** «לשירותכם» (at your service) went «На вашем сервисе» (replay of a call, 0.29.0). */
-    private val AT_YOUR_SERVICE = Regex("(?<![\\p{L}])([Нн])а вашем сервисе(?![\\p{L}])")
-
-    /**
-     * The name Maccabi Dent as the models turn it (a call): «Dant Maccabi», «Dennet Maccabi»,
-     * «Деннета Маккаби», «Maccabee Dent». The Russian name is in Cyrillic, as the dictionary's other clinics.
-     */
-    private val DENT = listOf(
-        Regex("(?<![\\p{L}])(?:Dennett?|Dant|Dent|Деннет\\p{L}*|Дант\\p{L}*|Дент\\p{L}*)\\s+(?:Maccab(?:i|ee)|Маккаби)(?![\\p{L}])") to "Маккаби Дент",
-        Regex("(?<![\\p{L}])(?:Maccab(?:ee|i)|Маккаби)\\s+(?:Dent|Dant|Дент)(?![\\p{L}])") to "Маккаби Дент",
-    )
-
-    /** The Russian a translator call gives back. */
-    /**
-     * «Вы» with a capital inside a sentence: the translator started a new sentence there («в приложении Maccabi Dent Вы
-     * можете», replay of a call). Lower case after a word without a sentence end.
-     */
-    private val YOU_MID = Regex("(?<=[\\p{L}\\d,;:»)\\-] )В(?:ы|ас|ам|ами|аш|аша|аше|аши|ашего|ашей|ашему|ашим|ашими|ашу|аших)(?!\\p{L})")
+    /** The name Maccabi Dent the models leave in Latin letters («Maccabee Dent»): in Cyrillic, as the dictionary's other clinics. */
+    private val DENT =
+        Regex("(?<![\\p{L}])(?:Maccab(?:ee|i)|Маккаби)\\s+(?:Dent|Dant|Дент)(?![\\p{L}])")
 
     /** «הם לחצו 5» (they pressed 5) tells of a press, it does not ask for one. */
     private val WHO_PRESSED = Regex("(?:^|\\s)(?:הם|הן|אתם|אתן|אנשים|כולם|כבר|לא|אל|ש?הם)$")
@@ -268,6 +220,7 @@ object TranslatorText {
         return translate(subject).trim().trimEnd('.', ',', ';', ':', ' ') + ", нажмите $key$n."
     }
 
+    /** The Russian a translator call gives back. */
     fun russian(text: String): String {
         if (text.isBlank()) return text
         var out = NIS.replace(text, "шекелей")
@@ -278,11 +231,7 @@ object TranslatorText {
             if (before.isEmpty() || before.last() in ".!?") "Нажмите" else "нажмите"
         }
         out = STAR_CASE.replace(out, "звёздочку")
-        out = CLICK_TWICE.replace(out) { m -> m.groupValues[1] }
-        out = DENT.fold(out) { t, (re, to) -> re.replace(t, to) }
-        out = AT_YOUR_SERVICE.replace(out) { m -> if (m.groupValues[1] == "Н") "К вашим услугам" else "к вашим услугам" }
-        out = NOT_WAITING.fold(out) { t, (re, to) -> re.replace(t, to) }
-        out = YOU_MID.replace(out) { m -> m.value.lowercase() }
+        out = DENT.replace(out, "Маккаби Дент")
         if (out.count { it in 'а'..'я' || it in 'А'..'Я' } > 0)
             out = LATIN.replace(out) { m -> ENGLISH[m.value.lowercase()] ?: m.value }
         return out
