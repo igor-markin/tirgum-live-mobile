@@ -78,7 +78,7 @@ class PhoneModels private constructor(val recognizer: OnlineRecognizer, /** For 
                 val assets = context.assets
                 fun text(path: String) = runCatching { assets.open(path).bufferedReader().use { it.readText() } }.getOrNull()
                 text("vocabulary.json")?.let { Terms.vocabulary = Vocabulary.parse(it).withBuiltIn() }
-                text("tirgum-core/terms.tsv")?.let { SharedTerms.load(it) }
+                text("tirgum-core/terms.tsv")?.let { SharedTerms.load(it, text("terms-app.tsv").orEmpty()) }
                 PhoneModels(OnlineRecognizer(assets, config("encoder", 2)), if (ram(context) >= QUICK_RAM) OnlineRecognizer(assets, config("encoder-chunk32", 1)) else null,
                     BergamotEngine(store), text("lex/he.txt")?.let { Lexicon.parse(it) } ?: Lexicon.EMPTY).also { it.warmUp() }
             }.onSuccess {

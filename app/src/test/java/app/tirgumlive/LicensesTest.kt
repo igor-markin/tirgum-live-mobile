@@ -24,7 +24,7 @@ class LicensesTest {
 
     @Test fun everyBundledFileHasALicence() {
         for (f in File("libs").listFiles().orEmpty()) assertTrue(f.name, covers.any { it.startsWith("libs/") && "libs/${f.name}".startsWith(it) })
-        val own = setOf("tirgum-core", "licenses.tsv")
+        val own = setOf("tirgum-core", "terms-app.tsv", "licenses.tsv")
         for (f in File("src/main/assets").listFiles().orEmpty().filter { it.name !in own }) assertTrue(f.name, covers.any { it.startsWith("assets/${f.name}") })
         for (f in File("src/main/res/font").listFiles().orEmpty()) assertTrue(f.name, "res/font/${f.nameWithoutExtension}" in covers)
         val fetch = File("../scripts/fetch-deps.sh").readText()

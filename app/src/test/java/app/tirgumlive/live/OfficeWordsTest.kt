@@ -1,0 +1,57 @@
+package app.tirgumlive.live
+
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+
+/** A call about papers, 23.12: heard right and translated as «родинка», «сумка», «еда», or hidden as «не иврит». */
+class OfficeWordsTest {
+    private val own = File("src/main/assets/terms-app.tsv").readText()
+    @Before fun load() = SharedTerms.load(File("src/main/assets/tirgum-core/terms.tsv").readText(), own)
+    @After fun unload() = SharedTerms.unload()
+
+    /** What stands for the marks of [he] when the translator gives them back in order. */
+    private fun terms(he: String): List<String> { val (_, ru) = Terms.mark(he); return ru.map { SharedTerms.resolve(it, "") } }
+
+    @Test fun papersAndBenefits() {
+        assertEquals(listOf("документ о налоговой оценке", "вы работаете на себя"), terms("יש דבר כזה שנקרא אישור שומה, אם אתה עצמאי"))
+        assertEquals(listOf("алименты"), terms("לא מקבלים מזונות"))
+        assertEquals(listOf("квитанции"), terms("ואת הקבלות צריך להביא"))
+        assertEquals(listOf("банковские выписки"), terms("צריך דפי חשבון מהבנק"))
+        assertEquals("the shared dictionary still works", listOf("Битуах Леуми"), terms("קצבה מביטוח לאומי"))
+    }
+
+    @Test fun aFileThatIsOpenedIsACase() {
+        assertEquals("אני אפתח לכם את ${Terms.markOf(0)} באותו יום" to listOf("дело"), Terms.mark("אני אפתח לכם את התיק באותו יום"))
+        assertEquals(listOf("дела"), terms("מה מספר התיק?"))
+        for (bag in listOf("יש לי תיק גב חדש", "שכחתי את התיק באוטובוס", "לפתוח תיק גב")) assertEquals(bag, emptyList<String>(), terms(bag))
+    }
+
+    @Test fun otherMeaningsAreLeftAlone() {
+        for (t in listOf("המדינה עצמאית", "הילד עצמאי", "ועדת קבלה", "מבחני קבלה")) assertEquals(t, emptyList<String>(), terms(t))
+    }
+
+    @Test fun misheardWords() {
+        assertEquals("אם יש לכם רואה חשבון, הוא יודע", LiveText.heardFix("אם יש לכם מוריד חשבון, הוא יודע"))
+        assertEquals("רק קצבת ילדים", LiveText.heardFix("רק כתבת ילדים"))
+        assertEquals("ראיתי כתבת ילדים", LiveText.heardFix("ראיתי כתבת ילדים"))
+    }
+
+    @Test fun aShortPhraseOfRealWordsIsNotHidden() {
+        assertFalse(NotHebrew.judge("כמה זמן אתה בישראל?", 1.0, -1.692))
+        assertTrue("a long one the recognizer is not sure of", NotHebrew.judge("עכשיו אולי זה מודל הוא בום", 1.0, -2.0))
+        assertTrue("words that do not exist", NotHebrew.judge("פצליץ' נקבידה קט", .3, -1.2))
+    }
+
+    /** Five cases after the nominative, or none: a row with a missing one would put a wrong form after a preposition. */
+    @Test fun theRowsAreWhole() {
+        val rows = own.trimEnd('\n').lines().map { it.split('\t') }
+        assertTrue(rows.all { it.size == 9 })
+        assertTrue(rows.drop(1).all { r -> r[8].isEmpty() || r[8].split('|').let { f -> f.size == 5 && f.none(String::isBlank) } })
+        assertEquals(rows.size, rows.map { it[0] }.distinct().size)
+    }
+}

@@ -24,9 +24,10 @@ object SharedTerms {
 
     fun quoted(entry: String) = entry.length > 1 && entry[0] == PLACE && entry[1] == 'q'
 
-    /** The dictionary file (assets/tirgum-core/terms.tsv). Without it the app works as before. */
-    fun load(tsv: String) {
-        index = Index(tsv)
+    /** The dictionary file (assets/tirgum-core/terms.tsv) and the app's own (assets/terms-app.tsv: papers, taxes, benefits). Without them the app works as before. */
+    fun load(tsv: String, own: String = "") {
+        // the app's own rows after the shared ones, which win; [own] has the same columns
+        index = Index(tsv.trimEnd('\n') + "\n" + own.substringAfter('\n', ""))
     }
 
     fun isLoaded() = index != null
