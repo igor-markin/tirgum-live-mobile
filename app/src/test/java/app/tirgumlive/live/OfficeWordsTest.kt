@@ -69,6 +69,20 @@ class OfficeWordsTest {
             assertEquals(t, emptyList<String>(), terms(t))
     }
 
+    /** Courts, kindergartens and schools, repairs, cars and banks (checked by topic, 23.12). */
+    @Test fun wordsOfCourtSchoolHomeCarAndBank() {
+        for ((he, ru) in listOf(
+            "יש פסק דין" to "решение суда", "כמה עולה האגרה?" to "пошлина", "הזמנה לדין" to "повестка в суд",
+            "שכחת את הקלמר" to "пенал", "החופש הגדול מתחיל ביולי" to "летние каникулы", "דיברתי עם מנהלת הגן" to "заведующая садиком",
+            "הניאגרה לא עובדת" to "бачок унитаза", "היינו במפלי הניאגרה" to "Ниагарский водопад", "הכיור סתום" to "раковина",
+            "אין לנו חשמל" to "у нас нет электричества", "צריך נגר" to "столяр", "הרכב לא מניע" to "машина не заводится",
+            "צריך להחליף מצבר" to "аккумулятор", "איפה תחנת הדלק?" to "заправка", "יש לי פנצ'ר" to "прокол",
+            "תשלח לי פרטי חשבון" to "реквизиты счёта", "אין כיסוי ביטוחי" to "нет страхового покрытия", "הריבית עלתה" to "процентная ставка",
+        )) assertEquals(he, listOf(ru), terms(he))
+        // the uncle is not a boiler, and «גישור» is also how «הקישו» ("press") is misheard
+        for (t in listOf("הדוד שלי גר לבד", "החברה מחברת בין אנשים", "אנא גישור שש")) assertEquals(t, emptyList<String>(), terms(t))
+    }
+
     @Test fun theSameWordsInAnotherMeaning() {
         for (t in listOf("הוא שליח של חב\"ד בתאילנד", "מיון ראשוני של מועמדים", "הוא גרר את השולחן", "אני בחוג למתמטיקה באוניברסיטה",
             "אולפן החדשות", "הוצאה לפועל של התוכנית")) assertEquals(t, emptyList<String>(), terms(t))
@@ -88,6 +102,7 @@ class OfficeWordsTest {
         assertEquals("Пусть педиатр посмотрит.", said("רופא ילדים", "Пусть # посмотрит."))
         assertEquals("Письмо об аресте имущества.", said("עיקול", "Письмо о #."))
         assertEquals("У меня неправильный заказ.", said("הזמנה לא נכונה", "У меня #."))
+        assertEquals("Это число заправки.", said("תחנת דלק", "Это число #."))
         assertEquals("Вопрос о пособии.", said("קצבה", "Вопрос о #."))
     }
 

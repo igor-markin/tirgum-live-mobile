@@ -101,7 +101,7 @@ object SharedTerms {
 
     private val HAS = Regex("(?iu)(?<!\\p{L})у (?:меня|тебя|него|не[её]|нас|вас|них)\\s+$")
 
-    private val GENITIVE = Regex("(?iu)(?<!\\p{L})(?:нет|не хватает|номер|копия|копию|лет)\\s+$")
+    private val GENITIVE = Regex("(?iu)(?<!\\p{L})(?:нет|не хватает|номер|число|копия|копию|лет)\\s+$")
 
     /** An infinitive, a command, or a verb of giving and getting, with the one it is given to: they stand right before the mark. */
     private val ACCUSATIVE = Regex("(?iu)(?<!\\p{L})(?:(?!(?:быть|стать|есть|пусть|почти|опять|часть|мать|хоть|чуть|сайте) )\\p{L}+(?:ть|ти|чь)|\\p{L}+[ий]те|" +
