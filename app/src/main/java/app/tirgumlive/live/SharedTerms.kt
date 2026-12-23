@@ -88,6 +88,18 @@ object SharedTerms {
         if (entry.isEmpty() || entry[0] != PLACE) return entry
         val he = entry.substring(2)
         val t = index?.termFor(he, "speech") ?: return he
-        return formAfter(t, before)
+        val form = formAfter(t, before)
+        // the shared rule knows prepositions; a verb («принести доверенность», «отправил вам декларацию») and «нет», «номер» ask too
+        return if (form != t.ru || t.forms.size != 5) form else when {
+            GENITIVE.containsMatchIn(before) -> t.forms[0]
+            ACCUSATIVE.containsMatchIn(before) -> t.forms[2]
+            else -> form
+        }
     }
+
+    private val GENITIVE = Regex("(?iu)(?<!\\p{L})(?:нет|не хватает|номер|копия|копию|лет)\\s+$")
+
+    /** An infinitive, a command, or a verb of giving and getting, with the one it is given to: they stand right before the mark. */
+    private val ACCUSATIVE = Regex("(?iu)(?<!\\p{L})(?:(?!(?:быть|стать|есть|пусть|почти|опять|часть|мать|хоть|чуть|сайте) )\\p{L}+(?:ть|ти|чь)|\\p{L}+[ий]те|" +
+        "(?:отправил|прислал|послал|получил|подписал|оплатил|прин[её]с|принесл|потерял)[аи]?(?: (?:вам|тебе|мне|нам|ему|ей|им))?)\\s+$")
 }

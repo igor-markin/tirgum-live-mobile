@@ -22,7 +22,7 @@ class OfficeWordsTest {
         assertEquals(listOf("алименты"), terms("לא מקבלים מזונות"))
         assertEquals(listOf("квитанции"), terms("ואת הקבלות צריך להביא"))
         assertEquals(listOf("банковские выписки"), terms("צריך דפי חשבון מהבנק"))
-        assertEquals("the shared dictionary still works", listOf("Битуах Леуми"), terms("קצבה מביטוח לאומי"))
+        assertEquals("the shared dictionary still works", listOf("пособие", "Битуах Леуми"), terms("קצבה מביטוח לאומי"))
     }
 
     @Test fun aFileThatIsOpenedIsACase() {
@@ -45,6 +45,37 @@ class OfficeWordsTest {
         assertFalse(NotHebrew.judge("כמה זמן אתה בישראל?", 1.0, -1.692))
         assertTrue("a long one the recognizer is not sure of", NotHebrew.judge("עכשיו אולי זה מודל הוא בום", 1.0, -2.0))
         assertTrue("words that do not exist", NotHebrew.judge("פצליץ' נקבידה קט", .3, -1.2))
+    }
+
+    /** Words of offices, health funds, landlords and deliveries that the translator got wrong inside whole sentences (checked by topic, 23.12). */
+    @Test fun wordsByTopic() {
+        for ((he, ru) in listOf(
+            "התיק עבר להוצאה לפועל" to "служба взыскания долгов", "דיברתי עם רופא ילדים" to "педиатр", "צריך תרגום נוטריוני" to "нотариальный перевод",
+            "יש עיקול על החשבון שלך" to "арест имущества", "צריך לעשות סי טי" to "КТ", "חתמתם על הסכם ממון?" to "брачный договор",
+            "החבילה בנקודת איסוף" to "пункт выдачи", "השליח בדרך אליך" to "курьер", "תיסע למיון" to "в приёмный покой",
+            "הפוליסה הסתיימה" to "страховой полис", "כמה עולה הצהרון?" to "продлёнка", "הבקשה בטיפול" to "заявка в обработке",
+        )) assertEquals(he, listOf(ru), terms(he))
+    }
+
+    @Test fun theSameWordsInAnotherMeaning() {
+        for (t in listOf("הוא שליח של חב\"ד בתאילנד", "מיון ראשוני של מועמדים", "הוא גרר את השולחן", "אני בחוג למתמטיקה באוניברסיטה",
+            "אולפן החדשות", "הוצאה לפועל של התוכנית")) assertEquals(t, emptyList<String>(), terms(t))
+        assertEquals("implementation of התוכנית", Terms.mark("הוצאה לפועל של התוכנית").first)
+    }
+
+    /** The mark of the one term in [he] put into the Russian [ru] in place of «#». */
+    private fun said(he: String, ru: String) = Terms.unmark(ru.replace("#", Terms.markOf(0)), Terms.mark("זה $he").second)
+
+    @Test fun theCaseAVerbAsksFor() {
+        assertEquals("Нужно принести декларацию о капитале.", said("הצהרת הון", "Нужно принести #."))
+        assertEquals("Я отправил вам справку о несудимости.", said("תעודת יושר", "Я отправил вам #."))
+        assertEquals("Принесите доверенность.", said("ייפוי כוח", "Принесите #."))
+        assertEquals("У него нет завещания.", said("צוואה", "У него нет #."))
+        assertEquals("Какой номер страхового полиса?", said("פוליסה", "Какой номер #?"))
+        assertEquals("Это должна быть декларация о капитале.", said("הצהרת הון", "Это должна быть #."))
+        assertEquals("Пусть педиатр посмотрит.", said("רופא ילדים", "Пусть # посмотрит."))
+        assertEquals("Письмо об аресте имущества.", said("עיקול", "Письмо о #."))
+        assertEquals("Вопрос о пособии.", said("קצבה", "Вопрос о #."))
     }
 
     /** Five cases after the nominative, or none: a row with a missing one would put a wrong form after a preposition. */

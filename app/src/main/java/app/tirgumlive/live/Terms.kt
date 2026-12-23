@@ -132,6 +132,8 @@ object Terms {
     private fun says(text: String, term: String) =
         Regex("(?iu)(?<![\\p{L}\\p{N}])" + Regex.escape(term) + "(?![\\p{L}\\p{N}])").containsMatchIn(text)
 
+    private val O_ALONE = Regex("(?<!\\p{L})([оО]) $")
+
     /** The translation with each mark as its Russian; null when a mark is missing or doubled. */
     fun unmark(out: String, ru: List<String>): String? {
         var s = out
@@ -145,7 +147,10 @@ object Terms {
             }
             val at = m.find(s)!!.range
             // «в 9301 году»: a mark after «в» is read as a year, a term never is one
-            s = s.substring(0, at.first) + SharedTerms.resolve(r, s.substring(0, at.first)) + s.substring(at.last + 1).let { it.drop(yearAfter(it)) }
+            val word = SharedTerms.resolve(r, s.substring(0, at.first))
+            // «письмо о аресте»: before a vowel «о» is «об»
+            val before = s.substring(0, at.first).let { if (word.first() in "аиоуэАИОУЭ") it.replace(O_ALONE, "$1б ") else it }
+            s = before + word + s.substring(at.last + 1).let { it.drop(yearAfter(it)) }
         }
         return s
     }
