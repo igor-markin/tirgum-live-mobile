@@ -66,7 +66,7 @@ class LanguageTest {
         fun blank() = AppState().apply { macMode = false; history += talk }
         val states = listOf(
             blank(),
-            blank().apply { micAllowed = true; callAccess = CallAccessUi.OFF; phoneReady = true; exactRam = true },
+            blank().apply { micAllowed = true; callAccess = CallAccessUi.OFF; phoneReady = true; exactRam = true; callSoundLost = true },
             blank().apply { micAllowed = true; callAccess = CallAccessUi.READY; overlayAllowed = true; callLogAllowed = true; notificationsAllowed = true
                 phoneReady = true; exactReady = true; exactRam = true; phoneMode = "exact" },
             blank().apply { session = SessionUi("mic", tr(R.string.microphone), 0L); cards += CardUi(1, listOf("שלום"), 1, "Hi") },

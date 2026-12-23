@@ -425,7 +425,7 @@
     <string name="guide3_type">A notification from Tirgum comes at the top: tap «Enter code» and type the digits.</string>
     <string name="guide3_stay">Do not come back to Tirgum while the digits are on the screen: their window would close.</string>
     <string name="guide3_again_title">Turn the call sound on again</string>
-    <string name="guide3_again_text">The phone switches it off when it restarts. No code is needed this time.</string>
+    <string name="guide3_again_text">It goes off when the phone restarts, and sometimes after an update of Tirgum. No code is needed this time.</string>
     <string name="guide3_again_wait">Tap nothing else: Tirgum connects by itself in a few seconds.</string>
     <string name="guide_open_wireless">Open settings</string>
     <string name="guide4_title">Type the code into the notification</string>
@@ -442,6 +442,8 @@
     <string name="pair_other">The phone did not take the code: %1$s. Open the window with the code again.</string>
     <string name="pair_wait_again">Waiting for Wireless debugging</string>
     <string name="pair_wait_on">Switch it on: Tirgum connects by itself, with no code</string>
+    <string name="no_call_sound">Call sound is off: Tirgum does not hear the other side, and calls are not translated.</string>
+    <string name="no_call_sound_fix">Turn it on</string>
     <string name="off_title">The call sound is off</string>
     <string name="off_text">Tap to turn it on: one switch, no code</string>
     <string name="guide2_say">Come back to Tirgum and tap «They are on, next».</string>

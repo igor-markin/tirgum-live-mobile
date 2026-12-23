@@ -27,7 +27,7 @@ class ShellProvider : ContentProvider() {
         val binder = extras.getBinder(KEY_BINDER) ?: return null
         val token = extras.getString(KEY_TOKEN) ?: return null
         if (!ShellLink.accept(ctx, binder, token, extras.getInt(KEY_VERSION))) return null
-        return Bundle().apply { putBinder(KEY_BINDER, ShellLink.appToken) }
+        return Bundle().apply { putBinder(KEY_BINDER, ShellLink.appToken); putInt(KEY_PID, Process.myPid()) }
     }
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor? = null
@@ -42,5 +42,6 @@ class ShellProvider : ContentProvider() {
         const val KEY_BINDER = "binder"
         const val KEY_TOKEN = "token"
         const val KEY_VERSION = "version"
+        const val KEY_PID = "pid"
     }
 }
