@@ -37,6 +37,12 @@ object NotHebrew {
     const val MIN_WORDS = 3
     const val BELOW = -0.45
 
+    /**
+     * A short phrase of real words only is shown, with its doubt mark: on 23.12 «כמה זמן אתה בישראל?», heard right, was hidden. On the same
+     * recordings: 210 of 216 pieces of Russian still found (214 before).
+     */
+    const val MIN_REAL_WORDS = 5
+
     fun judge(text: String, hebrew: Double, logProb: Double): Boolean =
-        text.split(' ').count { it.isNotBlank() } >= MIN_WORDS && hebrew + logProb < BELOW
+        text.split(' ').count { it.isNotBlank() } >= (if (hebrew >= 1.0) MIN_REAL_WORDS else MIN_WORDS) && hebrew + logProb < BELOW
 }
