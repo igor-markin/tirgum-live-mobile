@@ -88,6 +88,10 @@ object MenuWords {
         Regex(WORD_START + "(?:אנא|אנה|ענה),? ה?קישוטי שעה(?![\\p{L}])") to "אנא הקישו תשע",
         // a call, 22.12: «לשירות בשפה העברית, אנא תשוחת» («for service in Hebrew, please press 1»); no such word
         Regex(WORD_START + "(?:אנא|אנה|ענה),? תשוחת(?![\\p{L}])") to "אנא הקישו אחת",
+        // a call, 23.12: «בשירות בשפה העברית, אנא קישור.» («please, a link»): the number was not heard, so none is written
+        Regex(WORD_START + "אנא,? קישור(?=[.,]?$)") to "אנא הקישו",
+        // the same call: «ללא צורך דם טענה לנציג» («blood»), without waiting for a clerk
+        Regex(WORD_START + "צורך דם טענה לנציג") to "צורך בהמתנה לנציג",
         Regex(WORD_START + "(נא|אנא),? להקישנית(?![\\p{L}])") to "$1 להקיש שנית",
         Regex(WORD_START + "(נא|אנא),? להקי(?= שנית(?![\\p{L}]))") to "$1 להקיש",
         Regex(WORD_START + "ענק אישור" + BUTTON_AHEAD) to "אנא הקישו",

@@ -21,6 +21,33 @@ class RuVoiceTest {
         assertEquals(AudioAttributes.USAGE_MEDIA, RuVoice.attributes(false).usage)
     }
 
+    private val google = listOf("ru-RU-language", "ru-ru-x-dfc-local", "ru-ru-x-ruc-local", "ru-ru-x-rud-local", "ru-ru-x-star02-local", "ru-ru-x-star05-local", "ru-ru-x-star16-local")
+
+    /** 23.12: the last voice of the list, a woman's, read a man. */
+    @Test fun aManIsReadByAVoiceMeasuredToBeAMans() {
+        val known = mapOf("ru-ru-x-star02-local" to "f", "ru-ru-x-star05-local" to "f", "ru-ru-x-rud-local" to "m", "ru-ru-x-star16-local" to "f")
+        assertEquals("ru-ru-x-rud-local", RuVoice.pick(google, "m") { known[it] })
+        assertEquals("ru-ru-x-star02-local", RuVoice.pick(google, "f") { known[it] })
+        assertEquals("the likeliest while nothing is measured", "ru-ru-x-star05-local", RuVoice.pick(google, "m") { null })
+        assertEquals("one voice is better than none", "x", RuVoice.pick(listOf("x"), "m") { "f" })
+        assertNull(RuVoice.pick(emptyList(), "m") { null })
+    }
+
+    @Test fun thePitchOfASpokenFile() {
+        fun wav(hz: Int, rate: Int = 24000): ByteArray {
+            val n = rate * 2
+            val b = java.nio.ByteBuffer.allocate(44 + 2 * n).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            b.put("RIFF".toByteArray()).putInt(36 + 2 * n).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16)
+            b.put("data".toByteArray()).putInt(2 * n)
+            for (i in 0 until n) b.putShort((8000 * Math.sin(2 * Math.PI * hz * i / rate)).toInt().toShort())
+            return b.array()
+        }
+        val pitch = app.tirgumlive.live.VoicePitch
+        assertEquals("m", pitch.gender(pitch.hz(RuVoice.wav16k(wav(110)))))
+        assertEquals("f", pitch.gender(pitch.hz(RuVoice.wav16k(wav(210)))))
+        assertEquals(0, RuVoice.wav16k(ByteArray(50)).size)
+    }
+
     @Test fun theVoiceStopsWhenTheCallEnds() {
         assertEquals(true, RuVoice.inCall(android.media.AudioManager.MODE_IN_CALL))
         assertEquals(true, RuVoice.inCall(android.media.AudioManager.MODE_IN_COMMUNICATION))

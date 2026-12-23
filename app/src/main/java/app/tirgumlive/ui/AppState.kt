@@ -214,6 +214,8 @@ interface AppActions {
     fun deleteExact() {}
     /** The phone's Russian voices without network (the settings' choice). */
     fun ruVoices(): List<String> = emptyList()
+    /** The voice that reads for "f" or "m" now. */
+    fun ruVoice(gender: String): String? = null
     /** ▶: a sample in the voice for "f" or "m". */
     fun hearVoice(gender: String) {}
     fun setKnob(name: String, value: String): Boolean = true
