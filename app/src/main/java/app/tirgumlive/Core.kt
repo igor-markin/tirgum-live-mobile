@@ -50,6 +50,9 @@ class Core(private val app: Application) : AppActions {
     /** The control panel's switches, saved by 0.9.x under the activity's own preferences. */
     private val knobs = app.getSharedPreferences("MainActivity", Context.MODE_PRIVATE)
     private val audio = app.getSystemService(AudioManager::class.java)
+    // up here: the first [readPrefs], in init below, already needs them (0.60.1 fell at its start)
+    private val roomy by lazy { ActivityManager.MemoryInfo().also { app.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.totalMem >= ROOMY }
+    private val levels = CallLevels.of(app)
     /** The translator of the phone mode, as downloaded (0.55.0). */
     private val models = ModelStore(app)
     @Volatile private var stopDownload = false
@@ -232,8 +235,6 @@ class Core(private val app: Application) : AppActions {
         } else if (PhoneModels.isLoaded && now - neededAt > IDLE_MS) thread(name = "phone-unload") { PhoneModels.unload { !MacLink.needsModels } }
     }
 
-    private val roomy by lazy { ActivityManager.MemoryInfo().also { app.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.totalMem >= ROOMY }
-
     private fun everySecond() {
         if (activityVisible) refreshPhone()
         keepModels()
@@ -413,7 +414,6 @@ class Core(private val app: Application) : AppActions {
     private fun levelCall(on: Boolean = state.speakRu && session?.kind == "call") {
         runCatching { levels.set(on) }.onFailure { Trace.error("call_levels", it) }
     }
-    private val levels = CallLevels.of(app)
     /** The Mac reads only while its voice is wanted: it takes the Mac's processor and 0.7 GB of its memory. */
     private fun askMacVoice() = MacLink.setBlueVoice(state.speakRu && state.voiceEngine == "blue")
 
