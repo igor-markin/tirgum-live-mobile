@@ -113,4 +113,20 @@ class OfficeWordsTest {
         assertTrue(rows.drop(1).all { r -> r[8].isEmpty() || r[8].split('|').let { f -> f.size == 5 && f.none(String::isBlank) } })
         assertEquals(rows.size, rows.map { it[0] }.distinct().size)
     }
+
+    /** Words of the hi-tech trade and of places, a call of 23.12. */
+    @Test fun techTradeAndPlaces() {
+        for ((heard, said) in listOf(
+            "רגע, שנייה, אני פותחת" to "רגע, שנייה אחת, אני פותחת",
+            "חברת מדיקל, מפתח C++." to "חברת מדיקל, מתכנת C++.",
+            "יש לי מפתח AS400, נפתח" to "יש לי מתכנת AS400, נפתח",
+            "מפתח סאפ." to "מתכנת SAP.",
+            "מהנדס פיתוח של דייב-אופס." to "מהנדס פיתוח של דבאופס.",
+            "יש עוד אחד בקריאת הכרמל" to "יש עוד אחד בטירת הכרמל",
+            "מודיעין קרוב לך או שלא?" to "העיר מודיעין קרובה לך או שלא?",
+            "אחלה." to "מצוין.", "נכון" to "נכון.",
+        )) assertEquals(said, LiveText.heardFix(heard))
+        for (he in listOf("פעם שנייה, אני אומר", "רגע שנייה פעם", "איבדתי את המפתח של הבית", "צריך מפתח API", "המודיעין של הצבא", "קריאת ספר", "אחלה יום", "זה נכון"))
+            assertEquals(he, LiveText.heardFix(he))
+    }
 }

@@ -62,6 +62,12 @@ class PhoneModeTest {
         assertFalse("too short", NotHebrew.judge("א ב", .0, -2.0))
     }
 
+    @Test fun oneBadlyHeardPhraseAfterHebrewIsShown() {
+        assertTrue(NotHebrew.judge("א ב ג ד", .75, -1.5))
+        assertFalse(NotHebrew.judge("א ב ג ד", .75, -1.5, afterHebrew = true))
+        assertTrue("nothing real in it", NotHebrew.judge("א ב ג ד", .2, -1.5, afterHebrew = true))
+    }
+
     /** Gives the Hebrew back: the tests look at where cards are cut. */
     private class Echo : RawModel {
         var calls = 0
