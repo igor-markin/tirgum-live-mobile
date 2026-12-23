@@ -360,8 +360,7 @@ private fun TranslationBlock(state: AppState, actions: AppActions) {
     if (voices.isEmpty()) T(tr(R.string.voice_none),
         13.sp, LocalPalette.current.muted, line = 18.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
     else for ((g, title) in listOf("f" to tr(R.string.voice_f), "m" to tr(R.string.voice_m))) {
-        val now = if (g == "f") state.voiceF else state.voiceM
-        val shown = now.takeIf { it in voices } ?: if (g == "m") voices.last() else voices.first()
+        val shown = remember(state.tick, state.voiceF, state.voiceM) { actions.ruVoice(g) }?.takeIf { it in voices } ?: voices.first()
         ChoiceRow(title, null, shown, voices.mapIndexed { i, v -> v to tr(R.string.voice_n, i + 1) }) { actions.setPref("voice_$g", it) }
         SettingRow(tr(R.string.voice_hear), title, onClick = { actions.hearVoice(g) }) {
             Ico(Icons.Play, LocalPalette.current.muted, 20.dp)

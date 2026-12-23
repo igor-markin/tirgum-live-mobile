@@ -56,7 +56,7 @@ class Core(private val app: Application) : AppActions {
     private val nets = Nets(app)
     private val packs = PackDownload(models, nets::unmetered, nets::any, { models.folder.usableSpace }, { stopDownload })
     val calls = CallAudio(app)
-    private val ruVoice = RuVoice(app).also { v -> v.start { main.post { state.tick++ } } }
+    private val ruVoice: RuVoice = RuVoice(app).also { v -> v.start { main.post { state.tick++; if (session?.kind == "call") v.warm(voiceNow()) } } }
     /** The voice from the Mac, in a call too since 0.54.0. */
     private val macVoice = MacVoice(app)
     /**
@@ -109,7 +109,7 @@ class Core(private val app: Application) : AppActions {
         readPrefs()
         state.history.addAll(history.all())
         refreshSounds()
-        CallWatch.onSpeaker = { on -> MacLink.switched(); main.post { if (state.speakerOn != on) { state.speakerOn = on; changed() } } }
+        CallWatch.onSpeaker = { on -> MacLink.switched(); main.post { if (state.speakerOn != on) { state.speakerOn = on; changed() }; levelCall() } }
         CallWatch.onMuted = { m -> main.post { if (state.micOff != m) { state.micOff = m; changed() } } }
         refreshAll()
         main.postDelayed(object : Runnable {
@@ -220,16 +220,19 @@ class Core(private val app: Application) : AppActions {
 
     /**
      * The recognizer and the translator stay in memory while they may be needed at once: the app in front, a session,
-     * a call. [IDLE_MS] after that they go; loading them again begins when the phone rings or the app opens.
+     * a call. A phone with [ROOMY] memory keeps them always (0.4 GB): loading takes 3–4 s, and on 23.12 a call's first words waited for it.
+     * On a smaller one they go [IDLE_MS] after that; loading them again begins when the phone rings or the app opens.
      */
     private fun keepModels() {
         if (state.place != "phone" || !state.phoneReady) return
         val now = android.os.SystemClock.elapsedRealtime()
-        if (activityVisible || MacLink.phoneSession || CallWatch.ringing || inCall(audio.mode)) {
+        if (roomy || activityVisible || MacLink.phoneSession || CallWatch.ringing || inCall(audio.mode)) {
             neededAt = now
             if (!PhoneModels.isLoaded && !loading) { loading = true; thread(name = "phone-models") { PhoneModels.get(app); loading = false } }
         } else if (PhoneModels.isLoaded && now - neededAt > IDLE_MS) thread(name = "phone-unload") { PhoneModels.unload { !MacLink.needsModels } }
     }
+
+    private val roomy by lazy { ActivityManager.MemoryInfo().also { app.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.totalMem >= ROOMY }
 
     private fun everySecond() {
         if (activityVisible) refreshPhone()
@@ -237,6 +240,7 @@ class Core(private val app: Application) : AppActions {
         refreshCallAccess()
         tellCallSoundOff()
         callsChanged()
+        levelCall()
         state.overlayAllowed = Settings.canDrawOverlays(app)
         session?.let {
             state.elapsed = (System.currentTimeMillis() - it.startMs) / 1000
@@ -399,9 +403,17 @@ class Core(private val app: Application) : AppActions {
     /** The Russian voice on or off, for this session. */
     private fun speak(on: Boolean) {
         state.speakRu = on
+        if (on) ruVoice.warm(voiceNow(), again = true)
+        levelCall()
         if (!on) { ruVoice.stop(); macVoice.stop(); forgetMacVoice() }
         askMacVoice()
     }
+    private fun voiceNow(): String? = ruVoice.voiceFor(MacLink.gender, state.voiceF, state.voiceM)
+    /** While the voice reads a call, the other side is quiet and the voice loud; else the levels are as they were. */
+    private fun levelCall(on: Boolean = state.speakRu && session?.kind == "call") {
+        runCatching { levels.set(on) }.onFailure { Trace.error("call_levels", it) }
+    }
+    private val levels = CallLevels.of(app)
     /** The Mac reads only while its voice is wanted: it takes the Mac's processor and 0.7 GB of its memory. */
     private fun askMacVoice() = MacLink.setBlueVoice(state.speakRu && state.voiceEngine == "blue")
 
@@ -490,10 +502,11 @@ class Core(private val app: Application) : AppActions {
     override fun speakerToggle() {
         val on = !state.speakerOn
         MacLink.aside {
+            levelCall(false)      // given back on the output they were changed on
             val ok = runCatching { CallWatch.setSpeaker(on) }.onFailure { Trace.error("speaker_toggle", it) }.getOrDefault(false)
             Trace.event("speaker_toggle", "on" to on, "ok" to ok)
             // the button changes when Telecom says the sound has moved ([CallWatch.onSpeaker])
-            if (!ok) { MacLink.switched(); state.note = tr(R.string.speaker_no); changed() }
+            if (!ok) { MacLink.switched(); levelCall(); state.note = tr(R.string.speaker_no); changed() }
         }
     }
 
@@ -632,6 +645,7 @@ class Core(private val app: Application) : AppActions {
         ruVoice.reset(); macVoice.reset(); forgetMacVoice()
         // every session begins without the voice, whatever the last one had
         speak(false)
+        if (kind == "call") ruVoice.warm(voiceNow(), again = true)
         if (state.record) record(s)
         MacLink.start(app, if (kind == "call") MacLink.Source.CALL else MacLink.Source.MIC, macSink(s), recorder)
         exactMode()
@@ -711,6 +725,8 @@ class Core(private val app: Application) : AppActions {
             val card = CardUi(line.id, words, words.size, line.ru, open = false,
                 at = if (old >= 0) state.cards[old].at else at.coerceAtLeast(0.0), side = side, final = true, doubt = line.doubt)
             if (old >= 0) state.cards[old] = card else addCard(card)
+            // the voice changes with who is heard: loaded before it is asked for
+            if (s.kind == "call") ruVoice.warm(voiceNow())
             // the other side's final translation, read to me when «Озвучка» is on
             if (state.speakRu && s.kind == "call" && macReads && !macVoiceLost) awaitVoice(s, line)
             else if (state.speakRu && s.kind == "call")
@@ -811,6 +827,7 @@ class Core(private val app: Application) : AppActions {
     }
 
     override fun ruVoices(): List<String> = ruVoice.choices()
+    override fun ruVoice(gender: String): String? = ruVoice.voiceFor(gender, state.voiceF, state.voiceM)
 
     override fun hearVoice(gender: String) = ruVoice.hear(ruVoice.voiceFor(gender, state.voiceF, state.voiceM))
 
@@ -833,7 +850,7 @@ class Core(private val app: Application) : AppActions {
         session = null
         SessionStats.end()
         main.removeCallbacks(exactCheck); state.exactDropped = false
-        ruVoice.stop(); macVoice.stop()
+        ruVoice.stop(); macVoice.stop(); levelCall(false)
         state.lastCall = if (s.kind == "call") s.id else null
         state.lastTitle = state.session?.title ?: tr(R.string.call)
         state.session = null
@@ -912,11 +929,12 @@ class Core(private val app: Application) : AppActions {
     }
 
     override fun hangUp() {
+        levelCall(false)
         val ok = runCatching { CallWatch.hangUp() }.onFailure { Trace.error("hang_up", it) }.getOrDefault(false)
         Trace.event("hang_up", "ok" to ok, "watch_bound" to CallWatch.bound, "audio_mode" to audio.mode)
         // no call left to end, only our session (the call ended already): end the session, no error
         if (!ok && session?.kind == "call" && !CallWatch.live) { stopSession(); return }
-        if (!ok) { state.note = tr(R.string.hang_up_failed); changed() }
+        if (!ok) { levelCall(); state.note = tr(R.string.hang_up_failed); changed() }
     }
 
     override fun press(digit: Char, fromApp: Boolean) {
@@ -1111,6 +1129,8 @@ class Core(private val app: Application) : AppActions {
         /** After so many phrases in a row without the Mac's voice the phone's voice reads the rest of the call. */
         const val MAC_VOICE_MISSES = 2
         const val IDLE_MS = 5 * 60_000L
+        /** Phones sold as 12 GB and more. */
+        const val ROOMY = 10_000_000_000L
         /** How long the history waits for the last phrase of a session that has ended (over [PhoneEngine.FINISH_MS]). */
         const val REST_MS = 4000L
         fun clock(seconds: Double): String {
