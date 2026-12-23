@@ -60,6 +60,7 @@ object MenuWords {
     private val FOR = mapOf(
         "בשירות" to ("לשירות" to "בשפה"), "ושירות" to ("לשירות" to "בשפה"),
         "כפעולות" to ("לפעולות" to "עצמאיות"),
+        "בפעולות" to ("לפעולות" to "עצמאיות"),
     )
     private val JOINED = Regex("(\\S+?)-(\\S+)")
     private val TWO_DIGITS = Regex("[0-9]{1,2}")
