@@ -184,7 +184,13 @@ class Core(private val app: Application) : AppActions {
      * by itself. Once; the user may swipe it away.
      */
     private fun tellCallSoundOff() {
-        val off = ShellLink.needsUser(app) && state.pairing == Pairing.IDLE
+        soundLoss.look(calls.state(), ShellLink.needsUser(app))
+        val off = soundLoss.lost
+        state.callSoundLost = off
+        if (soundLoss.guide(activityVisible && session == null && state.lastCall == null && state.pairing == Pairing.IDLE && !inCall(audio.mode))) {
+            Trace.event("call_access", "guide" to "opened by itself")
+            state.route = "pair"
+        }
         if (off == toldOff) return
         toldOff = off
         val nm = app.getSystemService(android.app.NotificationManager::class.java)
@@ -196,6 +202,7 @@ class Core(private val app: Application) : AppActions {
         Trace.event("call_access", "told_off" to true)
     }
     private var toldOff = false
+    private val soundLoss = SoundLoss()
     private val OFF_ID = 7302
 
     private fun refreshCallAccess() {

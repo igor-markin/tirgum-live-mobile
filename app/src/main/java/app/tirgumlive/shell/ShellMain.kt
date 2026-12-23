@@ -70,6 +70,19 @@ object ShellMain {
         return if (code == 0) "ok" else "sh: $code $out"
     }
 
+    private const val CHECK_S = 3L
+    /** The process that took the binder last; 0: it did not say. */
+    @Volatile private var appPid = 0
+
+    /** Whether process [pid] is still [pkg]'s (its number may have gone to another); true when that is not known. */
+    internal fun isRunning(pid: Int, pkg: String, proc: java.io.File = java.io.File("/proc")): Boolean {
+        if (pid <= 0) return true
+        val dir = java.io.File(proc, "$pid")
+        if (!dir.exists()) return false
+        val name = runCatching { java.io.File(dir, "cmdline").readText() }.getOrNull()?.substringBefore('\u0000')?.trim()
+        return name.isNullOrEmpty() || name == pkg || name.startsWith("$pkg:")
+    }
+
     /** Hands the binder to the app, waits for the app's process to die, hands it again. */
     private fun deliverForever(service: Binder, token: String, version: Int, pkg: String) {
         var failures = 0
@@ -90,7 +103,9 @@ object ShellMain {
             val dead = java.util.concurrent.CountDownLatch(1)
             val recipient = IBinder.DeathRecipient { dead.countDown() }
             if (runCatching { app.linkToDeath(recipient, 0) }.isFailure) continue
-            dead.await()
+            // The notice of its death may never come: on 23.12 this thread waited for one for two hours, and an updated app was left
+            // without the call sound. /proc is asked, not the app: a call would wake a frozen app.
+            while (!dead.await(CHECK_S, java.util.concurrent.TimeUnit.SECONDS) && app.isBinderAlive && isRunning(appPid, pkg)) Unit
             Log.i(TAG, "the app's process died: hand the binder to the next one")
             Thread.sleep(1_000)
         }
@@ -121,6 +136,7 @@ object ShellMain {
             }
             val source = AttributionSource.Builder(Process.myUid()).setPackageName("com.android.shell").build()
             val reply = call.invoke(provider, source, authority, ShellProvider.METHOD, null, extras) as Bundle?
+            appPid = reply?.getInt(ShellProvider.KEY_PID) ?: 0
             return reply?.getBinder(ShellProvider.KEY_BINDER)
         } finally {
             runCatching {

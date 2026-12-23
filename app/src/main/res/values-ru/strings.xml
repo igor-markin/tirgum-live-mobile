@@ -425,7 +425,7 @@
     <string name="guide3_type">Сверху придёт уведомление Тиргума: нажми «Ввести код» и набери эти цифры.</string>
     <string name="guide3_stay">Не возвращайся в Тиргум, пока на экране цифры: окно с ними закроется.</string>
     <string name="guide3_again_title">Включи звук звонка снова</string>
-    <string name="guide3_again_text">Телефон выключает его при перезагрузке. Код в этот раз не нужен.</string>
+    <string name="guide3_again_text">Он выключается при перезагрузке телефона, а иногда и после обновления Тиргума. Код в этот раз не нужен.</string>
     <string name="guide3_again_wait">Больше ничего не нажимай: Тиргум подключится сам за несколько секунд.</string>
     <string name="guide_open_wireless">Открыть настройки</string>
     <string name="guide4_title">Введи код в уведомлении</string>
@@ -442,6 +442,8 @@
     <string name="pair_other">Телефон не принял код: %1$s. Открой окно с кодом ещё раз.</string>
     <string name="pair_wait_again">Жду отладку по Wi‑Fi</string>
     <string name="pair_wait_on">Включи её: Тиргум подключится сам, без кода</string>
+    <string name="no_call_sound">Звук звонка выключен: Тиргум не слышит собеседника и не переводит звонки.</string>
+    <string name="no_call_sound_fix">Включить</string>
     <string name="off_title">Звук звонка выключен</string>
     <string name="off_text">Нажми, чтобы включить: нужна одна кнопка, без кода</string>
     <string name="guide2_say">Вернись в Тиргум и нажми «Уже включён, дальше».</string>

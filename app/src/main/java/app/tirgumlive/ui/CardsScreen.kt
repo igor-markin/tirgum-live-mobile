@@ -83,6 +83,7 @@ fun CardsScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
         }
         if (state.session?.kind == "call") Btn(stringResource(R.string.cards_call_open), Modifier.fillMaxWidth().padding(top = 8.dp),
             icon = Icons.Ears, minHeight = 52.dp) { go("live") }
+        else if (state.callSoundLost) NoCallSound(Modifier.padding(top = 8.dp), go)
     }, bottom = {
         state.note?.let { Notice(it, Modifier.padding(bottom = 8.dp)) }
         Buttons(state, actions, s, go)
@@ -91,6 +92,13 @@ fun CardsScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
         if (state.session?.kind != "call" && (state.cards.isNotEmpty() || MacLink.partial.isNotBlank()) && state.lastCall == null) Phrases(state, live = s != null, bars = bars)
         else Box(Modifier.padding(bars)) { Empty(state, go) }
     }
+}
+
+/** ⚠ The call sound is off: calls are not translated, and one button leads to the step that is missing ([CallGuideScreen]). */
+@Composable
+fun NoCallSound(modifier: Modifier = Modifier, go: (String) -> Unit) = Notice(stringResource(R.string.no_call_sound),
+    modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+    Btn(stringResource(R.string.no_call_sound_fix), Modifier.fillMaxWidth(), minHeight = 48.dp) { go("pair") }
 }
 
 /** «● Слушаю · на телефоне · без интернета»: a sign and words, read as one line. */

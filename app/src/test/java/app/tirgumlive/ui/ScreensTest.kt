@@ -648,6 +648,23 @@ class ScreensTest {
     @Test fun guide2() { guide("guide-2", 2) { developerOn = false }; rule.onNodeWithText("Не хочу включать").performClick(); rule.onNodeWithText("через микрофон", substring = true).assertExists() }
     @Test fun guide3() = guide("guide-3", 3) { pairing = Pairing.SEARCHING }
     @Test fun guide3Again() { guide("guide-3-again", 3) { callAccess = CallAccessUi.OFF }; rule.onNodeWithText("Код в этот раз не нужен", substring = true).assertExists() }
+    /** 23.12: the call's screen promised a translation while the app had no sound of the call. */
+    @Test fun callWithoutItsSound() {
+        val s = inCall().apply { macMode = false; cards.clear(); wifiOn = true; developerOn = true; callAccess = CallAccessUi.OFF; callSoundLost = true }
+        shot("live-no-sound", s, "live")
+        rule.onNodeWithText("Перевод появится", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Включить").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Шаг 3 из 5").assertExists()
+    }
+    @Test fun homeWithoutTheCallSound() {
+        val s = ready().apply { phoneReady = true; wifiOn = true; developerOn = true; callAccess = CallAccessUi.OFF; callSoundLost = true }
+        shot("home-no-sound", s, "home")
+        rule.onNodeWithText("Звук звонка выключен", substring = true).assertExists()
+        s.callSoundLost = false; s.callAccess = CallAccessUi.READY; rule.waitForIdle()
+        rule.onNodeWithText("Звук звонка выключен", substring = true).assertDoesNotExist()
+        s.callAccess = CallAccessUi.OFF; s.route = "pair"; rule.waitForIdle()          // as Core opens it by itself
+        rule.onNodeWithText("Включи звук звонка снова").assertExists()
+    }
     @Test fun guide4() = guide("guide-4", 4) { pairing = Pairing.ASK }
     @Test fun guide5Wait() = guide("guide-5-wait", 5) { pairing = Pairing.CHECKING }
     @Test fun guide5Failed() { guide("guide-5-failed", 5) { pairing = Pairing.FAILED; pairingError = "Окно с кодом закрылось. Открой его снова." }; rule.onNodeWithText("Попробовать ещё раз").assertExists() }

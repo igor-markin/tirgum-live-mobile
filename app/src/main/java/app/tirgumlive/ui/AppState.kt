@@ -68,6 +68,8 @@ class AppState {
     // readiness
     var micAllowed by mutableStateOf(false)
     var callAccess by mutableStateOf(CallAccessUi.NOT_PAIRED)
+    /** Paired once, and now only the user can bring the call sound back ([app.tirgumlive.SoundLoss]). */
+    var callSoundLost by mutableStateOf(false)
     /** Why the last start of the call-audio process failed, empty when it did not. */
     var callAccessError by mutableStateOf("")
     /** What the guide to the call sound reads off the phone ([guideStep]). */
