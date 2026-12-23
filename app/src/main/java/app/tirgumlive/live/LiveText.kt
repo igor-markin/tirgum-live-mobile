@@ -97,10 +97,8 @@ object LiveText {
      * a phone menu). Only within the first [GREETING_AT] words and when the word before has no mark.
      */
     /**
-     * The recognizer's known slips in names, fixed for the translator, word for word (the count of words stays):
-     * «מכבי פעם» for «מכבי פארם» (measured on a Pixel); «מכבי בן» before the greeting and «מכבי דנד» for «מכבי דנט»
-     * («Маккаби Бен-Шалом»), «מכבי בידנט» («Маккаби Бидентан»). A clinic's menu, measured
-     * on a Pixel: «וביטול תואר» for «וביטול תור», «בתורין» for «בתורים», «לניתוף שיחות» for «לניתוב שיחות».
+     * The recognizer's known slips, fixed for the translator only; the shown Hebrew stays as heard. A real word is replaced
+     * only next to the words it is said with in that place.
      */
     private val HEARD_AS = listOf(
         Regex("(?<=(?:^|\\s)למוקד )(?:הניידה|הנידע)(?!\\p{L})") to "המידע",
@@ -117,6 +115,21 @@ object LiveText {
         // an office, 23.12: «מוריד חשבון» («загрузитель аккаунта»), an accountant; «רק כתבת ילדים» («детские репортёры»), the child allowance
         Regex("(?<=(?:^|\\s))מוריד חשבון(?!\\p{L})") to "רואה חשבון",
         Regex("(?<=(?:^|\\s)רק )כתבת ילדים(?!\\p{L})") to "קצבת ילדים",
+        // 16 hours of saved recordings against a larger recognizer (23.12): the slips that came back in several calls. None of
+        // these patterns is in 213,083 correct Hebrew sentences (Tatoeba)
+        Regex("(?<!\\p{L})לניתוף(?!\\p{L})") to "לניתוב",
+        Regex("(?<!\\p{L})(ב?המתנה) של נציג(?!\\p{L})") to "$1 לנציג",
+        Regex("(?<!\\p{L})[למ]מעבר נציג(?!\\p{L})") to "למעבר לנציג",
+        Regex("(?<!\\p{L})(ו?ביטול(?: מועד)?) תואר(?!\\p{L})") to "$1 תור",
+        Regex("(?<!\\p{L})צ[פב]ייה ב[תט]ורי[ןם](?!\\p{L})") to "צפייה בתורים",
+        Regex("(?<!\\p{L})לחזרה לתסריט(?!\\p{L})") to "לחזרה לתפריט",
+        Regex("(?<!\\p{L})מכדי(?= שירותי בריאות(?!\\p{L}))") to "מכבי",
+        Regex("(?<!\\p{L})([ולב]?מכבי) דנ[דץ](?!\\p{L})") to "$1 דנט",
+        Regex("(?<!\\p{L})(ה?קוד) עימות(?!\\p{L})") to "$1 אימות",
+        Regex("(?<!\\p{L})לאמור(?= בית ה?השקעות(?!\\p{L}))") to "למור",
+        Regex("(?<!\\p{L})שנייה(?= למרפאה(?!\\p{L}))") to "פנייה",
+        Regex("(?<!\\p{L})בהצטרפות(?= למכבי,? לביטוחים(?!\\p{L}))") to "להצטרפות",
+        Regex("(?<!\\p{L})מונטורים(?=,? פריסת(?!\\p{L}))") to "זימון תורים",
     )
 
     fun heardFix(text: String): String = HEARD_AS.fold(text) { t, (re, to) -> re.replace(t, to) }
