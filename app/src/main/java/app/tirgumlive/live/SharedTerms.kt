@@ -88,6 +88,8 @@ object SharedTerms {
         if (entry.isEmpty() || entry[0] != PLACE) return entry
         val he = entry.substring(2)
         val t = index?.termFor(he, "speech") ?: return he
+        // «у меня неправильный заказ»: what somebody has is named, the shared rule takes «меня» for a title in the genitive
+        if (HAS.containsMatchIn(before)) return t.ru
         val form = formAfter(t, before)
         // the shared rule knows prepositions; a verb («принести доверенность», «отправил вам декларацию») and «нет», «номер» ask too
         return if (form != t.ru || t.forms.size != 5) form else when {
@@ -96,6 +98,8 @@ object SharedTerms {
             else -> form
         }
     }
+
+    private val HAS = Regex("(?iu)(?<!\\p{L})у (?:меня|тебя|него|не[её]|нас|вас|них)\\s+$")
 
     private val GENITIVE = Regex("(?iu)(?<!\\p{L})(?:нет|не хватает|номер|копия|копию|лет)\\s+$")
 
