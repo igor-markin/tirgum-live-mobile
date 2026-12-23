@@ -43,6 +43,14 @@ object NotHebrew {
      */
     const val MIN_REAL_WORDS = 5
 
-    fun judge(text: String, hebrew: Double, logProb: Double): Boolean =
-        text.split(' ').count { it.isNotBlank() } >= (if (hebrew >= 1.0) MIN_REAL_WORDS else MIN_WORDS) && hebrew + logProb < BELOW
+    /**
+     * The limit right after a phrase that was Hebrew: people seldom change the language for one phrase, and badly heard Hebrew looks
+     * the same («אוקיי, בוא ניכנס לאפדיה», a call of 23.12: five such phrases were hidden). On 16 hours of recordings, Hebrew that a larger
+     * recognizer heard the same way: hidden 8 times of 1,528 (27 before). The second foreign phrase in a row has the usual limit.
+     */
+    const val BELOW_AFTER_HEBREW = -1.0
+
+    fun judge(text: String, hebrew: Double, logProb: Double, afterHebrew: Boolean = false): Boolean =
+        text.split(' ').count { it.isNotBlank() } >= (if (hebrew >= 1.0) MIN_REAL_WORDS else MIN_WORDS) &&
+            hebrew + logProb < (if (afterHebrew) BELOW_AFTER_HEBREW else BELOW)
 }

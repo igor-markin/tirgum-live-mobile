@@ -380,7 +380,15 @@ class AppendLive(
     /** What was heard is not Hebrew: the recognizer wrote few real words and was not sure of them. A menu's button is Hebrew. */
     private fun notHebrew(c: Card): Boolean {
         val text = c.hebrewText()
-        return !c.button && !MenuWords.hasPress(c.words.map { it.text }) && NotHebrew.judge(text, hebrewScore(text), c.logProb())
+        return !c.button && !MenuWords.hasPress(c.words.map { it.text }) &&
+            NotHebrew.judge(text, hebrewScore(text), c.logProb(), afterHebrew(c))
+    }
+
+    /** The last phrase before this card that was long enough to judge was Hebrew. */
+    private fun afterHebrew(c: Card): Boolean {
+        val before = (if (c in recent) recent.takeWhile { it !== c } else recent).lastOrNull { it.words.size >= NotHebrew.MIN_WORDS } ?: return false
+        val text = before.hebrewText()
+        return !NotHebrew.judge(text, hebrewScore(text), before.logProb())
     }
 
     /** A pause (final) closes the card, or holds it open when its sentence has not ended; then a call if one is due. */
