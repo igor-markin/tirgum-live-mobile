@@ -62,6 +62,15 @@ class ShellStopTest {
         assertEquals("the user switched it on", 1, wireless())
     }
 
+    @Test fun anAppStoppedInTheSettingsIsNotStartedUntilOpened() {
+        val answers = ArrayDeque(listOf(true, true, true, false))
+        var pauses = 0
+        ShellMain.waitWhileStopped({ answers.removeFirst() }) { pauses++ }
+        assertEquals("waits for as long as it is stopped", 3, pauses)
+        ShellMain.waitWhileStopped({ null }) { pauses++ }
+        assertEquals("not known: the hand-over goes on as before", 3, pauses)
+    }
+
     @Test fun threeQuickDeathsAreEnough() {
         val d = ShellMain.QuickDeaths()
         assertEquals(listOf(false, false, true), List(3) { d.died(800) })
