@@ -772,4 +772,18 @@ class ScreensTest {
         rule.waitForIdle()
         rule.onNodeWithText(tr(R.string.rec_delete_text_too)).assertExists()
     }
+
+    @Test fun damagedTalksAreSaid() {
+        var deleted = 0
+        val acts = object : AppActions by actions { override fun deleteBroken() { deleted++ } }
+        rule.setContent { Frame(false, 1f) { TirgumApp(ready().apply { brokenTalks = 2 }, acts, "history") } }
+        rule.waitForIdle()
+        save("history-broken")
+        rule.onNodeWithText(tr(R.string.talks_broken, 2)).assertExists()
+        rule.onNodeWithText(tr(R.string.talks_broken_delete)).performClick()
+        rule.waitForIdle()
+        assertEquals(0, deleted)
+        rule.onNodeWithText(tr(R.string.delete)).performClick()
+        assertEquals(1, deleted)
+    }
 }

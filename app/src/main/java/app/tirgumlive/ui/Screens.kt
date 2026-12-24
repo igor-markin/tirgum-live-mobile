@@ -238,6 +238,7 @@ fun HistoryScreen(state: AppState, actions: AppActions, go: (String) -> Unit, ba
             }
         }
         LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+            if (state.brokenTalks > 0) item(key = "broken") { BrokenTalks(state.brokenTalks, actions) }
             item(key = "keeping") { Keeping(state, actions) }
             var lastDay = ""
             for (h in shown) {
@@ -251,6 +252,20 @@ fun HistoryScreen(state: AppState, actions: AppActions, go: (String) -> Unit, ba
             item { Spacer(Modifier.navigationBarsPadding().height(16.dp)) }
         }
     }
+}
+
+/** ⚠ Talks that are on the phone but cannot be read: how many, and a way to let them go. */
+@Composable
+private fun BrokenTalks(n: Int, actions: AppActions) {
+    var asking by remember { mutableStateOf(false) }
+    Notice(stringResource(R.string.talks_broken, n), Modifier.padding(bottom = 12.dp)) {
+        Btn(stringResource(R.string.talks_broken_delete), Modifier.fillMaxWidth(), minHeight = 48.dp) { asking = true }
+    }
+    if (asking) AlertDialog(onDismissRequest = { asking = false },
+        title = { Text(stringResource(R.string.talks_broken_ask)) },
+        text = { Text(stringResource(R.string.talks_broken_text, n)) },
+        confirmButton = { TextButton({ asking = false; actions.deleteBroken() }) { Text(stringResource(R.string.delete)) } },
+        dismissButton = { TextButton({ asking = false }) { Text(stringResource(R.string.keep)) } })
 }
 
 /** What the phone keeps of the talks: the text, the sound, and how much room the sound takes. */

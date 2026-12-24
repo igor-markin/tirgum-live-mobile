@@ -10,8 +10,8 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.provider.CallLog
 import android.provider.Settings
+import androidx.compose.runtime.mutableStateMapOf
 import app.tirgumlive.live.IvrMenu
 import app.tirgumlive.live.LiveSettings
 import app.tirgumlive.ui.AppActions
@@ -111,6 +111,8 @@ class Core(private val app: Application) : AppActions {
         state.version = BuildConfig.VERSION_NAME
         readPrefs()
         state.history.addAll(history.all())
+        state.brokenTalks = history.broken.size
+        if (history.broken.isNotEmpty()) Trace.event("history_broken", "count" to history.broken.size)
         refreshSounds()
         dropOldMailed()
         CallWatch.onSpeaker = { on -> MacLink.switched(); main.post { if (state.speakerOn != on) { state.speakerOn = on; changed() }; levelCall() } }
@@ -699,7 +701,12 @@ class Core(private val app: Application) : AppActions {
     /** Writes the session's text as it is now. */
     private fun write(s: History.Session) {
         val json = s.toJson().toString()
-        disk.execute { runCatching { history.save(s, json) }.onFailure { Trace.error("history_save", it) } }
+        disk.execute {
+            runCatching { history.save(s, json) }.onFailure {
+                Trace.error("history_save", it)
+                main.post { state.note = tr(R.string.talk_not_saved); changed() }
+            }
+        }
     }
 
     override fun soundFile(id: String): File? = recordings.file(id)
@@ -988,28 +995,39 @@ class Core(private val app: Application) : AppActions {
 
     // ---------- the history screen ----------
 
-    private val names = mutableMapOf<String, String>()
+    /** By the talk's id; a screen that read a name here is drawn again when it comes. On the main thread. */
+    private val names = mutableStateMapOf<String, String>()
+    private val asked = HashSet<String>()
+    private val namer = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "call-names") }
 
-    /** The other side's name from the phone's call log, looked up for the screen only (no number is stored). */
+    /** The other side's name from the phone's call log, looked up for the screen only (no number is stored). Null until it is found. */
     override fun nameOf(s: History.Session): String? {
         if (s.kind == "mic") return tr(R.string.microphone)
         names[s.id]?.let { return it }
-        if (!state.callLogAllowed) return null
-        val name = runCatching {
-            app.contentResolver.query(CallLog.Calls.CONTENT_URI, arrayOf(CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER),
-                "${CallLog.Calls.DATE} BETWEEN ? AND ?", arrayOf((s.startMs - 120_000).toString(), (s.startMs + 30_000).toString()),
-                "${CallLog.Calls.DATE} DESC")?.use { c ->
-                if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotBlank() } ?: c.getString(1)?.takeIf { it.isNotBlank() } else null
-            }
-        }.getOrNull() ?: return null
-        names[s.id] = name
-        return name
+        if (state.callLogAllowed && asked.add(s.id)) askName(s, 0)
+        return null
     }
+
+    /** The log gets a call a moment after its end: one just ended is asked for again a few times. */
+    private fun askName(s: History.Session, tries: Int) {
+        val since = System.currentTimeMillis() - s.endMs
+        if (tries == 0 && since in 0 until LOG_MS) { main.postDelayed({ askName(s, 0) }, LOG_MS - since); return }
+        namer.execute {
+            val name = CallNames.find(app, s)
+            main.post {
+                if (name != null) names[s.id] = name
+                else if (tries < NAME_TRIES && since < 600_000) main.postDelayed({ askName(s, tries + 1) }, NAME_AGAIN_MS shl tries)
+            }
+        }
+    }
+
+    /** The name now, for a text that is being made: waits for the log. */
+    private fun nameNow(s: History.Session): String? = nameOf(s) ?: if (state.callLogAllowed) CallNames.find(app, s)?.also { names[s.id] = it } else null
 
     /** The call's text, for Android's share sheet: the activity starts it. */
     fun transcript(id: String): String {
         val s = history.get(id) ?: return ""
-        val title = nameOf(s) ?: if (s.kind == "call") tr(R.string.call) else tr(R.string.microphone)
+        val title = nameNow(s) ?: if (s.kind == "call") tr(R.string.call) else tr(R.string.microphone)
         val date = SimpleDateFormat("dd.MM.yyyy HH:mm", Lang.locale).format(Date(s.startMs))
         return CallText.txt(title, date, s)
     }
@@ -1047,6 +1065,12 @@ class Core(private val app: Application) : AppActions {
         Trace.event("history_delete", "id" to id)
     }
 
+    override fun deleteBroken() {
+        for (id in history.broken) { recordings.delete(id); dropMailed(id) }
+        refreshSounds()
+        disk.execute { history.deleteBroken(); main.post { state.brokenTalks = history.broken.size } }
+    }
+
     override fun report(): Report {
         val s = session ?: history.all().maxByOrNull { it.startMs }
         val memory = android.app.ActivityManager.MemoryInfo().also { app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it) }
@@ -1067,7 +1091,7 @@ class Core(private val app: Application) : AppActions {
             session = Diagnostics.session(),
             log = Trace.log(Report.LOG_LINES),
             startMs = s?.startMs,
-            contact = s?.takeIf { it.kind == "call" }?.let(::nameOf),
+            contact = s?.takeIf { it.kind == "call" }?.let { if (it === session) CallWatch.who else nameNow(it) },
         )
     }
 
@@ -1168,6 +1192,10 @@ class Core(private val app: Application) : AppActions {
         /** Switches kept in the app's preferences, not in LiveSettings. */
         val PREF_KNOBS = setOf("me_chosen")
         /** After so many phrases in a row without the Mac's voice the phone's voice reads the rest of the call. */
+        /** The call log is asked this long after a call at the earliest, then a few times more. */
+        private const val LOG_MS = 3_000L
+        private const val NAME_AGAIN_MS = 5_000L
+        private const val NAME_TRIES = 4
         const val MAC_VOICE_MISSES = 2
         const val IDLE_MS = 5 * 60_000L
         /** Phones sold as 12 GB and more. */

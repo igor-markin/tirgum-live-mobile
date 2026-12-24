@@ -127,10 +127,13 @@ class History(private val dir: File) {
     }
 
     private val sessions = mutableListOf<Session>()
+    /** The talks whose files could not be read (their ids): said on the screen, never dropped in silence. */
+    @Volatile var broken: List<String> = emptyList()
+        private set
 
     init {
         dir.listFiles { f -> f.name.endsWith(".json") }?.forEach { f ->
-            runCatching { sessions += Session.fromJson(JSONObject(f.readText())) }
+            runCatching { sessions += Session.fromJson(JSONObject(f.readText())) }.onFailure { broken = broken + f.name.removeSuffix(".json") }
         }
         sessions.sortByDescending { it.startMs }
     }
@@ -154,7 +157,16 @@ class History(private val dir: File) {
         dir.mkdirs()
         val tmp = File(dir, "${s.id}.json.tmp")
         tmp.writeText(json)
-        tmp.renameTo(File(dir, "${s.id}.json"))
+        if (!tmp.renameTo(File(dir, "${s.id}.json"))) {
+            tmp.delete()
+            throw java.io.IOException("history file not replaced")
+        }
+    }
+
+    /** The files that could not be read go (asked first on the screen). */
+    @Synchronized
+    fun deleteBroken() {
+        broken = broken.filterNot { File(dir, "$it.json").let { f -> f.delete() || !f.exists() } }
     }
 
     /** The file goes, the session stays in memory (its recording failed at the start, and nothing else is kept). */

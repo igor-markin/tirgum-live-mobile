@@ -382,6 +382,11 @@
     <string name="rec_delete_ask">Delete the sound of this talk?</string>
     <string name="rec_delete_text">The text and the translation stay. The sound cannot be brought back.</string>
     <string name="rec_delete_text_too">The text goes too: you do not save talks, it was kept only beside the sound. It stays on the screen until Tirgum closes. Neither can be brought back.</string>
+    <string name="talks_broken">Talks that could not be read: %1$d. Their files are damaged.</string>
+    <string name="talks_broken_delete">Delete these files</string>
+    <string name="talks_broken_ask">Delete the damaged files?</string>
+    <string name="talks_broken_text">The files of the talks that cannot be read (%1$d) and their sound will be deleted and cannot be brought back. The rest of the history stays.</string>
+    <string name="talk_not_saved">⚠ The talk was not saved on the phone. Check that there is free space</string>
     <string name="delete_text_sound">Its sound, text and translation are deleted from the phone. They cannot be brought back.</string>
     <string name="report_audio_going">End the session first</string>
     <string name="report_audio_size">%1$s MB</string>
