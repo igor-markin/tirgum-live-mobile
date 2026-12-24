@@ -139,6 +139,9 @@ object LiveText {
         Regex("(?<!\\p{L})([ובלמה]?)(?:דיב|דייב|דב)[ -]?אופס(?!\\p{L})") to "$1דבאופס",
         Regex("(?<!\\p{L})([ובלמ]?)קריאת הכרמל(?!\\p{L})") to "$1טירת הכרמל",
         Regex("(?<!\\p{L})מודיעין קרוב(?!\\p{L})") to "העיר מודיעין קרובה",
+        // the greeting of a call, 22.12: «הלו» heard as «walk» and as the surname Halevi («Халеви, здравствуйте»); the second only as a whole phrase
+        Regex("^הלוך(?=,? [^.?!]*מה (?:נשמע|שלומך|קורה|המצב)(?!\\p{L}))") to "הלו",
+        Regex("^הלוי(?=, שלום[.!]?$)") to "הלו",
         // a phrase of one word: «Ницце» and «Справа»
         Regex("^אחלה(?=[.,!]?$)") to "מצוין",
         Regex("^נכון$") to "נכון.",
