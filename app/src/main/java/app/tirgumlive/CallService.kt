@@ -131,6 +131,7 @@ class CallService : Service() {
         val s = core.state.session
         val offer = core.state.offer
         val text = when {
+            s?.paused == true -> tr(R.string.cards_paused)
             s?.kind == "call" -> tr(R.string.n_call)
             s?.kind == "mic" -> MacLink.trouble?.let { tr(it.text) } ?: tr(R.string.n_mic)
             offer == app.tirgumlive.ui.Offer.ANSWER -> tr(R.string.n_answer)
@@ -181,8 +182,9 @@ class CallService : Service() {
 
         private var up: CallService? = null
 
-        /** A session or a download runs, or the call sound was set up, so calls are waited for. */
-        private fun needed(context: Context) = App.core.state.let { it.session != null || it.download?.running == true } || app.tirgumlive.adb.Adb.isPaired(context)
+        /** A session or a download runs, or the call sound was set up and not stopped by the user, so calls are waited for. */
+        private fun needed(context: Context) = App.core.state.let { it.session != null || it.download?.running == true } ||
+            app.tirgumlive.adb.Adb.isPaired(context) && !app.tirgumlive.shell.ShellLink.stopped(context)
 
         /** Runs the service while something needs it; without that the app has no notification and no process of its own. */
         fun update(context: Context) {

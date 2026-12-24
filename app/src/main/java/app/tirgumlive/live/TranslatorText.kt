@@ -34,6 +34,11 @@ object TranslatorText {
     private val HOUR = setOf("שעה", "השעה", "בשעה", "לשעה", "משעה", "מהשעה", "שהשעה", "והשעה", "ובשעה")
     private val HOUR_FILLER = setOf("היא", "עכשיו", "כעת", "כבר")
     private val CLOCK = Regex("[0-9]{1,2}:[0-9]{2}")
+    /** The recognizer often writes the digits itself: «בשעה 11 ו-30» (a Pixel, 24.12: came back «11 и 30»). */
+    private val HOUR_DIGITS = Regex("([$PREFIXES]{1,2}-)?([0-9]{1,2})")
+    private val MINUTE_DIGITS = Regex("ו-?([0-9]{1,2})")
+    /** «11 ו-30 בבוקר»: a time without «בשעה» too. */
+    private val DAY_PART = setOf("בבוקר", "בצהריים", "בצהרים", "בערב", "בלילה")
 
     /** A single number word is turned into digits only after these: a time, a range, a button. */
     private val CONTEXT = setOf("שעה", "השעה", "בשעה", "לשעה", "משעה", "עד", "בין", "השעות", "בשעות", "משעות", "לחצו",
@@ -104,6 +109,12 @@ object TranslatorText {
                 i++
                 continue
             }
+            val clock = clock(tokens, i, out.lastOrNull()?.let { split(it).core }, hourSaid(out))
+            if (clock != null) {
+                out += clock.first
+                i = clock.second
+                continue
+            }
             val run = run(tokens, i, out.lastOrNull()?.let { split(it).core }, out.lastOrNull()?.let { split(it).tail.startsWith(",") } == true, hourSaid(out))
             if (run != null) {
                 out += run.first
@@ -134,9 +145,34 @@ object TranslatorText {
         return said.getOrNull(at - 1) != "בין"
     }
 
-    /** The minutes from `tokens[at]`, «ועשרים», «ועשרים וחמש», «וחמש דקות», and the index after them, or null. */
+    /**
+     * An hour in digits with its minutes, digits or words: «בשעה 11 ו-30», «בשעה 11 ושלושים», «11 ו-30 בבוקר» → 11:30. Without either
+     * sign of a time «11 ו-30» stays two numbers.
+     */
+    private fun clock(tokens: List<String>, at: Int, before: String?, hour: Boolean): Pair<String, Int>? {
+        val first = split(tokens[at])
+        if (first.tail.isNotEmpty()) return null
+        val (prefix, digits) = HOUR_DIGITS.matchEntire(first.core)?.destructured ?: return null
+        if (digits.toInt() !in 1..23) return null
+        val next = split(tokens.getOrNull(at + 1) ?: return null)
+        val part = if (next.lead.isEmpty()) mapOf("וחצי" to 30, "ורבע" to 15)[next.core] else null
+        val (m, end) = part?.let { it to at + 2 } ?: minutes(tokens, at + 1) ?: return null
+        // «ב-8 ו-10 בבוקר» is at 8 and at 10: only minutes that are no hour of the day
+        val said = hour || before != "בין" && m > 23 && split(tokens[end - 1]).tail.isEmpty() && tokens.getOrNull(end)?.let { split(it).core } in DAY_PART
+        if (!said) return null
+        return (first.lead + prefix + digits.toInt() + ":" + m.toString().padStart(2, '0') + split(tokens[end - 1]).tail) to end
+    }
+
+    /** The minutes from `tokens[at]`, «ועשרים», «ועשרים וחמש», «וחמש דקות», «ו-30», and the index after them («דקות» too), or null. */
     private fun minutes(tokens: List<String>, at: Int): Pair<Int, Int>? {
         val first = split(tokens.getOrNull(at) ?: return null)
+        fun end(j: Int) = if (split(tokens[j - 1]).tail.isEmpty() && tokens.getOrNull(j)?.let { split(it) }?.let { it.lead.isEmpty() && it.core == "דקות" } == true) j + 1 else j
+        MINUTE_DIGITS.matchEntire(first.core)?.takeIf { first.lead.isEmpty() }?.let {
+            val m = it.groupValues[1].toInt()
+            val end = end(at + 1)
+            // as with words: «בשעה 8 ו-9» may be two hours
+            return if (m in 10..59 || m == 5 || m in 1..9 && end > at + 1) m to end else null
+        }
         val nextIsTen = first.tail.isEmpty() && tokens.getOrNull(at + 1)?.let { split(it) }?.let { it.lead.isEmpty() && it.core in TEN } == true
         val n = number(first.core, allowTwoBefore = nextIsTen) ?: return null
         if (n.first != "ו" || first.lead.isNotEmpty()) return null
@@ -153,7 +189,7 @@ object TranslatorText {
                 else if (value != 5 && !(first.tail.isEmpty() && tokens.getOrNull(j)?.let { split(it).core } == "דקות")) return null
             else -> return null
         }
-        return if (value in 1..59) value to j else null
+        return if (value in 1..59) value to end(j) else null
     }
 
     /**
@@ -232,7 +268,6 @@ object TranslatorText {
                 clock = "$value:" + m.toString().padStart(2, '0')
                 tail = split(tokens[end - 1]).tail
                 j = end
-                if (tail.isEmpty() && j < tokens.size && split(tokens[j]).let { it.lead.isEmpty() && it.core == "דקות" }) tail = split(tokens[j++]).tail
             }
         }
         if (clock == null && single) {

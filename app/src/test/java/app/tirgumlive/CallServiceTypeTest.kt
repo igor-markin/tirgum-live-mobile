@@ -2,6 +2,7 @@ package app.tirgumlive
 
 import android.content.pm.ServiceInfo
 import android.os.Looper
+import app.tirgumlive.shell.ShellLink
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -45,5 +46,34 @@ class CallServiceTypeTest {
         CallService.update(app); idle()
         assertNull(shadowOf(app).nextStartedService)
         assertEquals(mic, c.get().foregroundServiceType)
+        // the notification says what is so: nothing is translated during a pause
+        assertEquals("Перевожу разговор рядом", said())
+        core.togglePause(); idle()
+        assertEquals("Пауза. Нажми «Продолжить», чтобы слушать дальше.", said())
+        core.togglePause(); idle()
+        assertEquals("Перевожу разговор рядом", said())
+    }
+
+    private fun said() = shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).getNotification(7)
+        ?.extras?.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
+
+    /** A Pixel, 24.12: «Жду звонка» stayed after the user had stopped the call sound. */
+    @Test fun noWaitingForCallsAfterTheirSoundIsStopped() {
+        app.getSharedPreferences("adb", 0).edit().putBoolean("paired", true).commit()
+        val c = Robolectric.buildService(CallService::class.java).create().startCommand(0, 1).also { running = it }
+        idle()
+        assertEquals("Жду звонка: «Ответить с Тиргумом» включит перевод", said())
+        try {
+            ShellLink.stop(app)
+            CallService.update(app); idle()
+            assertEquals("the service ends", true, shadowOf(c.get()).isStoppedBySelf)
+            assertEquals(true, shadowOf(c.get()).isForegroundStopped)
+            while (shadowOf(app).nextStartedService != null) Unit
+            CallService.update(app)
+            assertNull("and does not come back by itself", shadowOf(app).nextStartedService)
+        } finally { ShellLink.wanted(app) }
+        CallService.update(app)
+        assertNotNull("wanted again", shadowOf(app).nextStartedService)
+        app.getSharedPreferences("adb", 0).edit().remove("paired").commit()
     }
 }
