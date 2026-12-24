@@ -63,6 +63,8 @@ object MacLink {
         fun settled(id: Int) {}
         /** What is heard now, or null while nothing is open. */
         fun input(label: String?) {}
+        /** [trouble] changed. */
+        fun trouble() {}
         /** The phrase `id` read in Russian by the Mac: PCM 16-bit mono at `rate` . */
         fun voice(id: Int, pcm: ByteArray, rate: Int) {}
         /** The Mac could not read the phrase `id` (a server since 20.12 says so). */
@@ -76,6 +78,8 @@ object MacLink {
     var detail by mutableStateOf(""); private set
     var rttMs by mutableStateOf<Long?>(null); private set
     var input by mutableStateOf<String?>(null); private set
+    /** What is wrong with the session's microphone, or null. */
+    var trouble by mutableStateOf<MicTrouble?>(null); private set
     var partial by mutableStateOf(""); private set
     /** The draft Russian of the open phrase ([partial]); "" from a server that does not send it. */
     var partialRu by mutableStateOf(""); private set
@@ -165,7 +169,7 @@ object MacLink {
         this.sink = sink
         this.recorder = recorder
         running = true; source = src; droppedS = 0.0; partial = ""; partialRu = ""; detail = ""; paused = false; lines.clear()
-        heardGender = ""; phoneSession = onPhone
+        heardGender = ""; phoneSession = onPhone; trouble = null
         Trace.event("mac_start", "source" to src.name, "on" to if (onPhone) "phone" else "mac", "url_set" to url(appContext).isNotBlank())
         val here = onPhone
         val free = CountDownLatch(1).also { released = it }
@@ -195,7 +199,7 @@ object MacLink {
         if (phoneSession) released.await(2, TimeUnit.SECONDS) else audioThread?.join(2000)
         audioThread = null
         sink = null; recorder = null; paused = false; phone = null; phoneSession = false
-        conn = Conn.OFF; input = null; partial = ""; partialRu = ""; rttMs = null
+        conn = Conn.OFF; input = null; trouble = null; partial = ""; partialRu = ""; rttMs = null
         Trace.event("mac_stop", "dropped_s" to droppedS)
     }
 
@@ -327,6 +331,13 @@ object MacLink {
         ui { if (conn != Conn.BUSY) { conn = Conn.OFFLINE; detail = why }; partial = ""; partialRu = ""; rttMs = null }
     }
 
+    /** Only the microphone: a call's sound has words of its own ([detail]). On the audio thread. */
+    private fun trouble(g: Int, lost: Boolean, silenced: Boolean) {
+        if (source != Source.MIC) return
+        val t = if (lost) MicTrouble.LOST else if (silenced) MicTrouble.SILENCED else null
+        ui { if (g == gen && t != trouble) { trouble = t; Trace.event("mic_trouble", "what" to t?.name); sink?.trouble() } }
+    }
+
     @SuppressLint("MissingPermission")
     private fun open(): AudioInput? = when (source) {
         Source.CALL -> App.core.calls.open().also { if (it == null) ui { detail = tr(R.string.call_sound_failed, App.core.calls.lastError) } }
@@ -359,6 +370,8 @@ object MacLink {
             ui { if (g == gen) { conn = Conn.ONLINE; detail = "" } }
             val chunk = ShortArray(AudioInput.RATE / 10)
             val gain = MicGain()
+            var silenced = false
+            val again = Reopening { lost -> trouble(g, lost, silenced) }
             var quiet = 0
             val power = appContext.getSystemService(android.os.PowerManager::class.java)
             var blocks = 0
@@ -380,10 +393,12 @@ object MacLink {
                     inp = open()
                     val label = inp?.label
                     ui { if (g == gen) { input = label; sink?.input(label) } }
-                    if (inp == null) { Thread.sleep(1000); continue }
+                    if (inp == null) { again.failed(opened = false); continue }
                 }
                 val n = inp.read(chunk)
-                if (n < 0) { inp.close(); inp = null; ui { if (g == gen) { input = null; sink?.input(null) } }; continue }
+                if (n < 0) { inp.close(); inp = null; ui { if (g == gen) { input = null; sink?.input(null) } }; again.failed(opened = true); continue }
+                if (n > 0) again.heard()
+                if (inp.silenced != silenced) { silenced = inp.silenced; trouble(g, lost = false, silenced) }
                 if (n == 0 || paused) continue
                 recorder?.left(chunk, n)
                 SessionStats.sound(SessionStats.Side.HEARD, chunk, n)
@@ -413,6 +428,8 @@ object MacLink {
         val bytes = ByteBuffer.allocate(chunk.size * 2).order(ByteOrder.LITTLE_ENDIAN)
         var inp: AudioInput? = null
         var lastPing = 0L
+        var silenced = false
+        val again = Reopening { lost -> trouble(g, lost, silenced) }
         try {
             while (g == gen) {
                 val now = SystemClock.elapsedRealtime()
@@ -431,10 +448,12 @@ object MacLink {
                     inp = open()
                     val label = inp?.label
                     ui { if (g == gen) { input = label; sink?.input(label) } }
-                    if (inp == null) { Thread.sleep(1000); continue }
+                    if (inp == null) { again.failed(opened = false); continue }
                 }
                 val n = inp.read(chunk)
-                if (n < 0) { inp.close(); inp = null; ui { if (g == gen) { input = null; sink?.input(null) } }; continue }
+                if (n < 0) { inp.close(); inp = null; ui { if (g == gen) { input = null; sink?.input(null) } }; again.failed(opened = true); continue }
+                if (n > 0) again.heard()
+                if (inp.silenced != silenced) { silenced = inp.silenced; trouble(g, lost = false, silenced) }
                 if (n == 0) continue
                 val lab = SoundLab.active && source == Source.MIC
                 if (lab) SoundLab.meter(chunk, n)

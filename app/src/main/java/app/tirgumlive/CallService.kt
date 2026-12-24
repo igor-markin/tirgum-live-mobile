@@ -25,7 +25,8 @@ class CallService : Service() {
     private lateinit var audio: AudioManager
     private lateinit var overlay: Overlay
     private val core get() = App.core
-    private var mic = false
+    /** The foreground type the service was given last: with the microphone, or null before the first time. */
+    private var withMic: Boolean? = null
     private val listener = AudioManager.OnModeChangedListener { mode -> onMode(mode) }
     private val refresh: () -> Unit = { refresh() }
     private val endLater = Runnable { if (!inCall(audio.mode) && !CallWatch.ringing) core.callEnded() }
@@ -53,12 +54,10 @@ class CallService : Service() {
             core.saveLog()
             return START_STICKY
         }
-        mic = intent?.getBooleanExtra(EXTRA_MIC, false) == true
-        foreground()
+        foreground(force = true)      // Android wants it after every start
         up = this
         if (!needed(this)) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            leave()
             return START_NOT_STICKY
         }
         onMode(audio.mode)
@@ -66,15 +65,31 @@ class CallService : Service() {
         return START_STICKY
     }
 
-    private fun foreground() {
+    /** No longer the running service, so that what is needed next starts a new one. */
+    private fun leave() {
+        up = null
+        withMic = null
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    /**
+     * The type follows the session, whoever asked: a microphone session keeps its microphone in the background only with the microphone
+     * type, and Android gives that type only while the app is in front.
+     */
+    private fun foreground(force: Boolean = false) {
+        val mic = core.sessionKind == "mic"
+        if (withMic == mic && !force) return
         val types = if (mic) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         else ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
         try {
             startForeground(ID, notification(), types)
+            withMic = mic
         } catch (e: Throwable) {
             // the microphone type only from the front; the special use type always
             Trace.error("foreground", e, "mic" to mic)
-            runCatching { startForeground(ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) }
+            // a type it already has is not taken away by a refusal; asked again when the app is in front
+            if (withMic == null) runCatching { startForeground(ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); withMic = false }
         }
     }
 
@@ -117,7 +132,7 @@ class CallService : Service() {
         val offer = core.state.offer
         val text = when {
             s?.kind == "call" -> tr(R.string.n_call)
-            s?.kind == "mic" -> tr(R.string.n_mic)
+            s?.kind == "mic" -> MacLink.trouble?.let { tr(it.text) } ?: tr(R.string.n_mic)
             offer == app.tirgumlive.ui.Offer.ANSWER -> tr(R.string.n_answer)
             offer == app.tirgumlive.ui.Offer.START -> tr(R.string.n_no_translation)
             core.state.download?.running == true -> core.state.download!!.let { tr(R.string.pack_notification, (it.done * 100 / it.total).toInt()) }
@@ -148,7 +163,7 @@ class CallService : Service() {
     }
 
     override fun onDestroy() {
-        up = null
+        if (up === this) up = null
         audio.removeOnModeChangedListener(listener)
         core.listeners -= refresh
         overlay.hide()
@@ -160,7 +175,6 @@ class CallService : Service() {
     companion object {
         private const val ID = 7
         private const val CHANNEL = "service"
-        private const val EXTRA_MIC = "mic"
         private const val ACTION_SAVE_LOG = "save_log"
         private const val ACTION_ANSWER = "answer"
         private const val ACTION_TRANSLATE = "translate"
@@ -171,14 +185,20 @@ class CallService : Service() {
         private fun needed(context: Context) = App.core.state.let { it.session != null || it.download?.running == true } || app.tirgumlive.adb.Adb.isPaired(context)
 
         /** Runs the service while something needs it; without that the app has no notification and no process of its own. */
-        fun update(context: Context, mic: Boolean = false) {
+        fun update(context: Context) {
+            val running = up
             if (!needed(context)) {
-                up?.let { it.stopForeground(STOP_FOREGROUND_REMOVE); it.stopSelf() }
+                running?.leave()
                 return
             }
-            val intent = Intent(context, CallService::class.java).putExtra(EXTRA_MIC, mic)
+            // one that runs is not started again: only its type and its words may change
+            if (running != null) {
+                running.foreground()
+                running.refresh()
+                return
+            }
             try {
-                context.startForegroundService(intent)
+                context.startForegroundService(Intent(context, CallService::class.java))
             } catch (e: android.app.ForegroundServiceStartNotAllowedException) {
                 // from the background, as after an update: nothing is broken, it starts with the update's own message or the app
                 Trace.event("call_service", "start" to "refused in the background")

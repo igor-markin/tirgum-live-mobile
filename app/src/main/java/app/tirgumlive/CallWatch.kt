@@ -162,6 +162,20 @@ class CallWatch : InCallService() {
         private val LIVE = setOf(Call.STATE_ACTIVE, Call.STATE_DIALING, Call.STATE_CONNECTING, Call.STATE_HOLDING,
             Call.STATE_PULLING_CALL, Call.STATE_SELECT_PHONE_ACCOUNT, Call.STATE_NEW)
 
+        /**
+         * The call the user is in, of several: the one talking, then one being dialed, then one on hold, and only then one
+         * that rings. The first in Telecom's list may be a second call that waits.
+         */
+        internal fun <T> foremost(calls: List<T>, state: (T) -> Int): T? =
+            calls.filter { state(it) != Call.STATE_DISCONNECTED && state(it) != Call.STATE_DISCONNECTING }.minByOrNull {
+                when (state(it)) {
+                    Call.STATE_ACTIVE -> 0
+                    Call.STATE_HOLDING -> 2
+                    Call.STATE_RINGING -> 3
+                    else -> 1
+                }
+            }
+
         /** Answers the ringing call, sound only; false when Telecom has given us none. */
         fun answer(): Boolean {
             val c = followed.firstOrNull { stateOf(it) == Call.STATE_RINGING } ?: return false
@@ -174,7 +188,7 @@ class CallWatch : InCallService() {
          * Telecom call (WhatsApp and other apps).
          */
         val who: String? get() {
-            val c = followed.firstOrNull { stateOf(it) != Call.STATE_DISCONNECTED } ?: return null
+            val c = foremost(followed, ::stateOf) ?: return null
             val d = c.details
             return d.contactDisplayName?.takeIf { it.isNotBlank() }
                 ?: d.callerDisplayName?.takeIf { it.isNotBlank() }
@@ -183,12 +197,12 @@ class CallWatch : InCallService() {
 
         /** Ends the phone call (the app's own «Завершить»); false when Telecom has given us none. */
         fun hangUp(): Boolean {
-            val c = followed.firstOrNull { stateOf(it) != Call.STATE_DISCONNECTED } ?: return false
+            val c = foremost(followed, ::stateOf) ?: return false
             c.disconnect()
             return true
         }
 
-        /** Plays `digit` into the active call for a quarter second; false when there is no call to play it into. */
+        /** Plays `digit` into the active call for a quarter second; false when there is no call to play it into. One at a time: [Tones]. */
         fun dtmf(digit: Char): Boolean {
             val c = active ?: return false
             c.playDtmfTone(digit)
