@@ -136,6 +136,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         core.refreshAll()
         core.activityVisible = true
+        CallService.update(this)      // in front Android may give the microphone it refused in the background
         core.tryCallSound()
         keepScreen()
     }

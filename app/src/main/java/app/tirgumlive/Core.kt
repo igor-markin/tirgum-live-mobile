@@ -646,7 +646,7 @@ class Core(private val app: Application) : AppActions {
         main.removeCallbacks(exactCheck); main.postDelayed(exactCheck, ExactWatch.CHECK_MS)
         state.session = SessionUi(kind, if (kind == "call") tr(R.string.call) else tr(R.string.microphone), s.startMs)
         if (state.testArmed && kind == "call") Trace.event("test_call", "armed" to true)
-        CallService.update(app, mic = kind == "mic")
+        CallService.update(app)
         // 0.37.0: the Mac hears and translates every session; the phone's own
         // recognizer no longer takes the call's audio, so the call's screen shows what the Mac sends
         ruVoice.reset(); macVoice.reset(); forgetMacVoice()
@@ -805,6 +805,8 @@ class Core(private val app: Application) : AppActions {
             state.session = state.session?.copy(input = label)
             changed()
         }
+
+        override fun trouble() { if (session === s) changed() }
     }
 
     /** The Mac will send this phrase's voice; without it in [MacVoice.LOST_MS] the phone's voice reads the phrase. */
@@ -855,6 +857,7 @@ class Core(private val app: Application) : AppActions {
     override fun stopSession() {
         val s = session ?: return
         session = null
+        tones.clear()
         SessionStats.end()
         main.removeCallbacks(exactCheck); state.exactDropped = false
         ruVoice.stop(); macVoice.stop(); levelCall(false)
@@ -945,18 +948,25 @@ class Core(private val app: Application) : AppActions {
         if (!ok) { levelCall(); state.note = tr(R.string.hang_up_failed); changed() }
     }
 
+    private class Key(val digit: Char, val fromApp: Boolean)
+
+    // A tone straight into the call (CallWatch, Telecom's call); the app no longer jumps to the dialer. Without Telecom's call (CallWatch not bound): a key to the window in front.
+    private val tones = Tones<Key> { key ->
+        val tone = runCatching { CallWatch.dtmf(key.digit) }.onFailure { Trace.error("dtmf_tone", it) }.getOrDefault(false)
+        val ok = tone || (!key.fromApp && calls.isConnected && calls.key(key.digit))
+        Trace.event("dtmf", "digit" to key.digit.toString(), "ok" to ok, "how" to (if (tone) "tone" else "key"),
+            "watch_bound" to CallWatch.bound, "error" to calls.lastError.ifEmpty { null })
+        ok
+    }
+
     override fun press(digit: Char, fromApp: Boolean) {
         val s = session ?: return
         val item = state.menu.firstOrNull { it.digit == digit }
-        // A tone straight into the call (CallWatch, Telecom's call); the app no longer jumps to the dialer. Without Telecom's call (CallWatch not bound): a key to the window in front.
-        thread(name = "dtmf") {
-            val tone = runCatching { CallWatch.dtmf(digit) }.onFailure { Trace.error("dtmf_tone", it) }.getOrDefault(false)
-            val ok = tone || (!fromApp && calls.isConnected && calls.key(digit))
-            Trace.event("dtmf", "digit" to digit.toString(), "ok" to ok, "how" to (if (tone) "tone" else "key"),
-                "watch_bound" to CallWatch.bound, "error" to calls.lastError.ifEmpty { null })
+        val at = (SystemClock.elapsedRealtime() - startedAt) / 1000.0
+        tones.press(Key(digit, fromApp)) { ok ->
             if (ok) MacLink.pressed()
             main.post {
-                val at = (SystemClock.elapsedRealtime() - startedAt) / 1000.0
+                if (session !== s) return@post
                 if (ok) s.presses += History.Press(digit, item?.label ?: "", at)
                 state.note = if (ok) null else tr(R.string.press_failed, digit.toString())
                 if (ok && item != null) { menu.reset(); state.menu.clear() }

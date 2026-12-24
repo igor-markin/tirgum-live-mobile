@@ -303,6 +303,8 @@
     <string name="channel_hint">Тиргум ждёт звонка или переводит</string>
     <string name="n_call">Перевожу звонок</string>
     <string name="n_mic">Перевожу разговор рядом</string>
+    <string name="mic_silenced">⚠ Android выключил микрофон, открой Тиргум</string>
+    <string name="mic_lost">⚠ Микрофон не отвечает: его могло занять другое приложение. Пробую снова</string>
     <string name="n_answer">Звонок: ответь с Тиргумом, чтобы переводить</string>
     <string name="n_no_translation">Звонок без перевода</string>
     <string name="n_wait">Жду звонка: «Ответить с Тиргумом» включит перевод</string>
