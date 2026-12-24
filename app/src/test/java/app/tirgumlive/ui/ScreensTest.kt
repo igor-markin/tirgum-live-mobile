@@ -476,7 +476,7 @@ class ScreensTest {
     @Test fun keypad() {
         val got = mutableListOf<String>()
         val acts = object : AppActions by actions {
-            override fun press(digit: Char, fromApp: Boolean) { got += "press $digit" }
+            override fun press(digit: Char, fromApp: Boolean, typed: Boolean) { got += "press $digit" + if (typed) " typed" else "" }
             override fun hangUp() { got += "hang up" }
             override fun toDialer() { got += "dialer" }
         }
@@ -488,7 +488,7 @@ class ScreensTest {
         rule.onNodeWithText("#").performClick()
         rule.onNodeWithText("Завершить").performClick()
         rule.waitForIdle()
-        assertEquals(listOf("press 5", "press #", "hang up"), got)
+        assertEquals(listOf("press 5 typed", "press # typed", "hang up"), got)
     }
     @Test fun liveDark() = shot("live-dark", inCall(), "live", dark = true)
     @Test fun liveXl() = shot("live-xl", inCall(), "live", font = 2f)
@@ -732,5 +732,44 @@ class ScreensTest {
         rule.waitForIdle()
         rule.onNodeWithContentDescription("Тиргум: вернуться к переводу звонка").assertExists()
         save("bubble")
+    }
+
+    /** Over the lock screen the call and its menu are open; every other page waits for the unlocking and shows nothing of itself. */
+    @Test fun lockedPhone() {
+        val routes = listOf("home", "live", "menu", "mac", "lab", "mics", "history", "call:${call.id}", "settings", "settings/calls",
+            "packs", "about", "report", "setup", "pair", "debug", "a page of tomorrow")
+        var asked = 0
+        val acts = object : AppActions by actions { override fun unlock() { asked++ } }
+        val st = inCall().apply { locked = true }
+        val route = androidx.compose.runtime.mutableStateOf("menu")
+        rule.setContent { Frame(false, 1f) { androidx.compose.runtime.key(route.value) { TirgumApp(st, acts, route.value) } } }
+        for (r in routes) {
+            asked = 0
+            rule.runOnIdle { route.value = r }
+            rule.waitForIdle()
+            val open = r == "live" || r == "menu"
+            rule.onAllNodesWithText(tr(R.string.locked)).assertCountEquals(if (open) 0 else 1)
+            assertEquals(r, if (open) 0 else 1, asked)
+        }
+        rule.runOnIdle { route.value = "history" }
+        rule.waitForIdle()
+        save("locked")
+        rule.onNodeWithText(tr(R.string.back_to_call)).performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithText(tr(R.string.locked)).assertCountEquals(0)
+        rule.runOnIdle { st.locked = false; route.value = "menu" }
+        rule.waitForIdle()
+        rule.runOnIdle { route.value = "history" }
+        rule.waitForIdle()
+        rule.onNodeWithText(tr(R.string.history)).assertExists()
+    }
+
+    @Test fun theTextGoesWithTheSoundItWasKeptFor() {
+        val st = ready().apply { call.forSound = true; sounds[call.id] = 1_000_000 }
+        rule.setContent { Frame(false, 1f) { TirgumApp(st, actions, "call:${call.id}") } }
+        rule.onNodeWithContentDescription(tr(R.string.more)).performClick()
+        rule.onNodeWithText(tr(R.string.rec_delete)).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText(tr(R.string.rec_delete_text_too)).assertExists()
     }
 }

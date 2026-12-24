@@ -68,4 +68,37 @@ class RecordingsTest {
         App.core.deleteSound("20261221-100000")
         assertFalse(f.exists())
     }
+
+    private fun wait(what: () -> Boolean): Boolean {
+        val until = System.currentTimeMillis() + 5_000
+        while (!what() && System.currentTimeMillis() < until) Thread.sleep(10)
+        return what()
+    }
+
+    /** The text kept only beside a sound goes with it; the one the user keeps stays. The end cut for a letter goes in both cases. */
+    @Test @Config(application = App::class) fun whatGoesWithASound() {
+        val app = ApplicationProvider.getApplicationContext<App>()
+        val core = App.core
+        for (forSound in listOf(true, false)) {
+            val id = "20261221-11000" + if (forSound) 1 else 2
+            core.history.save(History.Session(id, "mic", 0L, 5_000L, forSound = forSound))
+            assertEquals(forSound, History(File(app.filesDir, "history")).get(id)!!.forSound)
+            val sound = core.recordings.fresh(id, "ogg").apply { writeBytes(ByteArray(3)) }
+            val cut = File(app.cacheDir, "report/$id.ogg").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(3)) }
+            core.deleteSound(id)
+            assertFalse(sound.exists()); assertFalse(cut.exists())
+            val text = File(app.filesDir, "history/$id.json")
+            if (forSound) assertTrue(wait { !text.exists() }) else { Thread.sleep(200); assertTrue(text.exists()) }
+            assertNotNull("on the screen until the app closes", core.history.get(id))
+        }
+    }
+
+    @Test @Config(application = App::class) fun cutEndsOfYesterdayGoAtTheStart() {
+        val app = ApplicationProvider.getApplicationContext<App>()
+        val dir = File(app.cacheDir, "report").apply { mkdirs() }
+        val old = File(dir, "a.ogg").apply { writeBytes(ByteArray(3)); setLastModified(System.currentTimeMillis() - 2 * 86_400_000L) }
+        val new = File(dir, "b.ogg").apply { writeBytes(ByteArray(3)) }
+        Core(app)
+        assertFalse(old.exists()); assertTrue(new.exists())
+    }
 }

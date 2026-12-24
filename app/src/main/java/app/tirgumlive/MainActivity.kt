@@ -72,6 +72,11 @@ class MainActivity : ComponentActivity() {
                 .onFailure { runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) } }
         }
 
+        override fun unlock() {
+            getSystemService(android.app.KeyguardManager::class.java).requestDismissKeyguard(this@MainActivity,
+                object : android.app.KeyguardManager.KeyguardDismissCallback() { override fun onDismissSucceeded() = core.lookLock() })
+        }
+
         override fun toDialer() {
             moveTaskToBack(true)
         }
@@ -123,6 +128,7 @@ class MainActivity : ComponentActivity() {
             !core.setupWasDone && !core.state.ready -> "setup"
             else -> "home"
         }
+        core.lookLock()
         setContent { TirgumApp(core.state, actions, start) }
         CallService.update(this)
     }
@@ -134,6 +140,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        core.lookLock()
         core.refreshAll()
         core.activityVisible = true
         CallService.update(this)      // in front Android may give the microphone it refused in the background
@@ -143,6 +150,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         MicCheck.stop()         // in the background Android silences the microphone
+        // the screen went off: the next picture may be over the lock screen
+        if (!getSystemService(android.os.PowerManager::class.java).isInteractive) core.state.locked = true
         super.onStop()
     }
 

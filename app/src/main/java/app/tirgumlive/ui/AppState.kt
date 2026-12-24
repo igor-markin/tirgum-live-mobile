@@ -65,6 +65,9 @@ class AppState {
     /** The interface's language, "ru" or "en" ([app.tirgumlive.Lang]). */
     var lang by mutableStateOf("ru")
 
+    /** The phone is locked: over the lock screen the app shows a call's translation and its menu, nothing else ([openLocked]). */
+    var locked by mutableStateOf(false)
+
     // readiness
     var micAllowed by mutableStateOf(false)
     var callAccess by mutableStateOf(CallAccessUi.NOT_PAIRED)
@@ -185,7 +188,10 @@ interface AppActions {
     fun togglePause() {}
     fun toDialer() {}
     fun hangUp() {}
-    fun press(digit: Char, fromApp: Boolean) {}
+    /** `typed`: on the keypad, maybe a card's number or a code: the digit itself is kept nowhere. */
+    fun press(digit: Char, fromApp: Boolean, typed: Boolean = false) {}
+    /** Asks Android to unlock the phone: over the lock screen only a call is shown. */
+    fun unlock() {}
     fun requestMic() {}
     /** Starts the call-audio process now. */
     fun startCallAccess() {}

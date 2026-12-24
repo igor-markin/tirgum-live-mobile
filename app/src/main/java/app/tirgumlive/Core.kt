@@ -112,6 +112,7 @@ class Core(private val app: Application) : AppActions {
         readPrefs()
         state.history.addAll(history.all())
         refreshSounds()
+        dropOldMailed()
         CallWatch.onSpeaker = { on -> MacLink.switched(); main.post { if (state.speakerOn != on) { state.speakerOn = on; changed() }; levelCall() } }
         CallWatch.onMuted = { m -> main.post { if (state.micOff != m) { state.micOff = m; changed() } } }
         refreshAll()
@@ -242,8 +243,12 @@ class Core(private val app: Application) : AppActions {
         } else if (PhoneModels.isLoaded && now - neededAt > IDLE_MS) thread(name = "phone-unload") { PhoneModels.unload { !MacLink.needsModels } }
     }
 
+    private val keyguard = app.getSystemService(android.app.KeyguardManager::class.java)
+    /** Is the phone locked now; the screens follow. */
+    fun lookLock() { state.locked = keyguard.isKeyguardLocked }
+
     private fun everySecond() {
-        if (activityVisible) refreshPhone()
+        if (activityVisible) { refreshPhone(); lookLock() }
         keepModels()
         refreshCallAccess()
         tellCallSoundOff()
@@ -667,6 +672,7 @@ class Core(private val app: Application) : AppActions {
             main.post { if (session === s) { state.recording = false; state.note = tr(if (noRoom) R.string.rec_no_room else R.string.rec_failed) } }
         }.also { if (s.kind == "call") uplink(it) }
         state.recording = true
+        s.forSound = !state.keepTalks
         write(s)
     }
 
@@ -717,6 +723,9 @@ class Core(private val app: Application) : AppActions {
     override fun deleteSound(id: String) {
         if (session?.id == id) return
         recordings.delete(id)
+        dropMailed(id)
+        // written for the recording alone: the file of its text goes too, the talk stays on the screen until the app closes
+        if (history.get(id)?.forSound == true) disk.execute { history.forget(id) }
         refreshSounds()
         Trace.event("sound_delete", "id" to id)
     }
@@ -911,6 +920,7 @@ class Core(private val app: Application) : AppActions {
         if (state.sounds.values.sum() > Recordings.MUCH) state.note = tr(R.string.rec_much_short)
         // on the phone's storage only when the user asked for it; else until the app closes
         history.hold(s)
+        s.forSound = recorded && !state.keepTalks
         if (state.keepTalks || recorded) write(s) else disk.execute { history.forget(s.id) }
         val at = state.history.indexOfFirst { it.id == s.id }
         if (at >= 0) state.history[at] = s else state.history.add(0, s)
@@ -948,26 +958,26 @@ class Core(private val app: Application) : AppActions {
         if (!ok) { levelCall(); state.note = tr(R.string.hang_up_failed); changed() }
     }
 
-    private class Key(val digit: Char, val fromApp: Boolean)
+    private class Key(val digit: Char, val fromApp: Boolean, val typed: Boolean)
 
     // A tone straight into the call (CallWatch, Telecom's call); the app no longer jumps to the dialer. Without Telecom's call (CallWatch not bound): a key to the window in front.
     private val tones = Tones<Key> { key ->
         val tone = runCatching { CallWatch.dtmf(key.digit) }.onFailure { Trace.error("dtmf_tone", it) }.getOrDefault(false)
         val ok = tone || (!key.fromApp && calls.isConnected && calls.key(key.digit))
-        Trace.event("dtmf", "digit" to key.digit.toString(), "ok" to ok, "how" to (if (tone) "tone" else "key"),
+        Trace.event("dtmf", "digit" to (if (key.typed) History.Press.HIDDEN else key.digit).toString(), "ok" to ok, "how" to (if (tone) "tone" else "key"),
             "watch_bound" to CallWatch.bound, "error" to calls.lastError.ifEmpty { null })
         ok
     }
 
-    override fun press(digit: Char, fromApp: Boolean) {
+    override fun press(digit: Char, fromApp: Boolean, typed: Boolean) {
         val s = session ?: return
         val item = state.menu.firstOrNull { it.digit == digit }
         val at = (SystemClock.elapsedRealtime() - startedAt) / 1000.0
-        tones.press(Key(digit, fromApp)) { ok ->
+        tones.press(Key(digit, fromApp, typed)) { ok ->
             if (ok) MacLink.pressed()
             main.post {
                 if (session !== s) return@post
-                if (ok) s.presses += History.Press(digit, item?.label ?: "", at)
+                if (ok) s.presses += if (typed || item == null) History.Press(History.Press.HIDDEN, "", at) else History.Press(digit, item.label, at)
                 state.note = if (ok) null else tr(R.string.press_failed, digit.toString())
                 if (ok && item != null) { menu.reset(); state.menu.clear() }
                 if (!ok) main.postDelayed({ if (state.note?.contains(digit) == true) state.note = null }, 6000)
@@ -1030,6 +1040,7 @@ class Core(private val app: Application) : AppActions {
     override fun deleteCall(id: String) {
         val s = history.get(id) ?: return
         recordings.delete(id)
+        dropMailed(id)
         refreshSounds()
         disk.execute { history.delete(id) }
         state.history.removeAll { it.id == id }
@@ -1066,10 +1077,21 @@ class Core(private val app: Application) : AppActions {
         val sound = if (withSound) history.all().maxByOrNull { it.startMs }?.let { recordings.file(it.id) } else null
         if (sound == null || sound.length() <= SoundTail.MAX) return sendMail(text, sound)
         thread(name = "report-sound") {
-            val tail = File(app.cacheDir, "report/" + sound.name)
+            val tail = File(mailed, sound.name)
             val cut = runCatching { SoundTail.cut(sound, tail) }.onFailure { Trace.error("report_sound", it) }.isSuccess
             main.post { sendMail(text, if (cut) tail else sound) }
         }
+    }
+
+    /** The ends of recordings cut for a letter: the mail app reads them while the letter is written. */
+    private val mailed get() = File(app.cacheDir, "report")
+
+    private fun dropMailed(id: String) { mailed.listFiles { f -> f.name.substringBeforeLast('.') == id }?.forEach { it.delete() } }
+
+    /** At the app's start: a letter of yesterday has gone. */
+    private fun dropOldMailed() {
+        val old = System.currentTimeMillis() - 86_400_000L
+        mailed.listFiles { f -> f.lastModified() < old }?.forEach { it.delete() }
     }
 
     private fun sendMail(text: String, sound: File?) {
