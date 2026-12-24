@@ -20,6 +20,12 @@
     <string name="calls_missing_start">Call sound is off: start it</string>
     <string name="calls_pair_short">Needs connecting once</string>
     <string name="calls_start_short">Needs starting</string>
+    <string name="calls_stopped">Stopped by you. Tap to turn it on</string>
+    <string name="calls_stop">Stop the call sound</string>
+    <string name="calls_stop_hint">End the helper process that hears the call</string>
+    <string name="calls_stop_ask">Stop the call sound?</string>
+    <string name="calls_stop_text">The helper process ends, and calls are not translated until you turn the call sound on again, right here. On Android 17 that takes switching Wireless debugging on once more.</string>
+    <string name="calls_stop_yes">Stop</string>
     <string name="calls_pair">Connect</string>
     <string name="calls_start">Start</string>
     <string name="pair_not_started">Pairing did not start: %1$s</string>

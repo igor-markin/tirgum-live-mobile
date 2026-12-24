@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 import app.tirgumlive.CallAudioService
 import app.tirgumlive.ShellEnv
@@ -21,7 +22,7 @@ import kotlin.system.exitProcess
  * It runs as the shell user (uid 2000), which Android lets record a phone call. It hands its [CallAudioService]
  * binder to the app through the app's [ShellProvider] and then serves it; when the app's process dies it hands the
  * binder again to the next one. It ends when the app asks ([CallAudioService.destroy]), when the app is gone
- * (uninstalled) or with the phone.
+ * (uninstalled) or keeps dying at its start, or with the phone.
  */
 object ShellMain {
     private const val TAG = "TirgumShell"
@@ -83,9 +84,24 @@ object ShellMain {
         return name.isNullOrEmpty() || name == pkg || name.startsWith("$pkg:")
     }
 
+    /**
+     * The app that dies right after it took the binder, time after time: handing it over starts the app, so this process would keep
+     * a crashing app going round for ever. [LIMIT] quick deaths in a row, and it ends itself.
+     */
+    internal class QuickDeaths {
+        private var inARow = 0
+        /** The app died [livedMs] after the hand-over. True: enough. */
+        fun died(livedMs: Long): Boolean {
+            inARow = if (livedMs < QUICK_MS) inARow + 1 else 0
+            return inARow >= LIMIT
+        }
+        companion object { const val QUICK_MS = 10_000L; const val LIMIT = 3 }
+    }
+
     /** Hands the binder to the app, waits for the app's process to die, hands it again. */
     private fun deliverForever(service: Binder, token: String, version: Int, pkg: String) {
         var failures = 0
+        val deaths = QuickDeaths()
         while (true) {
             val app = runCatching { deliver(service, token, version, pkg) }
                 .onFailure { Log.w(TAG, "deliver", it) }.getOrNull()
@@ -100,12 +116,17 @@ object ShellMain {
                 continue
             }
             failures = 0
+            val taken = SystemClock.elapsedRealtime()
             val dead = java.util.concurrent.CountDownLatch(1)
             val recipient = IBinder.DeathRecipient { dead.countDown() }
-            if (runCatching { app.linkToDeath(recipient, 0) }.isFailure) continue
+            val linked = runCatching { app.linkToDeath(recipient, 0) }.isSuccess          // false: it is dead already
             // The notice of its death may never come: on 23.12 this thread waited for one for two hours, and an updated app was left
             // without the call sound. /proc is asked, not the app: a call would wake a frozen app.
-            while (!dead.await(CHECK_S, java.util.concurrent.TimeUnit.SECONDS) && app.isBinderAlive && isRunning(appPid, pkg)) Unit
+            while (linked && !dead.await(CHECK_S, java.util.concurrent.TimeUnit.SECONDS) && app.isBinderAlive && isRunning(appPid, pkg)) Unit
+            if (deaths.died(SystemClock.elapsedRealtime() - taken)) {
+                Log.w(TAG, "the app dies as soon as it starts: exit")
+                exitProcess(0)
+            }
             Log.i(TAG, "the app's process died: hand the binder to the next one")
             Thread.sleep(1_000)
         }

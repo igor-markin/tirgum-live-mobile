@@ -71,6 +71,8 @@ fun CallGuideScreen(state: AppState, actions: AppActions, back: () -> Unit) {
     val again = state.callAccess == CallAccessUi.OFF          // paired before: no code this time
     var declined by rememberSaveable { mutableStateOf(false) }
     val leave = { actions.stopPairing(); back() }
+    // stopped by the user before: to come here is to want it again, and the app may manage it alone
+    LaunchedEffect(Unit) { if (state.callSoundStopped) actions.startCallAccess() }
     LaunchedEffect(step) { actions.guideStep(step) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val names = remember(state.lang) { PhoneSettings.names(context) }

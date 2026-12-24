@@ -20,6 +20,12 @@
     <string name="calls_missing_start">Звук звонка выключен: запусти</string>
     <string name="calls_pair_short">Нужно один раз связать</string>
     <string name="calls_start_short">Нужно запустить</string>
+    <string name="calls_stopped">Остановлен тобой. Нажми, чтобы включить</string>
+    <string name="calls_stop">Остановить звук звонка</string>
+    <string name="calls_stop_hint">Завершить служебный процесс, который слышит звонок</string>
+    <string name="calls_stop_ask">Остановить звук звонка?</string>
+    <string name="calls_stop_text">Служебный процесс завершится, и звонки не будут переводиться, пока ты не включишь звук звонка снова здесь же. На Android 17 для этого придётся ещё раз включить «Отладку по Wi‑Fi».</string>
+    <string name="calls_stop_yes">Остановить</string>
     <string name="calls_pair">Связать</string>
     <string name="calls_start">Запустить</string>
     <string name="pair_not_started">Сопряжение не запустилось: %1$s</string>

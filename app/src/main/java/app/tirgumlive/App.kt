@@ -12,6 +12,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         Texts.context = this
+        app.tirgumlive.shell.ShellLink.tidy(this)          // before anything can start the process again
         core = Core(this)
         CallService.update(this)
     }

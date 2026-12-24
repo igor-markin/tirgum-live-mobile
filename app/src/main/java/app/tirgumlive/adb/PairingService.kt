@@ -112,6 +112,7 @@ class PairingService : Service() {
             thread(name = "adb-reconnect") {
                 notifyManager().notify(ID, simple(tr(R.string.pair_starting), ""))
                 say(Pairing.STARTING)
+                ShellLink.wanted(this)
                 val ok = ShellLink.start(this)
                 working = false
                 if (!ok && !Adb.isPaired(this)) {
@@ -142,6 +143,7 @@ class PairingService : Service() {
                 stopWatch()
                 notifyManager().notify(ID, simple(tr(R.string.pair_done), tr(R.string.pair_starting)))
                 say(Pairing.STARTING)
+                ShellLink.wanted(this)
                 val ok = ShellLink.start(this)
                 working = false
                 ended(ok)
