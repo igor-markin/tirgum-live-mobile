@@ -522,7 +522,7 @@ class Core(private val app: Application) : AppActions {
     val sessionKind: String? get() = session?.kind
 
     /**
-     * «Ответить с Тиргум» was pressed for the call that rings, or «Перевести» during one: this call is translated (0.53.0; a call answered as usual is not).
+     * «Ответить с Тиргумом» was pressed for the call that rings, or «Перевести» during one: this call is translated (0.53.0; a call answered as usual is not).
      */
     @Volatile var wanted = false
         private set
@@ -545,7 +545,7 @@ class Core(private val app: Application) : AppActions {
         }
     }
 
-    /** The floating «Ответить с Тиргум»: answers the ringing call; its session begins when the call's audio does. */
+    /** The floating «Ответить с Тиргумом»: answers the ringing call; its session begins when the call's audio does. */
     fun answerWithTirgum() {
         wanted = true
         val how = when {
@@ -749,7 +749,7 @@ class Core(private val app: Application) : AppActions {
                 state.menu.addAll(menu.list.map { MenuItemUi(it.digit, it.label, it.hebrew, it.card == menu.lastCard) })
             }
             if (line.he.any { it.isLetterOrDigit() }) {
-                val h = History.Line(line.id, side, card.at, line.he, line.ru, true, "he", line.he)
+                val h = History.Line(line.id, side, card.at, line.he, line.ru, true, "he", line.he, doubt = line.doubt.phrase)
                 val i = s.lines.indexOfFirst { it.id == line.id && it.side == side }
                 if (i >= 0) s.lines[i] = h else s.lines += h
             }
@@ -893,7 +893,7 @@ class Core(private val app: Application) : AppActions {
         val side = if (s.kind == "call") "other" else "mic"
         val i = s.lines.indexOfFirst { it.id == line.id && it.side == side }
         val at = if (i >= 0) s.lines[i].at else ((s.endMs - s.startMs) / 1000.0 - (line.latencyS ?: 0.0)).coerceAtLeast(0.0)
-        val h = History.Line(line.id, side, at, line.he, line.ru, line.final, "he", line.he)
+        val h = History.Line(line.id, side, at, line.he, line.ru, line.final, "he", line.he, doubt = line.final && line.doubt.phrase)
         if (i >= 0) s.lines[i] = h else s.lines += h
     }
 
@@ -920,6 +920,7 @@ class Core(private val app: Application) : AppActions {
     override fun togglePause() {
         MacLink.paused = !MacLink.paused
         state.session = state.session?.copy(paused = MacLink.paused)
+        changed()      // the notification says «● запись» only while it is recorded
     }
 
     override fun toDialer() {
@@ -1044,6 +1045,7 @@ class Core(private val app: Application) : AppActions {
             details = Diagnostics.lines(app, state, models),
             session = Diagnostics.session(),
             log = Trace.log(Report.LOG_LINES),
+            startMs = s?.startMs,
             contact = s?.takeIf { it.kind == "call" }?.let(::nameOf),
         )
     }

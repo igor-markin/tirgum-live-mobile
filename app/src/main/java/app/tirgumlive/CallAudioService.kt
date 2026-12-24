@@ -135,7 +135,7 @@ class CallAudioService : ICallAudio.Stub() {
                 out.append("$op: error: $e; ")
             }
         }
-        // «Ответить с Тиргум» (0.53.0): TelecomManager.acceptRingingCall when Telecom has not bound CallWatch
+        // «Ответить с Тиргумом» (0.53.0): TelecomManager.acceptRingingCall when Telecom has not bound CallWatch
         try {
             val p = Runtime.getRuntime().exec(arrayOf("/system/bin/pm", "grant", pkg, "android.permission.ANSWER_PHONE_CALLS"))
             val text = (p.inputStream.bufferedReader().readText() + p.errorStream.bufferedReader().readText()).trim()

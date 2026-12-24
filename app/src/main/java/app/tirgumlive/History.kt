@@ -14,9 +14,13 @@ class History(private val dir: File) {
                     /** "he", or "ru" / "en": Russian or English speech; `orig` is what was heard then. */
                     val lang: String = "he", val orig: String = "",
                     /** The second translation after the call (0.19.1, the «second» model, MiLMMT-4B): empty until it is done. */
-                    val ru2: String = "") {
+                    val ru2: String = "",
+                    /** «? не точно»: the recognizer was unsure of the whole phrase ([app.tirgumlive.live.Doubt.phrase]). */
+                    val doubt: Boolean = false) {
         /** What was said, in its own language: the transcript's line. */
         val original: String get() = if (lang == "he") he.ifBlank { orig } else orig.ifBlank { if (lang == "ru") ru else "" }
+        /** Shown as «не иврит»: another language, which one is not known. */
+        val notHebrew: Boolean get() = lang == "he" && ru == app.tirgumlive.live.NotHebrew.TEXT
     }
     /** A button pressed in a call («Ты нажал 5: …»), at seconds from the start. */
     data class Press(val digit: Char, val label: String, val at: Double)
@@ -51,8 +55,9 @@ class History(private val dir: File) {
         var kept: Boolean = false,
     ) {
         val seconds: Long get() = maxOf(0L, (endMs - startMs) / 1000)
-        /** The first translated sentence of the other side: the list's second line. */
-        val summary: String get() = lines.firstOrNull { it.side != "me" && it.ru.isNotBlank() }?.ru
+        /** The first translated sentence of the other side: the list's second line. «не иврит» only when nothing was translated. */
+        val summary: String get() = lines.firstOrNull { it.side != "me" && it.ru.isNotBlank() && !it.notHebrew }?.ru
+            ?: lines.firstOrNull { it.side != "me" && it.ru.isNotBlank() }?.ru
             ?: lines.firstOrNull { it.side != "me" && it.original.isNotBlank() }?.original ?: ""
 
         fun toJson(): JSONObject = JSONObject().apply {
@@ -75,6 +80,7 @@ class History(private val dir: File) {
                     if (l.lang != "he") put("lang", l.lang)
                     if (l.orig.isNotEmpty()) put("orig", l.orig)
                     if (l.ru2.isNotEmpty()) put("ru2", l.ru2)
+                    if (l.doubt) put("doubt", true)
                 })
             })
             put("presses", JSONArray().apply {
@@ -99,7 +105,7 @@ class History(private val dir: File) {
                 o.optJSONArray("lines")?.let { a ->
                     for (i in 0 until a.length()) a.getJSONObject(i).let {
                         s.lines += Line(it.getInt("id"), it.getString("side"), it.getDouble("at"), it.getString("he"), it.getString("ru"),
-                            it.optBoolean("final"), it.optString("lang", "he"), it.optString("orig"), it.optString("ru2"))
+                            it.optBoolean("final"), it.optString("lang", "he"), it.optString("orig"), it.optString("ru2"), it.optBoolean("doubt"))
                     }
                 }
                 o.optJSONArray("presses")?.let { a ->

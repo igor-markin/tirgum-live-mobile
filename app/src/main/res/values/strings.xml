@@ -87,6 +87,7 @@
     <string name="status_mac">on the Mac</string>
     <string name="cards_empty">Tap Listen. Each Hebrew phrase nearby becomes a card with its Russian translation.</string>
     <string name="cards_waiting">Cards will come as soon as somebody speaks.</string>
+    <string name="cards_paused">Paused. Press «Continue» to go on listening.</string>
     <string name="cards_need_pack">First download a translation pack.</string>
     <string name="cards_call_open">Open the call</string>
     <string name="card_draft">⋯ draft</string>
@@ -145,7 +146,7 @@
     <string name="voice">Voice</string>
     <string name="voice_on">Read the translation aloud</string>
     <string name="voice_on_hint">In Russian, heard by you alone: in the earpiece or headphones. Until this talk ends</string>
-    <string name="voice_when">Every talk begins without the voice. The «No voice» button on the call screen turns it on for one talk.</string>
+    <string name="voice_when">Every talk begins without the voice. Turn it on for one talk with the «Read aloud» button during a call, or here during a talk nearby.</string>
     <string name="voice_none">The phone has no Russian voice that works offline: Android settings → Text-to-speech → Google → Russian</string>
     <string name="voice_f">Voice for a woman 👩</string>
     <string name="voice_m">Voice for a man 👨</string>
@@ -230,7 +231,7 @@
     <string name="auto_m_said">auto, a man is heard</string>
     <string name="other_said">Other side: %1$s. Change</string>
     <string name="auto_by_speech">by the voice</string>
-    <string name="voice_off">No voice</string>
+    <string name="voice_off">Read aloud</string>
     <string name="voice_is_on">The translation is read aloud. Turn off</string>
     <string name="voice_is_off">The translation is not read aloud. Turn on</string>
     <string name="menu_n">Menu %1$d</string>
@@ -278,6 +279,7 @@
     <string name="russian">Russian</string>
     <string name="english">English</string>
     <string name="hebrew">Hebrew</string>
+    <string name="other_language">other</string>
     <string name="auto_low">auto</string>
     <string name="into_russian">into Russian</string>
     <string name="into_english">into English</string>
@@ -323,6 +325,7 @@
     <string name="journal_hint">What the app did and its errors, without the words of talks. Stays on the phone</string>
     <string name="report_hint">A letter to the author; you see all of it first</string>
     <string name="report_what">What happened?</string>
+    <string name="report_last">The last session · %1$s</string>
     <string name="report_with_text">Attach the text of the talk (Hebrew and translation)</string>
     <string name="report_text_none">No phrases since the app was opened</string>
     <string name="report_with_audio">Attach the sound of the last session (it has people\'s voices: only with their consent)</string>

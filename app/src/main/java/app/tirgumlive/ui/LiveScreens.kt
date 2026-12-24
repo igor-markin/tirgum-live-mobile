@@ -456,7 +456,7 @@ fun ReturnBubble(state: AppState, onOpenApp: () -> Unit, onDrag: (Int) -> Unit) 
 }
 
 /**
- * The wide floating button over the dialer (0.53.0): «Ответить с Тиргум» while a call rings, «Перевести» during a call
+ * The wide floating button over the dialer (0.53.0): «Ответить с Тиргумом» while a call rings, «Перевести» during a call
  * without a translation. A tap does it; it can be dragged up and down.
  */
 @Composable
@@ -574,6 +574,7 @@ private fun HistoryCard(l: History.Line, translation: String, draft: String?, sh
         val original = l.original
         if (translation.isNotBlank()) {
             T(translation, (18 * scale).sp, main, line = (26 * scale).sp)
+            if (l.doubt) T(tr(R.string.card_doubt), 13.sp, main, FontWeight.Bold)
             draft?.let { T("1B: $it", (14 * scale).sp, second, line = (20 * scale).sp) }
             if (original.isNotBlank() && (l.lang != "he" || showHebrew)) {
                 if (l.lang == "he") Text(original, Modifier.fillMaxWidth(), color = second, fontSize = (15 * scale).sp, lineHeight = (22 * scale).sp, style = HebrewStyle)
