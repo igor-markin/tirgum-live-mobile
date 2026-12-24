@@ -138,6 +138,8 @@ object MacLink {
     @Volatile private var hot = false
     private const val SILENT_MS = 3000L
     private const val RETRY_MS = 2000L
+    /** The longest the next session waits for the sound of the last one. */
+    private const val RELEASE_S = 5L
     private val main = Handler(Looper.getMainLooper())
     private val http = OkHttpClient.Builder().connectTimeout(5, TimeUnit.SECONDS).readTimeout(0, TimeUnit.MILLISECONDS).build()
     private lateinit var appContext: Context
@@ -146,7 +148,6 @@ object MacLink {
     @Volatile private var lastHeard = 0L
     @Volatile private var nextTry = 0L
     @Volatile private var gen = 0
-    private var audioThread: Thread? = null
 
     fun url(context: Context): String =
         context.getSharedPreferences("mac", Context.MODE_PRIVATE).getString("url", null)?.takeIf { it.isNotBlank() }
@@ -172,8 +173,14 @@ object MacLink {
         heardGender = ""; phoneSession = onPhone; trouble = null
         Trace.event("mac_start", "source" to src.name, "on" to if (onPhone) "phone" else "mac", "url_set" to url(appContext).isNotBlank())
         val here = onPhone
+        val before = released
         val free = CountDownLatch(1).also { released = it }
-        audioThread = Thread({ if (here) phoneLoop(g, free) else loop(g) }, "mac-audio").apply { if (here) priority = Thread.MAX_PRIORITY; start() }
+        Thread({
+            // the last session may still be letting its microphone or the call's sound go
+            if (!before.await(RELEASE_S, TimeUnit.SECONDS)) Trace.event("mac_start", "last" to "still holds the sound")
+            if (g != gen) { free.countDown(); ui { over = g; ending.remove(g)?.done?.invoke() } }
+            else if (here) phoneLoop(g, free) else loop(g, free)
+        }, "mac-audio").apply { if (here) priority = Thread.MAX_PRIORITY; start() }
     }
 
     /** Sessions on the phone that have been stopped and still translate their last phrase: where its lines go. */
@@ -187,8 +194,9 @@ object MacLink {
     private var released = CountDownLatch(0)
 
     /**
-     * The microphone is free when this returns. A session on the phone may still translate the phrase that was open: [rest]
-     * gets its lines, then [done] is called; both on the main thread, [done] always.
+     * Returns at once: the microphone is let go by the session's own thread, and the next session waits for that ([start]).
+     * A session on the phone may still translate the phrase that was open: [rest] gets its lines, then [done] is called;
+     * both on the main thread, [done] always.
      */
     fun stop(rest: (Line) -> Unit = {}, done: () -> Unit = {}) {
         if (!running) { ui(done); return }
@@ -196,8 +204,6 @@ object MacLink {
         gen++
         running = false
         ws?.close(1000, "stop"); ws = null; online = false
-        if (phoneSession) released.await(2, TimeUnit.SECONDS) else audioThread?.join(2000)
-        audioThread = null
         sink = null; recorder = null; paused = false; phone = null; phoneSession = false
         conn = Conn.OFF; input = null; trouble = null; partial = ""; partialRu = ""; rttMs = null
         Trace.event("mac_stop", "dropped_s" to droppedS)
@@ -352,22 +358,34 @@ object MacLink {
         val session = g
         var inp: AudioInput? = null
         var engine: PhoneEngine? = null
+        /** It takes the sound. Without it a session that is recorded goes on for the recording alone. */
+        var works = false
+        fun broke(why: String) {
+            works = false
+            ui { if (g == gen) { phone = null; conn = Conn.OFFLINE; detail = if (recorder == null) why else tr(R.string.engine_stopped_rec) + "\n" + why } }
+        }
         // before the models: the first words of a call are said while they load
-        val call = if (source != Source.CALL) null else CallSound(::open, { b -> if (!paused) { recorder?.left(b, b.size); SessionStats.sound(SessionStats.Side.HEARD, b, b.size) } },
+        val call = if (source != Source.CALL) null else CallSound(::open, { b -> if (!paused && g == gen) { recorder?.left(b, b.size); SessionStats.sound(SessionStats.Side.HEARD, b, b.size) } },
             { label -> ui { if (g == gen) { input = label; sink?.input(label) } } }, { f -> Trace.event("call_sound", *f.toList().toTypedArray()) }).also { sound = it }
         try {
             ui { if (g == gen) { conn = Conn.CONNECTING; detail = if (PhoneModels.isLoaded) "" else tr(R.string.loading_models) } }
             val models = PhoneModels.get(appContext)
-            if (models == null) { ui { if (g == gen) { conn = Conn.OFFLINE; detail = PhoneModels.error } }; return }
-            engine = PhoneEngine(models, source == Source.CALL, { exact && GemmaMt.loaded }, { App.core.activityVisible && !hot && (call?.behind ?: 0) < CATCHING_UP }, object : PhoneEngine.Out {
+            if (models == null) broke(PhoneModels.error)
+            else runCatching { PhoneEngine(models, source == Source.CALL, { exact && GemmaMt.loaded }, { App.core.activityVisible && !hot && (call?.behind ?: 0) < CATCHING_UP }, object : PhoneEngine.Out {
                 override fun partial(he: String, ru: String) { heard(g, he, ru) }
                 override fun draft(id: Int, he: String, ru: String, doubt: app.tirgumlive.live.Doubt) { this@MacLink.draft(g, Line(id, he, ru, null, final = false, doubt)) }
                 override fun settled(id: Int) { this@MacLink.settled(g, id) }
                 override fun final(id: Int, he: String, ru: String, latencyS: Double, doubt: app.tirgumlive.live.Doubt) { this@MacLink.final(g, Line(id, he, ru, latencyS, doubt = doubt)) }
                 override fun gender(g: String, why: String) { this@MacLink.gender(session, g, why) }
                 override fun exact(why: String) { ui { if (g == gen) sink?.exact(why) } }
-            }).also { it.chosen = otherGender; phone = it }
-            ui { if (g == gen) { conn = Conn.ONLINE; detail = "" } }
+            }) }.onSuccess {
+                engine = it; works = true
+                it.chosen = otherGender; phone = it
+                ui { if (g == gen) { conn = Conn.ONLINE; detail = "" } }
+            }.onFailure { Trace.error("phone_engine", it); broke(tr(R.string.engine_stopped, it.message.orEmpty())) }
+            fun hear(x: FloatArray) {
+                if (works) runCatching { engine!!.audio(x) }.onFailure { Trace.error("phone_engine", it); broke(tr(R.string.engine_stopped, it.message.orEmpty())) }
+            }
             val chunk = ShortArray(AudioInput.RATE / 10)
             val gain = MicGain()
             var silenced = false
@@ -375,17 +393,17 @@ object MacLink {
             var quiet = 0
             val power = appContext.getSystemService(android.os.PowerManager::class.java)
             var blocks = 0
-            while (g == gen) {
+            while (g == gen && (works || recorder != null)) {
                 if (blocks++ % HEAT_BLOCKS == 0) hot = power.currentThermalStatus >= android.os.PowerManager.THERMAL_STATUS_MODERATE
                 if (call != null) {
                     val b = call.take() ?: continue
-                    if (!paused) engine.audio(FloatArray(b.size) { b[it] / 32768f })
+                    if (!paused) hear(FloatArray(b.size) { b[it] / 32768f })
                     continue
                 }
                 if (paused) {
                     // «Пауза» lets the microphone go; a few seconds of a quiet room end the phrase that was open
                     if (inp != null) { inp.close(); inp = null; quiet = 0; ui { if (g == gen) { input = null; sink?.input(null) } } }
-                    if (quiet < PAUSE_CHUNKS) { quiet++; engine.audio(FloatArray(chunk.size) { (Math.random() * .002 - .001).toFloat() }) }
+                    if (quiet < PAUSE_CHUNKS) { quiet++; hear(FloatArray(chunk.size) { (Math.random() * .002 - .001).toFloat() }) }
                     Thread.sleep(100)
                     continue
                 }
@@ -399,12 +417,12 @@ object MacLink {
                 if (n < 0) { inp.close(); inp = null; ui { if (g == gen) { input = null; sink?.input(null) } }; again.failed(opened = true); continue }
                 if (n > 0) again.heard()
                 if (inp.silenced != silenced) { silenced = inp.silenced; trouble(g, lost = false, silenced) }
-                if (n == 0 || paused) continue
+                if (n == 0 || paused || g != gen) continue
                 recorder?.left(chunk, n)
                 SessionStats.sound(SessionStats.Side.HEARD, chunk, n)
                 val x = FloatArray(n) { chunk[it] / 32768f }
                 if (LiveSettings.micGain) gain.process(x, n)
-                engine.audio(x)
+                hear(x)
             }
         } catch (e: Throwable) {
             Trace.error("phone_engine", e)
@@ -421,7 +439,9 @@ object MacLink {
         }
     }
 
-    private fun loop(g: Int) {
+    private fun loop(g: Int, free: CountDownLatch) {
+        // a link the last session's thread opened while it was being stopped
+        ws?.cancel(); ws = null; online = false
         val chunk = ShortArray(AudioInput.RATE / 10)
         val floats = FloatArray(chunk.size)
         val gain = MicGain()
@@ -457,7 +477,7 @@ object MacLink {
                 if (n == 0) continue
                 val lab = SoundLab.active && source == Source.MIC
                 if (lab) SoundLab.meter(chunk, n)
-                if (paused) continue
+                if (paused || g != gen) continue
                 recorder?.left(chunk, n)
                 if (!online) { val s = n.toDouble() / AudioInput.RATE; ui { droppedS += s }; continue }   // thrown away, never queued
                 val g = if (lab) SoundLab.gain() else if (source == Source.MIC && LiveSettings.micGain) gain else null
@@ -472,9 +492,10 @@ object MacLink {
             }
         } catch (e: Exception) {
             Trace.event("mac_audio_error", "error" to e.toString())
-            ui { detail = tr(R.string.sound_error, e.message.orEmpty()) }
+            ui { if (g == gen) detail = tr(R.string.sound_error, e.message.orEmpty()) }
         } finally {
             inp?.close()
+            free.countDown()
         }
     }
 }

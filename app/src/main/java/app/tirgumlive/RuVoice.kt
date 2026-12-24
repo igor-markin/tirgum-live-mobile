@@ -50,6 +50,12 @@ class RuVoice(private val context: Context) {
         }
     }
     @Volatile private var speakingInCall = false
+    /** Started anew once in this session, after it refused a phrase; the phrases wait meanwhile. */
+    private var restarted = false
+    @Volatile private var restarting = false
+    /** The engine refuses phrases and a new start did not help (any thread). */
+    @Volatile var lost: () -> Unit = {}
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
     /** Telecom said the call is gone; until the next session nothing more is read to it. */
     @Volatile private var callGone = false
 
@@ -80,7 +86,32 @@ class RuVoice(private val context: Context) {
             })
             done()
             if (ready) worker.execute { learn() }
+            if (restarting) {
+                restarting = false
+                if (ready) synchronized(queue) { next() } else gaveUp()
+            }
         }
+    }
+
+    /** The engine did not take a phrase: its service died or hangs. Once a session it is started anew. Holds [queue]. */
+    private fun refused(id: Int, code: Int) {
+        Trace.event("ru_voice_refused", "id" to id, "code" to code, "again" to !restarted)
+        if (restarted) return gaveUp()
+        restarted = true
+        restarting = true
+        ready = false
+        main.post {
+            synchronized(queue) { inEngine = 0; lastVoice = null; lastInCall = null; warmed = null; measuring = null }
+            runCatching { tts?.shutdown() }
+            tts = null
+            start()
+        }
+    }
+
+    private fun gaveUp() {
+        synchronized(queue) { queue.clear(); inEngine = 0 }
+        Trace.event("ru_voice_refused", "gave_up" to true)
+        lost()
     }
 
     /** The phone's Russian voices that need no network, by name («ru-ru-x-ruf-local» and the like). */
@@ -158,14 +189,14 @@ class RuVoice(private val context: Context) {
     }
 
     /** A new session: its phrases may be said again. */
-    fun reset() { synchronized(said) { said.clear() }; callGone = false; stop() }
+    fun reset() { synchronized(said) { said.clear() }; callGone = false; restarted = false; stop() }
 
     /**
      * Says the translation of phrase `id` once, after the ones already waiting. `inCall`: to the call's earpiece or
      * headset, not to the loudspeaker as media.
      */
     fun say(id: Int, ru: String, voice: String?, inCall: Boolean) {
-        if (tts == null || !ready) return
+        if ((tts == null || !ready) && !restarting) return
         if (inCall && callGone) return
         val text = spoken(ru) ?: return
         synchronized(said) { if (!said.add(id)) return }
@@ -181,6 +212,7 @@ class RuVoice(private val context: Context) {
 
     /** Reads the next phrase that is still worth reading; the call's volume comes back when none is left. */
     private fun next() {
+        if (restarting) return
         val t = tts ?: return
         while (inEngine < AHEAD) {
             val item = queue.removeFirstOrNull() ?: run { return }
@@ -199,7 +231,9 @@ class RuVoice(private val context: Context) {
             Trace.event("ru_voice_plan", "id" to item.id, "waited_s" to waited, "rate" to rate, "volume" to m.volume, "voice" to item.voice,
                 "newer" to queue.size, "to" to devices(item.inCall))
             val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, m.volume) }
-            t.speak(item.text, TextToSpeech.QUEUE_ADD, params, "card-${item.id}")
+            val code = t.speak(item.text, TextToSpeech.QUEUE_ADD, params, "card-${item.id}")
+            // counted as being read, a refused phrase would hold its place for ever, and the voice would fall silent
+            if (code != TextToSpeech.SUCCESS) { queue.addFirst(item); refused(item.id, code); return }
             inEngine++
         }
     }
