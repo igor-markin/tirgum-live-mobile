@@ -129,4 +129,12 @@ class OfficeWordsTest {
         for (he in listOf("פעם שנייה, אני אומר", "רגע שנייה פעם", "איבדתי את המפתח של הבית", "צריך מפתח API", "המודיעין של הצבא", "קריאת ספר", "אחלה יום", "זה נכון"))
             assertEquals(he, LiveText.heardFix(he))
     }
+
+    /** The greeting of a call, 22.12: heard as a verb and as a surname. */
+    @Test fun helloHeardWrong() {
+        assertEquals("הלו דנה, מה נשמע?", LiveText.heardFix("הלוך דנה, מה נשמע?"))
+        assertEquals("הלו, שלום.", LiveText.heardFix("הלוי, שלום."))
+        for (he in listOf("הלוך ושוב", "הלוי, שלום לך", "דוד הלוי, שלום.", "כרטיס הלוך, בבקשה"))
+            assertEquals(he, LiveText.heardFix(he))
+    }
 }

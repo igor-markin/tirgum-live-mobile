@@ -43,8 +43,8 @@ sheet, and only what you pick there leaves the phone.
 
 "Report a problem" makes a letter on the phone and shows all of it before anything happens: your words, the app's version,
 the Android version, the phone's model, the mode, the pack, the length of the last session, the number of phrases, the
-errors and the memory. The phrases themselves are added unless you untick them. The sound of the session is added only if you recorded it and
-tick it: it has people's voices, so ask them first. The button opens the letter in your own
+errors and the memory. The phrases themselves, the name of the person you spoke with and the sound of the session are left out: each is
+added only if you tick it, and the sound only if you recorded it. The sound has people's voices, so ask them first. The button opens the letter in your own
 mail app, addressed to the author; you decide whether to send it.
 
 ## Deleting
