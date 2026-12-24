@@ -2,6 +2,7 @@ package app.tirgumlive.shell
 
 import android.annotation.SuppressLint
 import android.content.AttributionSource
+import android.content.pm.ApplicationInfo
 import android.os.Binder
 import android.os.Bundle
 import android.os.IBinder
@@ -21,7 +22,7 @@ import kotlin.system.exitProcess
  *
  * It runs as the shell user (uid 2000), which Android lets record a phone call. It hands its [CallAudioService]
  * binder to the app through the app's [ShellProvider] and then serves it; when the app's process dies it hands the
- * binder again to the next one. It ends when the app asks ([CallAudioService.destroy]), when the app is gone
+ * binder again to the next one; an app the user stopped is left alone until it is opened. It ends when the app asks ([CallAudioService.destroy]), when the app is gone
  * (uninstalled) or keeps dying at its start, or with the phone.
  */
 object ShellMain {
@@ -98,11 +99,39 @@ object ShellMain {
         companion object { const val QUICK_MS = 10_000L; const val LIMIT = 3 }
     }
 
+    /**
+     * «Остановить» in Android's settings: the app stays stopped until the user opens it, and handing the binder over would start it.
+     * On 24.12 it came back in a second or two, and without waiting for calls, which Android does not let it begin in the background.
+     * [stopped] is null when that is not known (or the app is gone): then the hand-over itself tells.
+     */
+    internal fun waitWhileStopped(stopped: () -> Boolean?, pause: () -> Unit) {
+        var waited = false
+        while (stopped() == true) {
+            if (!waited) Log.i(TAG, "the app is stopped by the user: wait until it is opened")
+            waited = true
+            pause()
+        }
+        if (waited) Log.i(TAG, "the app was opened")
+    }
+
+    /** ApplicationInfo.FLAG_STOPPED of [pkg], asked of the system itself: the app's own PackageManager may answer from its cache. */
+    @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
+    private fun isStopped(pkg: String): Boolean? = runCatching {
+        val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "package") as IBinder
+        val pm = Class.forName("android.content.pm.IPackageManager\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, binder)!!
+        val get = pm.javaClass.methods.first { it.name == "getApplicationInfo" && it.parameterTypes.size == 3 }
+        // the flags are a long since Android 13
+        val none: Any = if (get.parameterTypes[1] == Long::class.javaPrimitiveType) 0L else 0
+        val info = get.invoke(pm, pkg, none, Process.myUid() / 100_000) as ApplicationInfo?
+        info?.let { it.flags and ApplicationInfo.FLAG_STOPPED != 0 }
+    }.onFailure { Log.w(TAG, "is the app stopped", it) }.getOrNull()
+
     /** Hands the binder to the app, waits for the app's process to die, hands it again. */
     private fun deliverForever(service: Binder, token: String, version: Int, pkg: String) {
         var failures = 0
         val deaths = QuickDeaths()
         while (true) {
+            waitWhileStopped({ isStopped(pkg) }) { Thread.sleep(CHECK_S * 1_000) }
             val app = runCatching { deliver(service, token, version, pkg) }
                 .onFailure { Log.w(TAG, "deliver", it) }.getOrNull()
             if (app == null) {
