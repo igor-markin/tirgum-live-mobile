@@ -36,7 +36,7 @@ journal too.
 
 While the phone is locked, the app shows only the call going on and its menu; everything else asks you to unlock the phone.
 
-Turning a switch off stops the writing; what was already written stays until you delete it.
+The first two switches are in Settings → Saving and recording, the journal's in Settings → More. Turning a switch off stops the writing; what was already written stays until you delete it.
 
 Nothing goes to an Android backup or to a new phone in a transfer: the app forbids both (`allowBackup=false` and data
 extraction rules that exclude everything). To take a talk to a new phone, share or save it first.

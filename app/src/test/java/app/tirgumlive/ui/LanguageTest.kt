@@ -82,7 +82,7 @@ class LanguageTest {
             blank().apply { pairing = Pairing.FAILED; pairingError = tr(R.string.pair_closed) },
             blank().apply { record = true; recording = true; sounds[talk.id] = 2_100_000_000L; session = SessionUi("mic", tr(R.string.microphone), 0L) },
         )
-        val routes = listOf("home", "live", "menu", "packs", "history", "call:${talk.id}", "settings", "settings/calls", "settings/translation", "settings/log", "setup", "pair", "report", "about") - skip
+        val routes = listOf("home", "live", "menu", "packs", "history", "call:${talk.id}", "settings", "settings/calls", "settings/translation", "settings/storage", "settings/more", "setup", "pair", "report", "about") - skip
         var now by mutableStateOf(states[0] to routes[0])
         val window = Robolectric.buildActivity(LanguageActivity::class.java).setup().get()
         window.setContent { androidx.compose.runtime.key(now) { TirgumApp(now.first, object : AppActions { override fun ruVoices() = listOf("a", "b") }, now.second) } }

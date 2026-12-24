@@ -545,16 +545,23 @@ class ScreensTest {
         rule.onNodeWithText("Привет, это я, звоню насчёт субботы.").assertExists()
     }
     @Test fun callDetailDark() = shot("call-dark", ready(), "call:${call.id}", dark = true)
-    /** 0.19.1.1: the first page is a list of sections with icons; a tap opens the section. */
+    /** The first page is seven rows; a pack that is here asks for nothing and has no row. */
     @Test fun settings() {
-        shot("settings", ready(), "settings")
-        for (t in listOf("Звонки", "Перевод", "Журнал")) rule.onNodeWithText(t).assertExists()
-        rule.onNodeWithText("Записи").assertDoesNotExist()
-        for (t in listOf("Голоса", "Языки", "Скорость", "Модели перевода", "О моделях")) rule.onNodeWithText(t).assertDoesNotExist()
+        val state = ready().apply { phoneReady = true }
+        shot("settings", state, "settings")
+        for (t in listOf("История", "Звонки", "Экран, язык, озвучка", "Хранение и запись", "Сообщить о проблеме", "О приложении", "Дополнительно")) rule.onNodeWithText(t).assertExists()
+        rule.onNodeWithText("○ Разговоры не сохраняются · ○ звук не записывается").assertExists()
+        for (t in listOf("Журнал", "Проверить разрешения", "Пакеты перевода", "Для отладки")) rule.onNodeWithText(t).assertDoesNotExist()
+        state.phoneReady = false; rule.waitForIdle()
+        rule.onNodeWithText("Пакеты перевода").assertExists()
+        state.phoneReady = true; state.exactReady = true; rule.waitForIdle()
+        rule.onNodeWithText("Пакеты перевода").assertExists()          // its 3.5 GB can still be freed
     }
     @Test fun settingsDark() = shot("settings-dark", ready(), "settings", dark = true)
     @Test fun settingsCalls() {
         shot("settings-calls", ready(), "settings/calls")
+        rule.onNodeWithText("Остался 1 шаг.").assertExists()            // the pack
+        rule.onNodeWithText("Остановить звук звонка").assertExists()
         // 0.53.0: no autostart; the floating «Ответить с Тиргумом» decides
         rule.onNodeWithText("Автозапуск на звонке").assertDoesNotExist()
         rule.onNodeWithText("Ответить с Тиргумом", substring = true).assertExists()
@@ -572,12 +579,64 @@ class ScreensTest {
             "Собеседник, пока идёт озвучка")) rule.onNodeWithText(t).assertDoesNotExist()
     }
 
-    /** The journal: one tap to Downloads. */
-    @Test fun settingsJournal() {
-        shot("settings-journal", ready().apply { logLine = "" }, "settings/log")
+    /** The voice of one talk is turned on here while the talk goes on; before it the page says where. */
+    @Test fun theVoiceIsTurnedOnInATalk() {
+        val got = mutableListOf<String>()
+        val acts = object : AppActions by actions { override fun setPref(name: String, value: String) { got += "$name=$value" } }
+        val state = ready()
+        shot("settings-voice", state, "settings/translation", with = acts)
+        rule.onNodeWithText("Читать перевод вслух").assertDoesNotExist()
+        rule.onNodeWithText("Каждый разговор начинается без озвучки", substring = true).assertExists()
+        state.session = SessionUi("mic", "Микрофон", now); rule.waitForIdle()
+        rule.onNodeWithText("Читать перевод вслух").performScrollTo().performClick()
+        assertEquals(listOf("speak_ru=true"), got)
+    }
+
+    /** What few people need is on one page and shows the value the user has, also one changed in an earlier version. */
+    @Test fun settingsMore() {
+        val got = mutableListOf<String>()
+        val acts = object : AppActions by actions {
+            override fun knob(name: String) = "false"
+            override fun ruVoices() = listOf("a", "b")
+            override fun ruVoice(gender: String) = "a"
+            override fun setPref(name: String, value: String) { got += "$name=$value" }
+            override fun hearVoice(gender: String) { got += "hear $gender" }
+        }
+        val state = ready().apply { voiceVolume = "0.5"; overlayOn = false; journal = true }
+        shot("settings-more", state, "settings/more", with = acts)
+        rule.onNodeWithContentDescription("Громкость озвучки: 50 %").assertExists()
+        rule.onNodeWithContentDescription("Усиливать микрофон: выключено").assertExists()
+        rule.onNodeWithContentDescription("Кружок поверх звонилки: выключено").assertExists()
+        rule.onNodeWithContentDescription("Вести журнал: включено").assertExists()
+        assertEquals("opening the page changes nothing", emptyList<String>(), got)
+        // the sample is heard with the choice, but not over a talk
+        rule.onNodeWithContentDescription("Голос для собеседницы 👩: Голос 1").performClick()
+        rule.onNodeWithText("Голос 2").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("voice_f=b", "hear f"), got)
+        state.session = SessionUi("mic", "Микрофон", now); rule.waitForIdle()
+        rule.onNodeWithContentDescription("Голос для собеседника 👨: Голос 1").performClick()
+        rule.onNodeWithText("Голос 2").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("voice_f=b", "hear f", "voice_m=b"), got)
         // three in one row
         val y = listOf("Сохранить", "Отправить", "Очистить").map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }
         assertEquals(1, y.distinct().size)
+    }
+    /** Android may bring back a page of the version before the update. */
+    @Test fun aPageOfAnEarlierVersion() {
+        shot("settings-old-route", ready(), "settings/log")
+        rule.onNodeWithText("Вести журнал").assertExists()
+    }
+    /** The history says why it is empty and leads to the switch. */
+    @Test fun historyIsOff() {
+        val state = ready().apply { history.clear() }
+        shot("history-off", state, "history")
+        rule.onNodeWithText("Новые разговоры не сохраняются").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Сохранять разговоры на телефоне").assertExists()
+        rule.onNodeWithContentDescription("Назад").performClick(); rule.waitForIdle()
+        state.keepTalks = true; rule.waitForIdle()
+        rule.onNodeWithText("Новые разговоры не сохраняются").assertDoesNotExist()
     }
     @Test fun about() {
         shot("about", ready(), "about")
@@ -587,11 +646,11 @@ class ScreensTest {
     @Test fun aboutXl() = shot("about-xl", ready(), "about", dark = true, font = 2f)
 
     /** Recording is asked about before it is on; what it takes is in words, a warning over 2 GB. */
-    @Test fun historyRecordings() {
+    @Test fun storage() {
         var set = ""
         val with = object : AppActions by actions { override fun setPref(name: String, value: String) { set = "$name=$value" } }
         val s = ready().apply { sounds[call.id] = 2_100_000_000L }
-        shot("history-recordings", s, "history", with = with)
+        shot("settings-storage", s, "settings/storage", with = with)
         rule.onNodeWithText("Записи занимают 2,10 ГБ", substring = true).assertExists()
         rule.onNodeWithText("Записывать звук разговоров").performClick()
         rule.onNodeWithText("Предупреди собеседников", substring = true).assertExists()
@@ -633,8 +692,8 @@ class ScreensTest {
     @Test fun clearJournalAsksFirst() {
         val got = mutableListOf<String>()
         val acts = object : AppActions by actions { override fun clearLog() { got += "clear" } }
-        rule.setContent { Frame(false, 1f) { TirgumApp(ready(), acts, "settings/log") } }
-        rule.onNodeWithText("Очистить").performClick()
+        rule.setContent { Frame(false, 1f) { TirgumApp(ready(), acts, "settings/more") } }
+        rule.onNodeWithText("Очистить").performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals(emptyList<String>(), got)
         save("settings-journal-clear")

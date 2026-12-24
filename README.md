@@ -39,7 +39,7 @@ from «Записать» to «Стоп», shows the length and the speech over 
 (`MicCheck.kt`). «Записать все сразу» records the microphones as the channels of one 48 kHz record, for a fair comparison. Each recording is a WAV in `files/mic_check` with a line in its `log.jsonl`:
 `adb pull /sdcard/Android/data/io.github.igor_markin.tirgumlive/files/mic_check`.
 
-The app shows text only. It plays nothing into a call and speaks no translation aloud.
+The app plays nothing into a call. The translation is text; the phone's own Russian voice reads it aloud to you only if you turn that on, for one talk at a time.
 
 ## The Mac link (`MacLink.kt`)
 
@@ -174,7 +174,7 @@ Without these four lines the release APK is left unsigned. `-PdebugSigned` signs
 
 ## Journal
 
-Off by default: the last 400 events are only held in memory. With «Вести журнал» on, every launch writes
+Off by default: the last 400 events are only held in memory. With «Вести журнал» on (Настройки → Дополнительно), every launch writes
 `files/logs/<time>.jsonl`: one JSON line per event, with `t` (ms since launch) and `ev`. The events include:
 
 - `app_start` and `settings`;
@@ -183,6 +183,6 @@ Off by default: the last 400 events are only held in memory. With «Вести �
 - the call audio: `shell_link`, `call_access`, `call_watch`, `uplink`, `dtmf`;
 - `system` (memory, heat, battery, CPU clocks), errors and crashes.
 
-«Сохранить журнал» saves the journals to `Downloads/Tirgum`, and «Отправить» opens the share sheet. In the
+«Сохранить» saves the journals to `Downloads/Tirgum`, and «Отправить» opens the share sheet. In the
 released app, spoken words are replaced by their length (`Trace.words`). A Mac-mode build keeps the words: do not commit
 its journals.
