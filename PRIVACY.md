@@ -27,14 +27,37 @@ While the journal is off, the last 400 events, also without words, are held in m
 The recordings stay until you delete them; over 2 GB the app says so. Other apps cannot read them: a recording leaves
 the app only when you press «Save» (a copy in Recordings/Tirgum) or «Share».
 
+If talks are not saved but their sound is recorded, the text is kept only beside the sound: deleting the sound deletes the
+text file too.
+
+The keys you press in a call: a button of the answering machine's menu is kept with its digit and its words («5: Operator»). A
+key pressed on the keypad may be a digit of a code or of an identity number, so it is kept and shown as «•», in the
+journal too.
+
+While the phone is locked, the app shows only the call going on and its menu; everything else asks you to unlock the phone.
+
 Turning a switch off stops the writing; what was already written stays until you delete it.
 
-Nothing is backed up by Android (`allowBackup=false`).
+Nothing goes to an Android backup or to a new phone in a transfer: the app forbids both (`allowBackup=false` and data
+extraction rules that exclude everything). To take a talk to a new phone, share or save it first.
 
 ## Call log and contacts
 
 With the call-log permission the app looks up the caller's name to label a call in its history. It reads the log at
 the moment it shows the call; phone numbers are not stored by the app.
+
+## The rights of the call sound
+
+To hear a call the app starts a small process of its own through Android's Wireless debugging, with the rights of a
+debugging shell. It works only on this phone and only for this app. It gives the app three rights that the app cannot ask for
+in the usual way:
+
+- `WRITE_SECURE_SETTINGS`: to switch Wireless debugging on for a moment and start the process again, after a restart of the phone;
+- `ANSWER_PHONE_CALLS`: to answer a ringing call when you press «Answer with Tirgum»;
+- `MANAGE_ONGOING_CALLS`: to know that a call began or ended, press keys in it, mute it, switch the loudspeaker and end it by the app's buttons.
+
+To take them back: remove the device «Tirgum» in Wireless debugging and restart the phone, which stops the process; the three rights
+go when the app is uninstalled.
 
 ## Sharing
 
@@ -43,9 +66,11 @@ sheet, and only what you pick there leaves the phone.
 
 "Report a problem" makes a letter on the phone and shows all of it before anything happens: your words, the app's version,
 the Android version, the phone's model, the mode, the pack, the length of the last session, the number of phrases, the
-errors and the memory. The phrases themselves, the name of the person you spoke with and the sound of the session are left out: each is
+errors and the memory, technical details of the phone (its settings that matter for the app, free space, heat) and the app's last events,
+without words that were said. The phrases themselves, the name of the person you spoke with and the sound of the session are left out: each is
 added only if you tick it, and the sound only if you recorded it. The sound has people's voices, so ask them first. The button opens the letter in your own
-mail app, addressed to the author; you decide whether to send it.
+mail app, addressed to the author; you decide whether to send it. Of a long recording only the end goes into a letter: that copy lies in the
+app's cache and is deleted with the talk or its sound, or a day later when the app starts.
 
 ## Deleting
 

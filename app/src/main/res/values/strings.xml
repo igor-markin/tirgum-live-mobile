@@ -218,6 +218,9 @@
     <string name="hang_up_long">End the call</string>
     <string name="hang_up">End</string>
     <string name="press_d">Press %1$s</string>
+    <string name="locked">The phone is locked. Unlock it to open this page.</string>
+    <string name="unlock">Unlock</string>
+    <string name="back_to_call">Back to the translation</string>
     <string name="key_d">Key %1$s</string>
     <string name="phone">Phone</string>
     <string name="loading">Loading</string>
@@ -378,6 +381,7 @@
     <string name="rec_delete">Delete the sound</string>
     <string name="rec_delete_ask">Delete the sound of this talk?</string>
     <string name="rec_delete_text">The text and the translation stay. The sound cannot be brought back.</string>
+    <string name="rec_delete_text_too">The text goes too: you do not save talks, it was kept only beside the sound. It stays on the screen until Tirgum closes. Neither can be brought back.</string>
     <string name="delete_text_sound">Its sound, text and translation are deleted from the phone. They cannot be brought back.</string>
     <string name="report_audio_going">End the session first</string>
     <string name="report_audio_size">%1$s MB</string>

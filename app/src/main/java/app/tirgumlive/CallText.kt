@@ -70,7 +70,7 @@ object CallText {
                 val tr = translation(s, e)
                 out += listOfNotNull(head, e.original.ifBlank { null }, tr.ifBlank { null }?.let { tr(R.string.mt_line, it) }).joinToString("\n")
             }
-            is History.Press -> out += "${tr(R.string.pressed)} ${e.digit}${if (e.label.isNotEmpty()) ": ${e.label}" else ""} · ${clock(e.at)}"
+            is History.Press -> out += "${tr(R.string.pressed)} ${e.shown}${if (e.label.isNotEmpty()) ": ${e.label}" else ""} · ${clock(e.at)}"
         }
         return out.joinToString("\n\n") + "\n"
     }

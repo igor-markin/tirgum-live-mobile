@@ -241,7 +241,7 @@ fun CallControls(state: AppState, actions: AppActions) {
             }
         }
         state.note?.let { T(it, 14.sp, p.text, line = 20.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 3.dp)) }
-        if (keypad) Keypad { actions.press(it, fromApp = true) }
+        if (keypad) Keypad { actions.press(it, fromApp = true, typed = true) }
         // the phone's largest font would break the words of four keys: they grow to 1.15 at most
         val d = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.15f))) {
@@ -530,8 +530,8 @@ fun CallScreen(state: AppState, actions: AppActions, id: String, back: () -> Uni
                     is History.Line -> HistoryCard(e, CallText.translation(s, e), null, state.showHebrew)
                     is History.Press -> Row(Modifier.fillMaxWidth().clip(CardShape).background(p.surface).border(1.dp, p.edge, CardShape).padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        DigitBadge(e.digit, 28.dp, 14f, p.primary, p.onPrimary)
-                        T("${tr(R.string.you_pressed)} ${e.digit}${if (e.label.isNotEmpty()) ": ${e.label.replaceFirstChar { it.lowercase() }}" else ""} · ${clock(e.at)}",
+                        DigitBadge(e.shown, 28.dp, 14f, p.primary, p.onPrimary)
+                        T("${tr(R.string.you_pressed)} ${e.shown}${if (e.label.isNotEmpty()) ": ${e.label.replaceFirstChar { it.lowercase() }}" else ""} · ${clock(e.at)}",
                             14.sp, p.onSecondaryBox, line = 20.sp)
                     }
                 }
@@ -540,7 +540,7 @@ fun CallScreen(state: AppState, actions: AppActions, id: String, back: () -> Uni
     }
     if (confirmSound) AlertDialog(onDismissRequest = { confirmSound = false },
         title = { Text(tr(R.string.rec_delete_ask)) },
-        text = { Text(tr(R.string.rec_delete_text)) },
+        text = { Text(tr(if (s.forSound) R.string.rec_delete_text_too else R.string.rec_delete_text)) },
         confirmButton = { TextButton({ confirmSound = false; actions.deleteSound(id) }) { Text(tr(R.string.delete)) } },
         dismissButton = { TextButton({ confirmSound = false }) { Text(tr(R.string.keep)) } })
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },

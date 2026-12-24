@@ -47,7 +47,11 @@ class CallTextTest {
         assertTrue(t, t.startsWith("Звонок, 28.11.2026 13:49\n\nЯзыки: иврит, русский, английский"))
         assertTrue(t, t.contains("Собеседник · 0:02 · иврит\nשלום, מה שלומך?\nПеревод: Здравствуйте, как дела?"))
         assertTrue(t, t.contains("Собеседник · 0:09 · русский\nВот и всё.\n\n"))
-        assertTrue(t, t.contains("Нажато 3 · 0:11"))
+        // a key without a menu's words may be a digit of a code
+        assertTrue(t, t.contains("Нажато • · 0:11"))
+        assertFalse(t, t.contains("Нажато 3"))
+        val menu = session().apply { presses += History.Press('5', "Оператор", 13.0) }
+        assertTrue(CallText.txt("Звонок", "", menu).contains("Нажато 5: Оператор · 0:13"))
     }
 
     @Test fun srtCuesRunToTheNextLine() {

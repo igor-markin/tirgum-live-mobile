@@ -23,7 +23,11 @@ class History(private val dir: File) {
         val notHebrew: Boolean get() = lang == "he" && ru == app.tirgumlive.live.NotHebrew.TEXT
     }
     /** A button pressed in a call («Ты нажал 5: …»), at seconds from the start. */
-    data class Press(val digit: Char, val label: String, val at: Double)
+    data class Press(val digit: Char, val label: String, val at: Double) {
+        /** What the screen and the text show: the digit of a menu's button; a key with no such words may be a digit of a code. */
+        val shown: Char get() = if (label.isEmpty()) HIDDEN else digit
+        companion object { const val HIDDEN = '•' }
+    }
 
     class Session(
         val id: String,
@@ -53,6 +57,8 @@ class History(private val dir: File) {
         var secondSeconds: Double = 0.0,
         /** «💾 Сохранить» after the call: marked as kept. */
         var kept: Boolean = false,
+        /** The text is in a file only because the talk was recorded, not because the user keeps talks: it goes with the sound. */
+        var forSound: Boolean = false,
     ) {
         val seconds: Long get() = maxOf(0L, (endMs - startMs) / 1000)
         /** The first translated sentence of the other side: the list's second line. «не иврит» only when nothing was translated. */
@@ -68,6 +74,7 @@ class History(private val dir: File) {
             put("me_done", meDone)
             put("lang", lang)
             if (kept) put("kept", true)
+            if (forSound) put("for_sound", true)
             if (otherGender.isNotEmpty()) put("other_gender", otherGender)
             put("transcript", transcript)
             put("target", target)
@@ -94,6 +101,7 @@ class History(private val dir: File) {
                 s.meDone = o.optBoolean("me_done")
                 s.lang = o.optString("lang", "auto")
                 s.kept = o.optBoolean("kept")
+                s.forSound = o.optBoolean("for_sound")
                 s.otherGender = o.optString("other_gender")
                 s.transcript = o.optString("transcript", "live")
                 s.target = o.optString("target", "ru")

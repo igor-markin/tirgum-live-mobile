@@ -102,6 +102,7 @@ fun TirgumApp(state: AppState, actions: AppActions, start: String = "home") {
         val p = LocalPalette.current
         Box(Modifier.fillMaxSize().drawBehind { drawBackdrop(p) }) {
             when {
+                state.locked && !openLocked(top) -> LockedScreen(state, actions, top) { go("live") }
                 top == "home" -> CardsScreen(state, actions, ::go)
                 top == "live" -> LiveScreen(state, actions, ::go, ::back)
                 top == "menu" -> MenuScreen(state, actions, ::back)
@@ -120,6 +121,21 @@ fun TirgumApp(state: AppState, actions: AppActions, start: String = "home") {
                 top == "debug" -> DebugScreen(state, actions, ::back)
             }
         }
+    }
+}
+
+/** The screens that may be over the lock screen: the call going on. Any other one, new ones too, waits for the unlocking. */
+fun openLocked(route: String) = route == "live" || route == "menu"
+
+/** Over the lock screen in the place of [route]: nothing of it, and Android's own unlocking at once. */
+@Composable
+private fun LockedScreen(state: AppState, actions: AppActions, route: String, live: () -> Unit) {
+    LaunchedEffect(route) { actions.unlock() }
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
+        T(stringResource(R.string.locked), 20.sp, line = 28.sp)
+        Btn(stringResource(R.string.unlock), Modifier.fillMaxWidth()) { actions.unlock() }
+        if (state.session?.kind == "call") Btn(stringResource(R.string.back_to_call), Modifier.fillMaxWidth(),
+            container = LocalPalette.current.secondaryBox, content = LocalPalette.current.onSecondaryBox) { live() }
     }
 }
 

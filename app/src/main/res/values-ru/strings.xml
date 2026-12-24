@@ -218,6 +218,9 @@
     <string name="hang_up_long">Завершить звонок</string>
     <string name="hang_up">Завершить</string>
     <string name="press_d">Нажать %1$s</string>
+    <string name="locked">Телефон заблокирован. Разблокируй его, чтобы открыть эту страницу.</string>
+    <string name="unlock">Разблокировать</string>
+    <string name="back_to_call">Назад к переводу</string>
     <string name="key_d">Клавиша %1$s</string>
     <string name="phone">Телефон</string>
     <string name="loading">Загружаю</string>
@@ -378,6 +381,7 @@
     <string name="rec_delete">Удалить звук</string>
     <string name="rec_delete_ask">Удалить звук этого разговора?</string>
     <string name="rec_delete_text">Текст и перевод останутся. Вернуть звук будет нельзя.</string>
+    <string name="rec_delete_text_too">Сотрётся и текст: разговоры ты не сохраняешь, он лежал только рядом со звуком. На экране он останется, пока открыт Тиргум. Вернуть будет нельзя.</string>
     <string name="delete_text_sound">Удалятся его звук, текст и перевод на телефоне. Вернуть их будет нельзя.</string>
     <string name="report_audio_going">Сначала закончи сеанс</string>
     <string name="report_audio_size">%1$s МБ</string>
