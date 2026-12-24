@@ -40,7 +40,7 @@ class IvrMenu {
 
     companion object {
         private val PRESS_AFTER = Regex("(?iu)^(.*?)[,:—–\\-\\s]*(?:нажмите|наберите|нажми|выберите|нажав)\\s+(?:на\\s+)?(?:кнопку\\s+|цифру\\s+)?[«\"]?([0-9*#])")
-        private val PRESS_FIRST = Regex("(?iu)(?:нажмите|наберите|нажми|выберите)\\s+(?:на\\s+)?(?:кнопку\\s+|цифру\\s+)?[«\"]?([0-9*#])[»\"]?[,:—–\\-\\s]+(.+)$")
+        private val PRESS_FIRST = Regex("(?iu)(?:нажмите|наберите|нажми|выберите)\\s+(?:на\\s+)?(?:кнопку\\s+|цифру\\s+)?[«\"]?([0-9*#])(?!(?<=[*#])\\s*[0-9])[»\"]?[,:—–\\-\\s]+(.+)$")
         private val LEAD = Regex("(?iu)^(?:и\\s+)?(?:чтобы|для того,?\\s+чтобы|для|если\\s+(?:вы\\s+)?хотите|если\\s+вам\\s+нужно|по\\s+вопросам)\\s+")
         private val HEBREW_LEAD = setOf("אנא", "נא", "ו", "או")
 
@@ -63,8 +63,8 @@ class IvrMenu {
             val fixed = if (hebrewWords.isEmpty()) emptyList() else MenuWords.fix(hebrewWords.joinToString(" ")).split(" ")
             var he = 0
             for ((i, w) in fixed.withIndex()) {
-                val joined = w.trim { c -> c in ".,?!…:;\"" }.startsWith("הקישו-") && MenuWords.digit(w) != null
-                if (joined || MenuWords.isVerb(w) && i + 1 < fixed.size && MenuWords.digit(fixed[i + 1]) != null) he++
+                val joined = w.trim { c -> c in ".,?!…:;\"" }.startsWith("הקישו-") && MenuWords.isNumber(w.substringAfter('-'))
+                if (joined || MenuWords.isVerb(w) && i + 1 < fixed.size && MenuWords.isNumber(fixed[i + 1])) he++
             }
             val ru = PRESS_RU.findAll(ruDigits(russian)).count()
             return maxOf(he, ru)
@@ -110,6 +110,7 @@ class IvrMenu {
             if (hebrewWords.isEmpty()) return null
             val fixed = MenuWords.fix(hebrewWords.joinToString(" ")).split(" ")
             if (!MenuWords.button(hebrewWords)) return parseFirst(cardId, hebrewWords, fixed, russian, at)
+            if (MenuWords.starAndDigit(fixed, fixed.size - 2)) return null
             val digit = MenuWords.digit(fixed.last()) ?: return null
             // the Hebrew subject: the words before the verb, without «please»
             val verb = fixed.indexOfLast { MenuWords.isVerb(it) || it.trim { c -> c in ".,?!…:;\"" }.startsWith("הקישו-") }

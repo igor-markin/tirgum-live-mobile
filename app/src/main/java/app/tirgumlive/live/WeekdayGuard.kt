@@ -6,10 +6,13 @@ package app.tirgumlive.live
  * A translation model can confuse Hebrew weekdays («ביום שלישי», Tuesday, came out «четверг»). Hebrew weekdays are
  * ordinals, so a word counts as a day only next to «יום/ימים» or in a range from such a day; «שבת»
  * counts on its own. A replacement is made only when the Hebrew days and the Russian days pair up one
- * to one in order; it keeps the case of the word it replaces. Everything else is only reported.
+ * to one in order and are not the same days in another order; it keeps the case of the word it replaces. Everything
+ * else is only reported.
  */
 object WeekdayGuard {
     data class Issue(val kind: String, val he: String, val ru: String, val expected: String)
+    /** The kind of an issue that is for the journal only: the days are all there, in another order. */
+    const val ORDER = "order"
 
     private val HE_DAY = mapOf(
         "ראשון" to "sun", "שני" to "mon", "שלישי" to "tue", "רביעי" to "wed", "חמישי" to "thu", "שישי" to "fri",
@@ -160,6 +163,12 @@ object WeekdayGuard {
         val issues = mutableListOf<Issue>()
         val expected = he.map { it.first }
         val named = ru.map { it.day }
+        // The same days in another order: «ביום שלישי, לא ביום שני» may well be «не в понедельник, а во вторник», and putting
+        // them in the Hebrew's order would turn it around. Only noted.
+        if (expected != named && expected.sorted() == named.sorted()) {
+            val (h, r) = he.zip(ru).first { (h, r) -> h.first != r.day }
+            return translation to listOf(Issue(ORDER, h.second, r.match.value, RU_FORMS.getValue(h.first).getValue("nom")))
+        }
         if (expected.isNotEmpty() && expected.size == named.size) {
             val pieces = StringBuilder()
             var at = 0

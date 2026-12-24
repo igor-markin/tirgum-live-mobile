@@ -67,7 +67,7 @@ object FinalText {
     private fun mismatches(he: String, ru: String): Set<String> {
         if (ru.isEmpty()) return emptySet()
         val (_, days) = WeekdayGuard.fix(he, ru, ru.length + 1)      // nothing replaced, all reported
-        return (NumberGuard.check(he, ru).map { "${it.kind} ${it.number}" } + days.map { "${it.kind} ${it.ru.ifEmpty { it.he }}" } +
+        return (NumberGuard.check(he, ru).map { "${it.kind} ${it.number}" } + days.filter { it.kind != WeekdayGuard.ORDER }.map { "${it.kind} ${it.ru.ifEmpty { it.he }}" } +
             WeekdayGuard.relativeDays(he, ru).map { "extra ${it.second}" }).toSet()
     }
 }
