@@ -135,4 +135,24 @@ class IvrMenuTest {
         assertEquals(1, IvrMenu.presses("למעבר לנציג בנושא אורתודנטיה אנא הקישו 7.".split(" "), "Для ортодонтии нажмите 7."))
         assertEquals(1, IvrMenu.presses(emptyList(), "Для перевода звонка к оператору, говорящему на русском языке, нажмите девять."))
     }
+
+    /** A code of two digits is not a key: no button «1» for «press 12». */
+    @Test fun twoDigitsAreNoButton() {
+        assertNull(IvrMenu.parse(1, he("לשירות לקוחות הקישו 12"), "Для обслуживания нажмите 12.", 1.0))
+        assertNull(IvrMenu.parse(1, he("לשירות לקוחות הקישו 10"), "Для обслуживания нажмите 10.", 1.0))
+        assertNull(IvrMenu.parse(1, he("הקישו 12 לשירות לקוחות"), "Нажмите 12 для обслуживания.", 1.0))
+    }
+
+    @Test fun starAndDigitAreNoButton() {
+        for (s in listOf("לשירות לקוחות הקישו כוכבית 1", "לשירות לקוחות הקישו כוכבית אחת", "הקישו כוכבית 1 לשירות לקוחות"))
+            assertNull(s, IvrMenu.parse(1, he(s), "Для обслуживания нажмите звёздочку 1.", 1.0))
+        assertNull(IvrMenu.parse(1, he("שלום"), "", 1.0, "Нажмите звёздочку 1, чтобы продолжить."))
+    }
+
+    /** They still end the phrase and count as one. */
+    @Test fun noButtonStillEndsTheCard() {
+        assertEquals(true, MenuWords.button(he("לשירות לקוחות הקישו 12")))
+        assertEquals(true, MenuWords.button(he("לשירות לקוחות הקישו כוכבית 1")))
+        assertEquals(1, IvrMenu.presses(he("לשירות לקוחות הקישו 12"), ""))
+    }
 }

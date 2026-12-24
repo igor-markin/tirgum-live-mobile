@@ -262,16 +262,20 @@ object MenuWords {
     /** Whether this word (after [fix]) says «press»: «הקישו», «לחצו», «בחרו»… */
     fun isVerb(word: String): Boolean = core(word) in VERBS
 
-    /** The button of a number word after [fix]: '0'..'9', '*', '#', or null. */
+    /** The button of a number word after [fix]: '0'..'9', '*', '#', or null: «12» is not one key. */
     fun digit(word: String): Char? {
         val w = core(word).substringAfter("הקישו-")
-        if (TWO_DIGITS.matches(w)) return w.first()
+        if (TWO_DIGITS.matches(w)) return w.singleOrNull()
         return when (w) {
             "כוכבית" -> '*'
             "סולמית" -> '#'
             else -> DIGITS[w]?.first()
         }
     }
+
+    /** `said` (after [fix]) has «כוכבית 1» at [star]: two keys, so no one button. */
+    fun starAndDigit(said: List<String>, star: Int): Boolean =
+        star in said.indices && core(said[star]) in STAR && star + 1 < said.size && tail(said[star]).isEmpty() && digitWord(said[star + 1])
 
     /**
      * The button said first, its subject after: «הקישו 1 למוקד המידע». The index of the number word after [fix],
@@ -282,7 +286,7 @@ object MenuWords {
         var i = 0
         while (i < said.size && core(said[i]) in setOf("אנא", "נא", "ו", "או")) i++
         if (i < said.size && core(said[i]).startsWith("הקישו-") && digit(said[i]) != null) return if (i + 1 < said.size) i else -1
-        if (i + 2 < said.size && core(said[i]) in VERBS && digit(said[i + 1]) != null) return i + 1
+        if (i + 2 < said.size && core(said[i]) in VERBS && digit(said[i + 1]) != null && !starAndDigit(said, i + 1)) return i + 1
         return -1
     }
 

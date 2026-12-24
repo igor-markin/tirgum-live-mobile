@@ -21,4 +21,14 @@ class WeekdaySundayTest {
 
     @Test fun firstWithoutDayIsNoDay() =
         assertEquals("первый в очереди", fixed("ראשון בתור", "первый в очереди"))
+
+    /** The same days in another order are the translator's word order, not a wrong day. */
+    @Test fun sameDaysInAnotherOrderStay() {
+        val (ru, issues) = WeekdayGuard.fix("ביום שני ולא ביום שלישי", "Не во вторник, а в понедельник")
+        assertEquals("Не во вторник, а в понедельник", ru)
+        assertEquals(listOf(WeekdayGuard.ORDER), issues.map { it.kind })
+    }
+
+    @Test fun oneWrongDayOfTwoIsStillPutRight() =
+        assertEquals("в понедельник, а не во вторник", fixed("ביום שני ולא ביום שלישי", "в понедельник, а не в четверг"))
 }

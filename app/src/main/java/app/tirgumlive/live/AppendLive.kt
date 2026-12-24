@@ -748,7 +748,7 @@ class AppendLive(
         if (LiveSettings.numbers) found += NumberGuard.check(hebrew, translation, "he", "ru").map { "${it.kind} ${it.number}" }
         if (LiveSettings.weekdays) {
             val (_, days) = WeekdayGuard.fix(hebrew, translation, translation.length + 1)   // nothing replaced, all reported
-            found += days.map { "${it.kind} ${it.ru.ifEmpty { it.he }}" }
+            found += days.filter { it.kind != WeekdayGuard.ORDER }.map { "${it.kind} ${it.ru.ifEmpty { it.he }}" }
             found += WeekdayGuard.relativeDays(hebrew, translation).map { "extra ${it.second}" }
         }
         return found
@@ -837,7 +837,7 @@ class AppendLive(
         val (fixed, issues) = WeekdayGuard.fix(source, if (shown.isNotEmpty()) "$shown $out" else out, frozen)
         val new = if (shown.isNotEmpty()) fixed.substring(minOf(frozen, fixed.length)) else fixed
         val newHebrew = c.words.subList(minOf(c.covered, upto, c.words.size), minOf(upto, c.words.size)).joinToString(" ") { it.text }
-        return new to issues.filter { it.kind == "fixed" || it.kind == "extra" && new.contains(it.ru) || it.kind == "missing" && newHebrew.contains(it.he) }
+        return new to issues.filter { it.kind == "fixed" || it.kind == WeekdayGuard.ORDER || it.kind == "extra" && new.contains(it.ru) || it.kind == "missing" && newHebrew.contains(it.he) }
     }
 
     // ---- the end of a session ----------------------------------------------------------

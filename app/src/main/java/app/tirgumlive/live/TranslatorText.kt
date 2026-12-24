@@ -28,6 +28,12 @@ object TranslatorText {
     private const val HUNDREDS_OF = "מאות"
     private val THOUSAND = setOf("אלף", "אלפים")
     private const val TWO_THOUSAND = "אלפיים"
+    /** «עשרת אלפים», ten thousand; «עשרת הימים» stays words. */
+    private const val TEN_OF = "עשרת"
+    /** After these a number is the hour, and «ועשרים» after it the minutes: «בשעה עשר ועשרים» is 10:20, not 30. */
+    private val HOUR = setOf("שעה", "השעה", "בשעה", "לשעה", "משעה", "מהשעה", "שהשעה", "והשעה", "ובשעה")
+    private val HOUR_FILLER = setOf("היא", "עכשיו", "כעת", "כבר")
+    private val CLOCK = Regex("[0-9]{1,2}:[0-9]{2}")
 
     /** A single number word is turned into digits only after these: a time, a range, a button. */
     private val CONTEXT = setOf("שעה", "השעה", "בשעה", "לשעה", "משעה", "עד", "בין", "השעות", "בשעות", "משעות", "לחצו",
@@ -98,7 +104,7 @@ object TranslatorText {
                 i++
                 continue
             }
-            val run = run(tokens, i, out.lastOrNull()?.let { split(it).core }, out.lastOrNull()?.let { split(it).tail.startsWith(",") } == true)
+            val run = run(tokens, i, out.lastOrNull()?.let { split(it).core }, out.lastOrNull()?.let { split(it).tail.startsWith(",") } == true, hourSaid(out))
             if (run != null) {
                 out += run.first
                 i = run.second
@@ -116,15 +122,52 @@ object TranslatorText {
         return out.joinToString(" ")
     }
 
+    /** The next number is an hour: «בשעה …», «השעה עכשיו …», «בשעה 8:20 עד …»; not «בין השעה שמונה ועשר», two hours. */
+    private fun hourSaid(out: List<String>): Boolean {
+        val said = out.takeLast(3).map { split(it).core }
+        val at = when {
+            said.isEmpty() -> return false
+            said.last() in HOUR -> said.lastIndex
+            said.size >= 2 && said.last() in HOUR_FILLER && said[said.size - 2] in HOUR -> said.size - 2
+            else -> return said.size >= 2 && said.last() == "עד" && CLOCK.matches(said[said.size - 2].substringAfterLast('-'))
+        }
+        return said.getOrNull(at - 1) != "בין"
+    }
+
+    /** The minutes from `tokens[at]`, «ועשרים», «ועשרים וחמש», «וחמש דקות», and the index after them, or null. */
+    private fun minutes(tokens: List<String>, at: Int): Pair<Int, Int>? {
+        val first = split(tokens.getOrNull(at) ?: return null)
+        val nextIsTen = first.tail.isEmpty() && tokens.getOrNull(at + 1)?.let { split(it) }?.let { it.lead.isEmpty() && it.core in TEN } == true
+        val n = number(first.core, allowTwoBefore = nextIsTen) ?: return null
+        if (n.first != "ו" || first.lead.isNotEmpty()) return null
+        var value = n.third
+        var j = at + 1
+        when (n.second) {
+            't' -> if (first.tail.isEmpty()) tokens.getOrNull(j)?.let { split(it) }?.let { w ->
+                val unit = number(w.core, false)
+                if (w.lead.isEmpty() && unit != null && unit.second == 'u' && unit.third > 0 && unit.first in setOf("", "ו")) { value += unit.third; j++ }
+            }
+            'x' -> {}
+            'u' -> if (nextIsTen) { value += 10; j++ }
+                // «בשעה שמונה ותשע» may be two hours: a bare unit is minutes only as five or before «דקות»
+                else if (value != 5 && !(first.tail.isEmpty() && tokens.getOrNull(j)?.let { split(it).core } == "דקות")) return null
+            else -> return null
+        }
+        return if (value in 1..59) value to j else null
+    }
+
     /**
      * A number said in words from `tokens[at]`: its digits (with the prefix letters, «ב-88») and the index after it,
      * or null when it stays words.
      */
-    private fun run(tokens: List<String>, at: Int, before: String?, afterComma: Boolean = false): Pair<String, Int>? {
+    private fun run(tokens: List<String>, at: Int, before: String?, afterComma: Boolean = false, hour: Boolean = false): Pair<String, Int>? {
         val first = split(tokens[at])
         if (before != null && before in NOT_AFTER) return null
         val head = number(first.core, allowTwoBefore = at + 1 < tokens.size && number(split(tokens[at + 1]).core, false)
-            ?.let { it.first.isEmpty() && it.second == 'x' } == true) ?: return null
+            ?.let { it.first.isEmpty() && it.second == 'x' } == true)
+            ?: first.core.takeIf { it.removePrefix("ו") == TEN_OF && first.tail.isEmpty() && at + 1 < tokens.size && split(tokens[at + 1]).core == "אלפים" }
+                ?.let { Triple(it.removeSuffix(TEN_OF), 'x', 10) }
+            ?: return null
         if (head.first.contains('ה')) return null   // «השלושה» the three, «המאה ה-20» the century
         // «במאה ה-17» in the 17th century, not «in 100»; «במאה השנים האחרונות» stays in words too
         if (head.second == 'h' && head.third == 100 && first.tail.isEmpty() && at + 1 < tokens.size && split(tokens[at + 1]).core.startsWith("ה")) return null
@@ -138,17 +181,35 @@ object TranslatorText {
         var lastKind = ' '
         while (j < tokens.size) {
             val w = split(tokens[j])
-            val n = if (j == at) head else number(w.core, allowTwoBefore = false)?.takeIf { it.first.isEmpty() || it.first == "ו" }
+            // the number word after this one, when nothing parts them
+            val next = tokens.getOrNull(j + 1)?.takeIf { w.tail.isEmpty() }?.let { split(it) }?.takeIf { it.lead.isEmpty() }
+                ?.let { number(it.core, false) }?.takeIf { it.first.isEmpty() }
+            val n = if (j == at) head else number(w.core, allowTwoBefore = next?.second == 'x')?.takeIf { it.first.isEmpty() || it.first == "ו" }
             if (n == null) break
             if (j > at && (tail.isNotEmpty() || w.lead.isNotEmpty())) break   // a comma ends the number
             val v = n.third.toLong()
             when (n.second) {
-                'u' -> { if (lastKind == 'u' || lastKind == 'x') break; current += v }
-                'x' -> { if (lastKind == 'u' && current in 1L..9L) current += 10 else if (lastKind == ' ') current += 10 else break }
-                't' -> { if (lastKind == 'u' || lastKind == 't') break; current += v }
-                'h' -> { if (lastKind != ' ' && lastKind != 'T') break; current += v }
-                'H' -> { if (lastKind != 'u') break; current = current * 100 }
-                'T' -> { total += (if (current == 0L) 1 else current) * 1000; current = 0 }
+                'u' -> {
+                    if (lastKind == 'u' || lastKind == 'x' || v == 0L && j > at) break
+                    // the unit begins a number of its own: «עשרים חמש עשרה» 20 15, «מאה שלוש מאות» 100 300, «אלפיים שלושת אלפים»
+                    if (next?.second == 'x' && current % 100 != 0L || next?.second == 'H' && current != 0L || next?.second == 'T' && total != 0L) break
+                    current += v
+                }
+                'x' -> when (lastKind) {
+                    // 11–19 after hundreds too: «מאה שלוש עשרה»; «חמש ועשר» is 5 and 10
+                    'u' -> if (current % 100 in 1L..9L && n.first.isEmpty()) current += 10 else break
+                    ' ', 'h', 'H', 'T', 'A' -> current += 10   // «מאה ועשר»
+                    else -> break
+                }
+                't' -> { if (lastKind == 'u' || lastKind == 't' || lastKind == 'x') break; current += v }
+                'h' -> { if (lastKind != ' ' && lastKind != 'T' && lastKind != 'A') break; current += v }
+                'H' -> { if (lastKind != 'u' || current !in 1L..9L) break; current *= 100 }
+                'T' -> {
+                    // «אלפים וחמש מאות» after a word that is not a number here: not 1500
+                    if (total != 0L || current == 0L && w.core.endsWith("אלפים")) break
+                    total += (if (current == 0L) 1 else current) * 1000
+                    current = 0
+                }
                 'A' -> { if (lastKind != ' ') break; total += 2000 }
             }
             lastKind = n.second
@@ -167,6 +228,12 @@ object TranslatorText {
             if (next.lead.isEmpty() && next.core == "וחצי") clock = "$value:30"
             if (next.lead.isEmpty() && next.core == "ורבע") clock = "$value:15"
             if (clock != null) { tail = next.tail; j++ }
+            else if (hour && value in 1..23) minutes(tokens, j)?.let { (m, end) ->
+                clock = "$value:" + m.toString().padStart(2, '0')
+                tail = split(tokens[end - 1]).tail
+                j = end
+                if (tail.isEmpty() && j < tokens.size && split(tokens[j]).let { it.lead.isEmpty() && it.core == "דקות" }) tail = split(tokens[j++]).tail
+            }
         }
         if (clock == null && single) {
             val kind = head.second
