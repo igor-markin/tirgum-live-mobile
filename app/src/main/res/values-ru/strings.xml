@@ -382,6 +382,11 @@
     <string name="rec_delete_ask">Удалить звук этого разговора?</string>
     <string name="rec_delete_text">Текст и перевод останутся. Вернуть звук будет нельзя.</string>
     <string name="rec_delete_text_too">Сотрётся и текст: разговоры ты не сохраняешь, он лежал только рядом со звуком. На экране он останется, пока открыт Тиргум. Вернуть будет нельзя.</string>
+    <string name="talks_broken">Не удалось прочитать разговоров: %1$d. Их файлы повреждены.</string>
+    <string name="talks_broken_delete">Удалить эти файлы</string>
+    <string name="talks_broken_ask">Удалить повреждённые файлы?</string>
+    <string name="talks_broken_text">Сотрутся файлы разговоров, которые не читаются (%1$d), и их звук. Вернуть их нельзя. Остальная история останется.</string>
+    <string name="talk_not_saved">⚠ Разговор не сохранился на телефоне. Проверь, есть ли свободное место</string>
     <string name="delete_text_sound">Удалятся его звук, текст и перевод на телефоне. Вернуть их будет нельзя.</string>
     <string name="report_audio_going">Сначала закончи сеанс</string>
     <string name="report_audio_size">%1$s МБ</string>

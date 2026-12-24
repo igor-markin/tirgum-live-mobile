@@ -71,4 +71,26 @@ class HistoryTest {
         assertEquals("Привет", s.summary)
         org.junit.Assert.assertFalse(s.toJson().has("recording"))
     }
+
+    /** A damaged file is counted, not dropped in silence; the others are read; it goes only when asked. */
+    @Test fun damagedFilesAreCounted() {
+        val dir = Files.createTempDirectory("history").toFile()
+        History(dir).save(History.Session("a", "call", 0L, 60_000L))
+        java.io.File(dir, "b.json").writeText("{\"id\":\"b\",")
+        java.io.File(dir, "c.json").writeText("")
+        val h = History(dir)
+        assertEquals(listOf("a"), h.all().map { it.id })
+        assertEquals(setOf("b", "c"), h.broken.toSet())
+        h.deleteBroken()
+        assertEquals(emptyList<String>(), h.broken)
+        assertEquals(listOf("a.json"), dir.list()!!.toList())
+    }
+
+    @Test fun aSaveThatFailedIsSaid() {
+        val dir = Files.createTempDirectory("history").toFile()
+        java.io.File(dir, "a.json/x").mkdirs()          // the file's place is taken: it cannot be replaced
+        val r = runCatching { History(dir).save(History.Session("a", "call", 0L)) }
+        org.junit.Assert.assertTrue(r.isFailure)
+        org.junit.Assert.assertFalse(java.io.File(dir, "a.json.tmp").exists())
+    }
 }

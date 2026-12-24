@@ -108,6 +108,9 @@ class AppState {
     /** Goes up when a call of the history changed inside (its lines): the screens read it to show the change. */
     var historyVersion by mutableIntStateOf(0)
 
+    /** Talks on the phone whose files could not be read. */
+    var brokenTalks by mutableIntStateOf(0)
+
     // settings mirrored from AppPrefs / LiveSettings
     var overlayOn by mutableStateOf(true)
     var showHebrew by mutableStateOf(true)
@@ -238,6 +241,8 @@ interface AppActions {
     /** The call as a file to share: "txt" or "srt". */
     fun exportCall(id: String, format: String) {}
     fun deleteCall(id: String) {}
+    /** The files of [AppState.brokenTalks] go (asked first on the screen). */
+    fun deleteBroken() {}
     fun setupDone() {}
     /** What a problem report would say about this phone and the last session. */
     fun report() = app.tirgumlive.Report("", "", "", "", "")
