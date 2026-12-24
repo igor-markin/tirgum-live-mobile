@@ -25,11 +25,14 @@ object CallText {
 
     /** The three labels of a call: its language, its transcript, its translation. */
     fun labels(s: History.Session): Triple<String, String, String> {
-        val found = languages(s)
+        // a phrase marked «не иврит» keeps the recognizer's Hebrew letters, but its language is another one
+        val hebrew = s.lines.filter { it.lang == "he" && it.original.isNotBlank() }
+        val found = languages(s).filter { it != "he" || hebrew.any { l -> !l.notHebrew } }.map(::langName) +
+            if (hebrew.any { it.notHebrew }) listOf(tr(R.string.other_language)) else emptyList()
         val lang = when {
             s.lang != "auto" -> tr(R.string.lang_chosen, langName(s.lang))
-            found.size > 1 -> tr(R.string.langs_found, found.joinToString(", ") { langName(it) })
-            found.size == 1 -> tr(R.string.lang_found, langName(found[0]))
+            found.size > 1 -> tr(R.string.langs_found, found.joinToString(", "))
+            found.size == 1 -> tr(R.string.lang_found, found[0])
             else -> tr(R.string.lang_unknown)
         }
         val transcript = when {

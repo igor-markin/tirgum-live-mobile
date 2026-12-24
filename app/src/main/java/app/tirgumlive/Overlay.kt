@@ -20,7 +20,7 @@ import app.tirgumlive.ui.ReturnBubble
 
 /**
  * A small round button over the dialer during a call (no floating panel): one tap opens the call's translation screen again. Without a translation (0.53.0) it is a wide
- * button instead: «Ответить с Тиргум» while a call rings, «Перевести» during a call. It never takes the keyboard focus,
+ * button instead: «Ответить с Тиргумом» while a call rings, «Перевести» during a call. It never takes the keyboard focus,
  * so the dialer keeps working; it can be dragged up and down. On a locked phone it is seen over the dialer's own page ([FLAGS]).
  * It must stay a window, never an activity: Android gives touches beside another app's activity to nobody, however small and
  * see-through it is, and a ringing call could then be neither answered nor declined in the dialer (22.12).

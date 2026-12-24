@@ -16,7 +16,7 @@ import android.provider.Settings
 
 /**
  * Keeps the process alive during a session or a download, and waits for phone calls once their sound is set up. A ringing call ([CallWatch]) gets the floating
- * «Ответить с Тиргум», a call answered as usual or dialed gets «Перевести» ([Overlay], 0.53.0); a call is translated only
+ * «Ответить с Тиргумом», a call answered as usual or dialed gets «Перевести» ([Overlay], 0.53.0); a call is translated only
  * through them. A call is seen by the audio mode (MODE_IN_CALL), which needs no permission; its audio comes through
  * the app's own shell process (shell/ShellLink), so the app itself does not record during a call.
  */
@@ -130,7 +130,7 @@ class CallService : Service() {
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle(tr(R.string.app_name))
-            .setContentText(if (core.state.recording) text + " · " + tr(R.string.rec_now) else text)
+            .setContentText(if (core.state.recording && s?.paused != true) text + " · " + tr(R.string.rec_now) else text)
             .setContentIntent(open)
             .apply {
                 when (offer) {

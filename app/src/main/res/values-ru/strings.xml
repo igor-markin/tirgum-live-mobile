@@ -87,6 +87,7 @@
     <string name="status_mac">на Маке</string>
     <string name="cards_empty">Нажми «Слушать». Каждая фраза на иврите рядом станет карточкой с переводом.</string>
     <string name="cards_waiting">Карточки появятся, как только кто-то заговорит.</string>
+    <string name="cards_paused">Пауза. Нажми «Продолжить», чтобы слушать дальше.</string>
     <string name="cards_need_pack">Сначала скачай пакет перевода.</string>
     <string name="cards_call_open">Открыть звонок</string>
     <string name="card_draft">⋯ черновик</string>
@@ -130,7 +131,7 @@
     <string name="starts_low">запускается</string>
     <string name="translation_hint">Иврит, размер текста, озвучка, микрофон</string>
     <string name="log_hint">Сохранить, отправить или очистить журнал</string>
-    <string name="calls_about">Когда звонят, поверх звонилки появляется кнопка «Ответить с Тиргум»: ответишь ею — звонок переводится. Ответишь как обычно — без перевода; во время звонка перевод включает кнопка «Перевести».</string>
+    <string name="calls_about">Когда звонят, поверх звонилки появляется кнопка «Ответить с Тиргумом»: ответишь ею — звонок переводится. Ответишь как обычно — без перевода; во время звонка перевод включает кнопка «Перевести».</string>
     <string name="bubble">Кружок поверх звонилки</string>
     <string name="bubble_hint">Из звонилки назад к переводу одним нажатием</string>
     <string name="bubble_need">Нужно разрешение «Поверх других приложений»</string>
@@ -145,7 +146,7 @@
     <string name="voice">Озвучка</string>
     <string name="voice_on">Читать перевод вслух</string>
     <string name="voice_on_hint">По-русски, слышишь только ты: в трубке или наушниках. До конца этого разговора</string>
-    <string name="voice_when">Каждый разговор начинается без озвучки. Включить её на один разговор можно кнопкой «Без озвучки» на экране звонка.</string>
+    <string name="voice_when">Каждый разговор начинается без озвучки. Включить её на один разговор можно во время звонка кнопкой «Озвучить», а во время разговора через микрофон — здесь.</string>
     <string name="voice_none">Русских голосов без интернета на телефоне нет: Настройки Android → Синтез речи → Google → русский</string>
     <string name="voice_f">Голос для собеседницы 👩</string>
     <string name="voice_m">Голос для собеседника 👨</string>
@@ -181,7 +182,7 @@
     <string name="call_log_on">Разрешено: в истории видно, кто звонил</string>
     <string name="call_log_why">Чтобы в истории было имя, а не «Звонок». Номера приложение не сохраняет</string>
     <string name="overlay">Поверх других приложений</string>
-    <string name="overlay_why">Для кнопки «Ответить с Тиргум» и кружка над звонилкой</string>
+    <string name="overlay_why">Для кнопки «Ответить с Тиргумом» и кружка над звонилкой</string>
     <string name="notifications">Уведомления</string>
     <string name="notifications_why">Чтобы было видно, что перевод идёт или ждёт звонка</string>
     <string name="attention">Внимание</string>
@@ -230,7 +231,7 @@
     <string name="auto_m_said">авто, слышу мужчину</string>
     <string name="other_said">Собеседник: %1$s. Изменить</string>
     <string name="auto_by_speech">определять по речи</string>
-    <string name="voice_off">Без озвучки</string>
+    <string name="voice_off">Озвучить</string>
     <string name="voice_is_on">Озвучка перевода включена. Выключить</string>
     <string name="voice_is_off">Озвучка перевода выключена. Включить</string>
     <string name="menu_n">Меню %1$d</string>
@@ -244,9 +245,9 @@
     <string name="menu_about">«Нажать» отправит цифру в звонок. Если меню не ответило, нажми цифру на звонилке.</string>
     <string name="return_to">Вернуться к переводу</string>
     <string name="return_said">Тиргум: вернуться к переводу звонка</string>
-    <string name="answer">Ответить с Тиргум</string>
+    <string name="answer">Ответить с Тиргумом</string>
     <string name="translate">Перевести</string>
-    <string name="answer_said">Ответить на звонок с переводом Тиргум</string>
+    <string name="answer_said">Ответить на звонок с переводом Тиргума</string>
     <string name="translate_said">Переводить этот звонок</string>
     <string name="call_deleted">Удалено</string>
     <string name="min_sec">%1$d мин %2$d с</string>
@@ -278,6 +279,7 @@
     <string name="russian">русский</string>
     <string name="english">английский</string>
     <string name="hebrew">иврит</string>
+    <string name="other_language">другой</string>
     <string name="auto_low">авто</string>
     <string name="into_russian">на русский</string>
     <string name="into_english">на английский</string>
@@ -301,9 +303,9 @@
     <string name="channel_hint">Тиргум ждёт звонка или переводит</string>
     <string name="n_call">Перевожу звонок</string>
     <string name="n_mic">Перевожу разговор рядом</string>
-    <string name="n_answer">Звонок: ответь с Тиргум, чтобы переводить</string>
+    <string name="n_answer">Звонок: ответь с Тиргумом, чтобы переводить</string>
     <string name="n_no_translation">Звонок без перевода</string>
-    <string name="n_wait">Жду звонка: «Ответить с Тиргум» включит перевод</string>
+    <string name="n_wait">Жду звонка: «Ответить с Тиргумом» включит перевод</string>
     <string name="n_save_log">Сохранить журнал</string>
     <string name="call_sound_off">звук звонка не подключён. %1$s</string>
     <string name="on_low">включено</string>
@@ -323,6 +325,7 @@
     <string name="journal_hint">Что делало приложение и какие были ошибки, без слов разговоров. Остаётся на телефоне</string>
     <string name="report_hint">Письмо автору, сначала его видно целиком</string>
     <string name="report_what">Что случилось?</string>
+    <string name="report_last">Последний сеанс · %1$s</string>
     <string name="report_with_text">Приложить текст разговора (иврит и перевод)</string>
     <string name="report_text_none">Фраз с последнего запуска нет</string>
     <string name="report_with_audio">Приложить звук последнего сеанса (там голоса людей — только с их согласия)</string>

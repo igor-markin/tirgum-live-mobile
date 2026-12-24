@@ -281,7 +281,7 @@ fun SettingsScreen(state: AppState, actions: AppActions, go: (String) -> Unit, b
             if (state.macMode) SectionRow(Icons.Translate, "Где переводить", if (state.place == "phone") "📱 На телефоне" else "💻 На Маке") { go("mac") }
             if (state.macMode) SectionRow(Icons.Gear, "Для отладки", "Связь с Маком, память, меню звонка") { go("debug") }
             ChoiceRow(tr(R.string.language), null, state.lang, listOf("ru" to "Русский", "en" to "English")) { actions.setPref("lang", it) }
-            SectionRow(Icons.Doc, stringResource(R.string.about_title), stringResource(R.string.about_hint)) { go("about") }
+            SectionRow(Icons.Info, stringResource(R.string.about_title), stringResource(R.string.about_hint)) { go("about") }
             T(tr(R.string.version_line, state.version), 12.sp, p.muted, modifier = Modifier.padding(16.dp))
         }
     }
@@ -435,7 +435,7 @@ fun SetupScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back
     val context = androidx.compose.ui.platform.LocalContext.current
     val onPhone = state.place == "phone"
     val macSet = if (onPhone) state.phoneReady else MacLink.url(context).isNotBlank()
-    val left = listOf(state.micAllowed, state.callAccess == CallAccessUi.READY, state.overlayAllowed, macSet).count { !it }
+    val left = listOf(state.micAllowed, state.callAccess == CallAccessUi.READY, state.overlayAllowed, macSet, state.callLogAllowed, state.notificationsAllowed).count { !it }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.padding(start = 4.dp)) { IconBtn(Icons.Back, tr(R.string.back), p.text, back) }
         Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

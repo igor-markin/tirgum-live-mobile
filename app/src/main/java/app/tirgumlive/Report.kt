@@ -30,6 +30,8 @@ data class Report(
     val log: List<String> = emptyList(),
     /** The other side of the last call as the phone knows it, a name or a number; null: no call, or not known. */
     val contact: String? = null,
+    /** When that session began: the screen says which talk the ticks are about. */
+    val startMs: Long? = null,
 ) {
     /** Minutes of the end of the sound that a letter can take; null: all of it. */
     val soundMinutes: Long? get() = sound?.let { SoundTail.seconds(it, seconds ?: 0) }?.let { (it / 60).coerceAtLeast(1) }

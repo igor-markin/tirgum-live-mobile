@@ -187,6 +187,21 @@ class ScreensTest {
         rule.onNodeWithText("Слушать").performClick()
         assertEquals(listOf("pause", "pause", "stop", "start"), got)
     }
+    /** A pause says so everywhere: nothing is recorded, no cards are promised, and no button breaks inside its word. */
+    @Test fun pausedWithNothingSaid() = paused("cards-paused-empty")
+    @Test @Config(qualifiers = "ru-rRU-w360dp-h740dp-xxhdpi") fun pausedOnANarrowPhone() = paused("cards-paused-narrow")
+    private fun paused(name: String) {
+        shot(name, ready().apply { session = SessionUi("mic", "Микрофон", now, paused = true); recording = true; phoneReady = true }, "home")
+        rule.onNodeWithText("‖ Пауза · на телефоне · без интернета").assertExists()
+        rule.onNodeWithText("● запись", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Пауза. Нажми «Продолжить», чтобы слушать дальше.").assertExists()
+        for (word in listOf("Продолжить", "Закончить")) {
+            val laid = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            rule.onNodeWithText(word, useUnmergedTree = true).fetchSemanticsNode()
+                .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(laid)
+            assertEquals(word, 1, laid.single().lineCount)
+        }
+    }
     /** «Точный» can be brought back: its switch, with its words. */
     @Test fun cardsWithExact() {
         shot("cards-exact", nearby().apply { exactOffered = true }, "home")
@@ -220,7 +235,7 @@ class ScreensTest {
         rule.onNodeWithText("Мак выкл.").assertExists()
         rule.onNodeWithText("Авто").assertExists()
         rule.onNodeWithText("Меню 5").assertExists()
-        rule.onNodeWithText("Без озвучки").assertExists()
+        rule.onNodeWithText("Озвучить").assertExists()
         rule.onNodeWithText("запись и расшифровка").assertDoesNotExist()
         rule.onNodeWithText("Собеседник").assertDoesNotExist()
         rule.onNodeWithText("чистовик").assertDoesNotExist()
@@ -506,6 +521,15 @@ class ScreensTest {
         rule.onNodeWithText("Расшифровка: есть · сразу во время разговора").assertExists()
         rule.onNodeWithText("Перевод: есть · на русский").assertExists()
     }
+    /** A phrase the recognizer was unsure of says so in the history too. */
+    @Test fun callWithADoubtfulPhrase() {
+        val s = History.Session("20261224-123400", "call", now - 3_600_000, now - 3_500_000).apply {
+            lines += History.Line(1, "other", 2.0, "שלום", "Здравствуйте.", true)
+            lines += History.Line(2, "other", 6.0, "תודה רבה", "Большое спасибо.", true, doubt = true)
+        }
+        shot("call-doubt", ready().apply { history.clear(); history += s }, "call:${s.id}")
+        rule.onAllNodesWithText("? не точно").assertCountEquals(1)
+    }
     /** After «Расшифровать» in Russian: the labels say so, the Russian is shown as said, with no translation. */
     @Test fun callTranscribedInRussian() {
         val ru = History.Session("20261128-134900", "call", now - 3_600_000, now - 3_600_000 + 75_000).apply {
@@ -531,9 +555,9 @@ class ScreensTest {
     @Test fun settingsDark() = shot("settings-dark", ready(), "settings", dark = true)
     @Test fun settingsCalls() {
         shot("settings-calls", ready(), "settings/calls")
-        // 0.53.0: no autostart; the floating «Ответить с Тиргум» decides
+        // 0.53.0: no autostart; the floating «Ответить с Тиргумом» decides
         rule.onNodeWithText("Автозапуск на звонке").assertDoesNotExist()
-        rule.onNodeWithText("Ответить с Тиргум", substring = true).assertExists()
+        rule.onNodeWithText("Ответить с Тиргумом", substring = true).assertExists()
         // 10.12: the app is text only: nothing about my voice in a call; how the translation speaks to me stays
         for (t in listOf("Я говорю как", "Сказать себе")) rule.onNodeWithText(t).assertDoesNotExist()
         // 0.38.0: the Mac translates, the phone's gender of address went with the phone's translator
@@ -590,10 +614,11 @@ class ScreensTest {
         var sent = ""
         val with = object : AppActions by actions {
             override fun report() = app.tirgumlive.Report("0.57.0 (167)", "16 (API 36)", "Google Pixel 10 Pro", "Точный", "✓ Полный", 134,
-                call.lines.map { it.original to it.ru }, "приложение 212 МБ, свободно 3,2 из 11,6 ГБ")
+                call.lines.map { it.original to it.ru }, "приложение 212 МБ, свободно 3,2 из 11,6 ГБ", startMs = call.startMs)
             override fun openMail(text: String, withSound: Boolean) { sent = text }
         }
         shot("report", ready(), "report", with = with)
+        rule.onNodeWithText("Последний сеанс · ${day(call.startMs)}, ${time(call.startMs)} · 2 мин 14 с").assertExists()
         rule.onNodeWithText("Клиники и центр", substring = true).assertDoesNotExist()
         rule.onNodeWithText("✉ Открыть письмо").performClick()
         assertTrue("Сеанс: 2:14, фраз: 3" in sent && "Клиники" !in sent)
@@ -624,6 +649,15 @@ class ScreensTest {
     }
     @Test fun settingsXl() = shot("settings-xl", ready(), "settings", font = 2f)
     @Test fun setup() { shot("setup", firstRun(), "setup"); rule.onNodeWithText("Ты говоришь как").assertDoesNotExist(); rule.onNodeWithText("Связать").assertExists(); rule.onNodeWithText("Пробный звонок", substring = true).assertDoesNotExist() }
+    /** «Всё готово» only when all six are done. */
+    @Test fun setupCountsEveryStep() {
+        val state = ready().apply { phoneReady = true; notificationsAllowed = false }
+        rule.setContent { Frame(false, 1f) { TirgumApp(state, actions, "setup") } }
+        rule.onNodeWithText("Остался 1 шаг.", substring = true).assertExists()
+        state.notificationsAllowed = true
+        rule.waitForIdle()
+        rule.onNodeWithText("Всё готово.", substring = true).assertExists()
+    }
     /** 0.20.2: the first run opens on setup alone; back and «Готово» go home instead of nowhere. */
     @Test fun firstSetupGoesBack() {
         val got = mutableListOf<String>()

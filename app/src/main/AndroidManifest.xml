@@ -27,7 +27,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-    <!-- «Ответить с Тиргум» when Telecom has not bound CallWatch (TelecomManager.acceptRingingCall); granted by the shell. -->
+    <!-- «Ответить с Тиргумом» when Telecom has not bound CallWatch (TelecomManager.acceptRingingCall); granted by the shell. -->
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
 
     <!-- 0.25.4: the version of the phone's speech engine (Google TTS) for «О моделях» -->

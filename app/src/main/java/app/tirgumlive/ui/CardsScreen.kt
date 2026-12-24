@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -117,7 +119,8 @@ private fun StatusLine(state: AppState) {
         else -> R.string.status_listening
     })
     val where = stringResource(if (state.place == "phone") R.string.status_phone else R.string.status_mac)
-    val rec = if (state.recording) " · " + stringResource(R.string.rec_now) else ""
+    // nothing is recorded during a pause
+    val rec = if (state.recording && s?.paused != true) " · " + stringResource(R.string.rec_now) else ""
     T("$now · $where$rec", 14.sp, p.text, FontWeight.Medium, line = 20.sp)
     if (broken && MacLink.detail.isNotBlank()) T(MacLink.detail, 13.sp, p.muted, line = 18.sp)
 }
@@ -130,6 +133,7 @@ private fun Empty(state: AppState, go: (String) -> Unit) {
         val needPack = state.place == "phone" && !state.phoneReady
         T(stringResource(when {
             needPack -> R.string.cards_need_pack
+            state.session?.paused == true -> R.string.cards_paused
             state.session != null -> R.string.cards_waiting
             else -> R.string.cards_empty
         }), 18.sp, p.muted, line = 26.sp, align = androidx.compose.ui.text.style.TextAlign.Center)
@@ -273,15 +277,32 @@ private fun Buttons(state: AppState, actions: AppActions, s: SessionUi?, go: (St
                 state.session?.kind == "call" -> Btn(stringResource(R.string.cards_call_open), Modifier.weight(1f), minHeight = 60.dp, size = 18.sp) { go("live") }
                 s == null -> Btn(stringResource(R.string.listen_start), Modifier.weight(1f), icon = Icons.Play, minHeight = 60.dp, size = 20.sp,
                     enabled = state.place != "phone" || state.phoneReady) { actions.startMic() }
-                s.paused -> {
-                    Btn(stringResource(R.string.listen_go_on), Modifier.weight(1f), minHeight = 60.dp, size = 16.sp, sidePadding = 8.dp) { actions.togglePause() }
-                    Btn(stringResource(R.string.listen_end), Modifier.weight(1f), minHeight = 60.dp, size = 16.sp, sidePadding = 8.dp,
-                        container = p.secondaryBox, content = p.onSecondaryBox) { actions.stopSession() }
-                }
+                s.paused -> PausedButtons(actions)
                 else -> Btn(stringResource(R.string.listen_pause), Modifier.weight(1f), icon = Icons.Pause, minHeight = 60.dp, size = 20.sp) { actions.togglePause() }
             }
         }
         Sign(Icons.Flag, stringResource(R.string.report_title)) { go("report") }
+    }
+}
+
+/** «Продолжить» and «Закончить»: side by side where both words fit on one line, else one under the other, never broken inside a word. */
+@Composable
+private fun PausedButtons(actions: AppActions) {
+    val p = LocalPalette.current
+    val goOn = stringResource(R.string.listen_go_on)
+    val end = stringResource(R.string.listen_end)
+    val measurer = rememberTextMeasurer()
+    val look = LocalTextStyle.current.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    val widest = with(LocalDensity.current) { listOf(goOn, end).maxOf { measurer.measure(it, look).size.width }.toDp() }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val beside = widest + 14.dp <= (maxWidth - 8.dp) / 2
+        val size = if (beside) 14.sp else 16.sp
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+            maxItemsInEachRow = if (beside) 2 else 1) {
+            Btn(goOn, Modifier.weight(1f), minHeight = 60.dp, size = size, sidePadding = 6.dp) { actions.togglePause() }
+            Btn(end, Modifier.weight(1f), minHeight = 60.dp, size = size, sidePadding = 6.dp,
+                container = p.secondaryBox, content = p.onSecondaryBox) { actions.stopSession() }
+        }
     }
 }
 

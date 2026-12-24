@@ -8,7 +8,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Follows phone calls without any screen of its own, so that the app's keypad and «Нажать» send a real DTMF tone into the
- * call, «Завершить» ends it and «Ответить с Тиргум» answers a ringing one (0.53.0); [changed] tells Core of each step.
+ * call, «Завершить» ends it and «Ответить с Тиргумом» answers a ringing one (0.53.0); [changed] tells Core of each step.
  * Telecom binds it only while the app holds the MANAGE_ONGOING_CALLS app op, which the app's own shell process grants
  * ([CallAudio.allowCallControl]). Without it [dtmf] answers false and the key goes to the dialer as before.
  */

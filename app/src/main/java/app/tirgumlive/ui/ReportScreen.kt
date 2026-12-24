@@ -46,6 +46,11 @@ fun ReportScreen(state: AppState, actions: AppActions, back: () -> Unit) {
         Header(stringResource(R.string.report_title), back = back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(what, { what = it }, Modifier.fillMaxWidth(), minLines = 3, label = { T(stringResource(R.string.report_what), 14.sp, p.muted) })
+            // which talk the ticks below are about: it may be an old one
+            report.startMs?.let { at ->
+                val long = report.seconds ?: 0
+                T(stringResource(R.string.report_last, "${day(at)}, ${time(at)} · ${stringResource(R.string.min_sec, long / 60, long % 60)}"), 14.sp, p.text, FontWeight.Medium, line = 20.sp)
+            }
             Tick(stringResource(R.string.report_with_audio), when {
                 report.going -> stringResource(R.string.report_audio_going)
                 report.sound == null -> stringResource(R.string.report_audio_none)

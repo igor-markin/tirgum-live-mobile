@@ -23,6 +23,21 @@ class HistoryTest {
         assertEquals("«Лотем Дент», здравствуйте.", back.summary)
     }
 
+    /** «не иврит» is no summary of a talk that has translated phrases; the doubt of a phrase is kept. */
+    @Test fun aPhraseThatIsNotHebrew() {
+        val s = History.Session("20261224-123400", "call", 1_000L, 60_000L)
+        s.lines += History.Line(1, "other", 7.0, "נוטה בליט", "не иврит", true)
+        assertEquals("не иврит", s.summary)
+        s.lines += History.Line(2, "other", 16.0, "תודה רבה", "Большое спасибо.", true, doubt = true)
+        assertEquals("Большое спасибо.", s.summary)
+        val back = History.Session.fromJson(JSONObject(s.toJson().toString()))
+        assertEquals(s.lines, back.lines)
+        assertEquals(listOf(false, true), back.lines.map { it.doubt })
+        assertEquals("Языки: иврит, другой · определены сами", CallText.labels(back).first)
+        back.lines.removeAt(1)
+        assertEquals("Язык: другой · определён сам", CallText.labels(back).first)
+    }
+
     @Test fun storeKeepsAndDeletes() {
         val dir = Files.createTempDirectory("history").toFile()
         val h = History(dir)
