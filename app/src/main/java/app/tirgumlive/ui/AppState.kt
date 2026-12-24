@@ -73,6 +73,8 @@ class AppState {
     var callAccess by mutableStateOf(CallAccessUi.NOT_PAIRED)
     /** Paired once, and now only the user can bring the call sound back ([app.tirgumlive.SoundLoss]). */
     var callSoundLost by mutableStateOf(false)
+    /** The user stopped the call sound: nothing starts it or asks for it until the user does. */
+    var callSoundStopped by mutableStateOf(false)
     /** Why the last start of the call-audio process failed, empty when it did not. */
     var callAccessError by mutableStateOf("")
     /** What the guide to the call sound reads off the phone ([guideStep]). */
@@ -198,6 +200,7 @@ interface AppActions {
     fun requestMic() {}
     /** Starts the call-audio process now. */
     fun startCallAccess() {}
+    fun stopCallAccess() {}
     /** Waits for the code of Wireless debugging (for its port alone on a paired phone) and opens its page. */
     fun pairCallAccess() {}
     /** After a failure: the guide goes back to the step the phone is on. */

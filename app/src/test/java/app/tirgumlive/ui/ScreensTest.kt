@@ -690,6 +690,20 @@ class ScreensTest {
         rule.onNodeWithText("Включить").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Шаг 3 из 5").assertExists()
     }
+    @Test fun theCallSoundIsStoppedAndStartedAgain() {
+        val got = mutableListOf<String>()
+        val s = ready().apply { phoneReady = true; wifiOn = true; developerOn = true; callAccess = CallAccessUi.READY; session = null }
+        shot("calls-stop", s, "settings/calls", with = object : AppActions {
+            override fun stopCallAccess() { got += "stop"; s.callAccess = CallAccessUi.OFF; s.callSoundStopped = true }
+            override fun startCallAccess() { got += "start"; s.callAccess = CallAccessUi.STARTING; s.callSoundStopped = false }
+        })
+        rule.onNodeWithText("Остановить звук звонка").performClick(); rule.waitForIdle()
+        assertEquals("asked first", emptyList<String>(), got)
+        rule.onNodeWithText("Остановить").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Остановить звук звонка").assertDoesNotExist()
+        rule.onNodeWithText("Остановлен тобой", substring = true).performClick(); rule.waitForIdle()
+        assertEquals(listOf("stop", "start"), got)
+    }
     @Test fun homeWithoutTheCallSound() {
         val s = ready().apply { phoneReady = true; wifiOn = true; developerOn = true; callAccess = CallAccessUi.OFF; callSoundLost = true }
         shot("home-no-sound", s, "home")

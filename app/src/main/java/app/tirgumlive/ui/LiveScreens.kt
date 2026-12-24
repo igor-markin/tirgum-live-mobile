@@ -195,7 +195,7 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
         tr(R.string.rec_now).takeIf { live && state.recording }).joinToString(" · ")
         else if (s == null) tr(R.string.ended) else if (state.recording) tr(R.string.rec_now) else null
     // without the call's sound nothing will be translated: no promise that it will
-    val deaf = live && state.callAccess != CallAccessUi.READY && (state.callSoundLost || state.callAccess == CallAccessUi.NOT_PAIRED)
+    val deaf = live && state.callAccess != CallAccessUi.READY && (state.callSoundLost || state.callSoundStopped || state.callAccess == CallAccessUi.NOT_PAIRED)
     GlassScreen(top = {
         // a call in progress: the engine, the other side, the voice and the menu in one row of signs and words, on the same glass
         Header(title, subtitle, back = back, maxLines = if (call) 1 else 2, more = if (live) ({ CallStatusRow(state, actions) { go("menu") } }) else null) {

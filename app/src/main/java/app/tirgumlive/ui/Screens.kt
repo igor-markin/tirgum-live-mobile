@@ -361,8 +361,18 @@ private fun CallsBlock(state: AppState, actions: AppActions, go: (String) -> Uni
         CallAccessUi.READY -> tr(R.string.calls_ready)
         CallAccessUi.STARTING -> tr(R.string.calls_starting)
         CallAccessUi.NOT_PAIRED -> stringResource(R.string.calls_pair_short)
-        CallAccessUi.OFF -> stringResource(R.string.calls_start_short)
+        CallAccessUi.OFF -> stringResource(if (state.callSoundStopped) R.string.calls_stopped else R.string.calls_start_short)
     }, onClick = { go("pair") }) { Ico(Icons.Chevron, p.muted, 20.dp) }
+    // not in the middle of a talk
+    if (state.callAccess == CallAccessUi.READY && state.session == null) {
+        var asking by remember { mutableStateOf(false) }
+        SettingRow(stringResource(R.string.calls_stop), stringResource(R.string.calls_stop_hint), onClick = { asking = true })
+        if (asking) AlertDialog(onDismissRequest = { asking = false },
+            title = { Text(stringResource(R.string.calls_stop_ask)) },
+            text = { Text(stringResource(R.string.calls_stop_text)) },
+            confirmButton = { TextButton({ asking = false; actions.stopCallAccess() }) { Text(stringResource(R.string.calls_stop_yes)) } },
+            dismissButton = { TextButton({ asking = false }) { Text(stringResource(R.string.cancel)) } })
+    }
 }
 
 @Composable

@@ -56,7 +56,12 @@ in the usual way:
 - `ANSWER_PHONE_CALLS`: to answer a ringing call when you press «Answer with Tirgum»;
 - `MANAGE_ONGOING_CALLS`: to know that a call began or ended, press keys in it, mute it, switch the loudspeaker and end it by the app's buttons.
 
-To take them back: remove the device «Tirgum» in Wireless debugging and restart the phone, which stops the process; the three rights
+To stop the process: Settings → Calls → "Stop the call sound". It does not start again until you turn the call sound on.
+
+When the app switches Wireless debugging on by itself, it switches it off again as soon as the process runs; if the app was closed
+in between, it does so at its next start.
+
+To take the rights back: remove the device «Tirgum» in Wireless debugging and restart the phone, which stops the process; the three rights
 go when the app is uninstalled.
 
 ## Sharing

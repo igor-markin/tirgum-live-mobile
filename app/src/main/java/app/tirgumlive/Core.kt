@@ -217,6 +217,7 @@ class Core(private val app: Application) : AppActions {
             CallAudio.State.NOT_PAIRED -> CallAccessUi.NOT_PAIRED
             CallAudio.State.OFF -> CallAccessUi.OFF
         }
+        state.callSoundStopped = ShellLink.stopped(app)
         state.callAccessError = calls.startError
         if (s != lastCallAccess) {
             lastCallAccess = s
@@ -225,6 +226,11 @@ class Core(private val app: Application) : AppActions {
         }
         // paired, but the shell process does not run (after a reboot, an update): start it when the phone lets us
         if (s == CallAudio.State.OFF) calls.bind()
+    }
+
+    override fun stopCallAccess() {
+        if (session != null) return
+        thread(name = "shell-stop") { ShellLink.stop(app); main.post { refreshCallAccess() } }
     }
 
     override fun startCallAccess() {

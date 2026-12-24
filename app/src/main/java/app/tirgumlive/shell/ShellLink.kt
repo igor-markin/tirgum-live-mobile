@@ -50,6 +50,27 @@ object ShellLink {
     /** Called (any thread) when the binder came or went, or a start began or ended. */
     val listeners = CopyOnWriteArrayList<() -> Unit>()
 
+    private const val SWITCHED = "wireless_switched"
+    private const val STOPPED = "stopped"
+    private fun prefs(context: Context) = context.getSharedPreferences("shell", Context.MODE_PRIVATE)
+
+    /** The user stopped the process ([stop]): it does not come back by itself, only when asked. */
+    fun stopped(context: Context): Boolean = prefs(context).getBoolean(STOPPED, false)
+
+    /** The user wants the call sound (again). */
+    fun wanted(context: Context) { if (stopped(context)) prefs(context).edit().remove(STOPPED).commit() }
+
+    /**
+     * At the app's start: a start that never ended (the app was killed in the middle) left Wireless debugging on.
+     * It was the app that switched it on, so the app switches it off.
+     */
+    fun tidy(context: Context) {
+        if (!prefs(context).getBoolean(SWITCHED, false)) return
+        val off = !wirelessOn(context) || runCatching { Settings.Global.putInt(context.contentResolver, ADB_WIFI, 0) }.getOrDefault(false)
+        if (off) prefs(context).edit().remove(SWITCHED).commit()
+        Trace.event("shell_link", "event" to "left_on", "off" to off)
+    }
+
     private fun changed() = listeners.forEach { runCatching { it() } }
 
     /** READY only for a process of this APK's version: an older one (left from before an update) counts as OFF. */
@@ -71,7 +92,7 @@ object ShellLink {
     private fun switchesItself(context: Context): Boolean = canSwitchWireless(context) && KnownWifi.trusted(context)
 
     /** Paired, not running, and the app cannot bring it back alone: the user has to switch Wireless debugging on. */
-    fun needsUser(context: Context): Boolean = state(context) == State.OFF && !wirelessOn(context) &&
+    fun needsUser(context: Context): Boolean = !stopped(context) && state(context) == State.OFF && !wirelessOn(context) &&
         (!switchesItself(context) || failures > 0) && SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime() > HANDOVER_MS
 
     /** False also when Android does not let the app read it. */
@@ -82,6 +103,11 @@ object ShellLink {
     fun accept(context: Context, binder: IBinder, token: String, version: Int): Boolean {
         if (token != token(context)) {
             Log.w(TAG, "a shell process with another token: refused")
+            return false
+        }
+        if (stopped(context)) {
+            // it was told to end and did not hear it
+            runCatching { ICallAudio.Stub.asInterface(binder).destroy() }
             return false
         }
         val old = service
@@ -114,6 +140,7 @@ object ShellLink {
     /** Starts the process in the background if it should be running and is not; unless [force], with a growing pause after failures. [asked]: the user pressed it. */
     fun kick(context: Context, force: Boolean = false, asked: Boolean = false) {
         val ctx = context.applicationContext
+        if (asked) wanted(ctx) else if (stopped(ctx)) return
         val alive = service?.asBinder()?.pingBinder() == true
         val current = alive && serviceVersion == BuildConfig.VERSION_CODE
         if (current || starting) return
@@ -153,9 +180,12 @@ object ShellLink {
         try {
             if (!wirelessOn(ctx) && (asked && canSwitchWireless(ctx) || switchesItself(ctx))) {
                 try {
+                    // on the disk first: whatever happens to the app, the next start switches it off ([tidy])
+                    prefs(ctx).edit().putBoolean(SWITCHED, true).commit()
                     Settings.Global.putInt(ctx.contentResolver, ADB_WIFI, 1)
                     switchedOn = true
                 } catch (e: SecurityException) {
+                    prefs(ctx).edit().remove(SWITCHED).commit()
                     // Android 17: «Permission denial, must have one of: [android.permission.MANAGE_DEBUGGING]».
                     // Go on: Wireless debugging may be on already (and only unreadable).
                     switchRefused = true
@@ -198,7 +228,8 @@ object ShellLink {
                 "switched_on" to switchedOn, "ms" to (SystemClock.elapsedRealtime() - t0))
             return false
         } finally {
-            if (switchedOn) runCatching { Settings.Global.putInt(ctx.contentResolver, ADB_WIFI, 0) }
+            if (switchedOn && runCatching { Settings.Global.putInt(ctx.contentResolver, ADB_WIFI, 0) }.getOrDefault(false))
+                prefs(ctx).edit().remove(SWITCHED).commit()
             starting = false
             changed()
         }
@@ -233,11 +264,13 @@ object ShellLink {
         }
     }
 
-    /** Ends the shell process (from the settings: «Остановить»). */
-    fun stop() {
-        val s = service ?: return
+    /** Ends the shell process (from the settings: «Остановить»); it stays ended until the user starts it. */
+    fun stop(context: Context) {
+        prefs(context).edit().putBoolean(STOPPED, true).commit()
+        Trace.event("shell_link", "event" to "stopped")
+        val s = service
         service = null
-        runCatching { s.destroy() }
+        if (s != null) runCatching { s.destroy() }
         changed()
     }
 
@@ -249,7 +282,7 @@ object ShellLink {
      */
     fun token(context: Context): String {
         synchronized(tokenLock) {
-            val prefs = context.getSharedPreferences("shell", Context.MODE_PRIVATE)
+            val prefs = prefs(context)
             prefs.getString("token", null)?.let { return it }
             val bytes = ByteArray(16).also { SecureRandom().nextBytes(it) }
             val t = bytes.joinToString("") { "%02x".format(it) }
