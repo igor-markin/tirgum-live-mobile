@@ -73,6 +73,7 @@ class Core(private val app: Application) : AppActions {
     private fun forgetMacVoice() { awaited.clear(); missed.clear(); misses = 0 }
 
     init {
+        ruVoice.lost = { main.post { if (state.speakRu) { speak(false); state.note = tr(R.string.voice_lost); changed() } } }
         // Telecom has no call left: the session ends too (0.53.5, 18.12 13:47: with the other side through the app the audio
         // mode stayed MODE_CALL_REDIRECT after the call, so the mode alone never said the call was over)
         CallWatch.ended = { main.post { ruVoice.hangUp(); macVoice.hangUp(); if (session?.kind == "call") callEnded() } }
@@ -504,14 +505,34 @@ class Core(private val app: Application) : AppActions {
     override fun micToggle() {
         val off = !state.micOff
         state.micOff = off
-        thread(name = "mic-toggle") {
+        micLine.execute {
             // the call's own mute, as the dialer's button; without Telecom, the phone's microphone mute
             val telecom = runCatching { CallWatch.setMuted(off) }.getOrDefault(false)
+            // the phone's own mute is no call's: it would outlive this one ([giveMicBack])
+            if (!telecom && off) prefs.edit().putBoolean(PHONE_MUTED, true).commit()
             val how = if (telecom) "telecom" else calls.micMute(off)
+            if (!telecom && !off) prefs.edit().putBoolean(PHONE_MUTED, false).commit()
             Trace.event("mic_toggle", "off" to off, "how" to how)
         }
         changed()
     }
+
+    /** One line, so that the last press is the one that stays. */
+    private val micLine = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "mic-toggle") }
+
+    /** No call goes on: a microphone muted for the whole phone is on again, also after the app was closed in the middle of a call. */
+    private fun giveMicBack() {
+        if (!prefs.getBoolean(PHONE_MUTED, false) || !calls.isConnected || givingBack) return
+        givingBack = true
+        micLine.execute {
+            val how = calls.micMute(false)
+            // "mic muted false, …": the shell process says what Android has now
+            if (how.startsWith("mic muted false")) prefs.edit().putBoolean(PHONE_MUTED, false).commit()
+            Trace.event("mic_toggle", "off" to false, "how" to how, "why" to "no call")
+            main.post { givingBack = false }
+        }
+    }
+    private var givingBack = false
 
     override fun speakerToggle() {
         val on = !state.speakerOn
@@ -538,7 +559,7 @@ class Core(private val app: Application) : AppActions {
     fun callsChanged() {
         // not the audio mode alone: it stays a call a moment after the end, and the button flashed «Перевести»
         val inCallNow = CallWatch.inCall(inCall(audio.mode))
-        if (!CallWatch.ringing && !inCallNow) wanted = false
+        if (!CallWatch.ringing && !inCallNow) { wanted = false; giveMicBack() }
         val offer = when {
             session?.kind == "call" -> null
             CallWatch.ringing && !wanted -> Offer.ANSWER
@@ -1192,6 +1213,8 @@ class Core(private val app: Application) : AppActions {
         /** Switches kept in the app's preferences, not in LiveSettings. */
         val PREF_KNOBS = setOf("me_chosen")
         /** After so many phrases in a row without the Mac's voice the phone's voice reads the rest of the call. */
+        /** The preference: the phone's microphone was muted by [micToggle] without Telecom. */
+        private const val PHONE_MUTED = "phone_muted"
         /** The call log is asked this long after a call at the earliest, then a few times more. */
         private const val LOG_MS = 3_000L
         private const val NAME_AGAIN_MS = 5_000L

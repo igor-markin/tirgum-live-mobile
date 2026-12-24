@@ -267,6 +267,7 @@
     <string name="answer_failed">Не получилось ответить отсюда. Ответь на звонилке и нажми «Перевести»</string>
     <string name="need_mic">Нужен доступ к микрофону</string>
     <string name="voice_headphones">Озвучка играет только в наушники: подключи их</string>
+    <string name="voice_lost">⚠ Голос телефона не отвечает: озвучка выключена. Перевод на экране продолжается</string>
     <string name="hang_up_failed">Не получилось завершить звонок отсюда. Заверши его на звонилке</string>
     <string name="press_failed">Не получилось нажать %1$s: нет доступа к звонку. Нажми %1$s на звонилке</string>
     <string name="file_saved">Файл %1$s в «Загрузках»</string>
@@ -301,6 +302,7 @@
     <string name="call_sound_failed">Звук звонка не открылся: %1$s</string>
     <string name="loading_models">Загружаю модели</string>
     <string name="engine_stopped">Перевод остановился: %1$s</string>
+    <string name="engine_stopped_rec">⚠ Перевод остановился, запись идёт.</string>
     <string name="sound_error">Звук: %1$s</string>
     <string name="channel">Работа Тиргума</string>
     <string name="channel_hint">Тиргум ждёт звонка или переводит</string>

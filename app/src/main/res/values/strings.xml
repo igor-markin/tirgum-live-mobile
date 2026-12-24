@@ -267,6 +267,7 @@
     <string name="answer_failed">Could not answer from here. Answer in the dialer and tap «Translate»</string>
     <string name="need_mic">Access to the microphone is needed</string>
     <string name="voice_headphones">The voice plays into headphones only: connect them</string>
+    <string name="voice_lost">⚠ The voice of the phone does not answer: reading aloud is off. The translation on the screen goes on</string>
     <string name="hang_up_failed">Could not end the call from here. End it in the dialer</string>
     <string name="press_failed">Could not press %1$s: no access to the call. Press %1$s in the dialer</string>
     <string name="file_saved">The file %1$s is in «Downloads»</string>
@@ -301,6 +302,7 @@
     <string name="call_sound_failed">The call sound did not open: %1$s</string>
     <string name="loading_models">Loading the models</string>
     <string name="engine_stopped">The translation stopped: %1$s</string>
+    <string name="engine_stopped_rec">⚠ The translation stopped, the recording goes on.</string>
     <string name="sound_error">Sound: %1$s</string>
     <string name="channel">Tirgum at work</string>
     <string name="channel_hint">Shown while Tirgum translates or waits for a call</string>
