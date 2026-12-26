@@ -47,6 +47,9 @@ object Terms {
         // an office, 23.12: «אני אפתח לכם את התיק באותו יום» («я открою твою сумку»): a file that is opened is a case, not a bag
         Term(Regex("(?<=(?:^|\\s)(?:אפתח|נפתח|תפתח|תפתחי|יפתחו|לפתוח|פותח|פותחת|פותחים|פתחתי|פתחנו|פתחו)(?: לכם| לך| לנו| לי)?(?: את)? )ה?תיק(?! גב)(?!\\p{L})"), "дело"),
         Term(Regex("(?<=(?:^|\\s)מספר )ה?תיק(?!\\p{L})"), "дела"),
+        // a city's hotline: «פתחתי לך פנייה» («открыла тебе звонок»): what is opened there is a request, not a turn or a call
+        Term(Regex("(?<=(?:^|\\s)(?:אפתח|נפתח|תפתח|תפתחי|לפתוח|פותח|פותחת|פותחים|פתחתי|פתחת|פתחנו|פתחו)(?: לכם| לך| לנו| לי)?(?: את)? )ה?(?:פנייה|קריאה)(?!\\p{L})"), "обращение"),
+        Term(Regex("(?<=^|\\s)נפתחה(?: לך| לכם| לנו)? ה?(?:פנייה|קריאה)(?: חדשה)?(?!\\p{L})"), "обращение открыто"),
     )
 
     /** The translator keeps a number as it is: the journal's «mt_term_check» measures which marks survive he→en→ru. */
@@ -92,7 +95,7 @@ object Terms {
      * is left, then the rest of `entries`. With [found] no marks are made: it gets
      * the Russian forms of each term, which stays in Hebrew.
      */
-    fun mark(text: String, entries: List<Term> = forText(text), found: ((List<String>) -> Unit)? = null): Pair<String, List<String>> {
+    fun mark(text: String, entries: List<Term> = forText(text), houses: Boolean = false, found: ((List<String>) -> Unit)? = null): Pair<String, List<String>> {
         if (!enabled) return text to emptyList()
         val ru = mutableListOf<String>()
         var out = text
@@ -108,7 +111,7 @@ object Terms {
         // keeps the case of a word («от налоговой»), then our own word list, which the shared dictionary already holds
         val (phrases, words) = entries.partition { it in ENTRIES }
         apply(phrases)
-        out = SharedTerms.mark(out, ru, 0, found)
+        out = SharedTerms.mark(out, ru, 0, found, houses)
         apply(words)
         return out to ru
     }
@@ -126,12 +129,22 @@ object Terms {
         val plain = if (fixed) null else raw(bare)
         if (plain != null && terms.all { forms -> forms.any { says(plain, it) } }) return plain to false
         val (marked, ru) = mark(text)
-        return unmark(raw(marked), ru)?.let { it to false } ?: ((plain ?: raw(bare)) to true)
+        // the quotes round a first mark can spoil its number («"9301", שלום» came back as 19931), and so can the number of a house after it
+        // («9301 5»)
+        val said = unmark(raw(marked), ru)
+            ?: marked.replace(QUOTED_MARK, "$1").takeIf { it != marked }?.let { unmark(raw(it), ru) }
+            ?: mark(text, houses = true).takeIf { it.first != marked }?.let { (again, all) -> unmark(raw(again), all) }
+        return said?.let { it.replaceFirstChar(Char::uppercaseChar) to false } ?: ((plain ?: raw(bare)) to true)
     }
+
+    private val QUOTED_MARK = Regex("^\"([A-Za-z0-9]+)\"")
 
     private fun says(text: String, term: String) =
         Regex("(?iu)(?<![\\p{L}\\p{N}])" + Regex.escape(term) + "(?![\\p{L}\\p{N}])").containsMatchIn(text)
 
+    /** «в улице ха-Алон»: a street takes «на» ([Streets]). */
+    private val ON_STREET = Regex("^(?:улиц|бульвар)")
+    private val IN_ALONE = Regex("(?<!\\p{L})[Вв] $")
     private val O_ALONE = Regex("(?<!\\p{L})([оО]) $")
 
     /** The translation with each mark as its Russian; null when a mark is missing or doubled. */
@@ -150,6 +163,7 @@ object Terms {
             val word = SharedTerms.resolve(r, s.substring(0, at.first))
             // «письмо о аресте»: before a vowel «о» is «об»
             val before = s.substring(0, at.first).let { if (word.first() in "аиоуэАИОУЭ") it.replace(O_ALONE, "$1б ") else it }
+                .let { if (ON_STREET.containsMatchIn(word)) it.replace(IN_ALONE) { m -> if (m.value[0] == 'В') "На " else "на " } else it }
             s = before + word + s.substring(at.last + 1).let { it.drop(yearAfter(it)) }
         }
         return s

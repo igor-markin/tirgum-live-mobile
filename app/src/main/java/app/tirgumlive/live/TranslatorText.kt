@@ -322,6 +322,13 @@ object TranslatorText {
         return translate(subject).trim().trimEnd('.', ',', ';', ':', ' ') + ", нажмите $key$n."
     }
 
+    private val WHERE_IS_IT = Regex("(?<!\\p{L})איפה זה(?=[,.?!]| ב|$)")
+    private val WHERE_IS_HE = Regex("(?<!\\p{L})([Гг]де) (?:он|она|оно)(?!\\p{L})")
+
+    /** «איפה זה?» asks for a place: through English («where is it») it came back «Где он?». */
+    fun where(hebrew: String, ru: String): String =
+        if (WHERE_IS_IT.containsMatchIn(hebrew)) WHERE_IS_HE.replace(ru, "$1 это") else ru
+
     /** The Russian a translator call gives back. */
     fun russian(text: String): String {
         if (text.isBlank()) return text

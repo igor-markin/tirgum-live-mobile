@@ -81,6 +81,7 @@ class BergamotEngine(dirs: Map<String, File>, engine: Map<String, Map<String, St
         fun withTerms(s: String) = app.tirgumlive.live.Terms.translate(s, ::raw)
         var out = if (from == "he" && to == "ru") withTerms(source).also { lastTermsLost = it.second }.first else raw(source)
         if (to == "ru") out = TranslatorText.russian(out)
+        if (from == "he" && to == "ru") out = TranslatorText.where(source, out)
         if (from == "he" && to == "ru") out = TranslatorText.withPress(source, out) { subject ->
             TranslatorText.russian(withTerms(subject).first)
         }
