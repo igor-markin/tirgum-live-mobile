@@ -24,10 +24,10 @@ object SharedTerms {
 
     fun quoted(entry: String) = entry.length > 1 && entry[0] == PLACE && entry[1] == 'q'
 
-    /** The dictionary file (assets/tirgum-core/terms.tsv) and the app's own (assets/terms-app.tsv: papers, taxes, benefits). Without them the app works as before. */
+    /** The dictionary file (assets/tirgum-core/terms.tsv), the app's own (assets/terms-app.tsv: papers, taxes, benefits) and the [Streets]. Without them the app works as before. */
     fun load(tsv: String, own: String = "") {
         // the app's own rows after the shared ones, which win; [own] has the same columns
-        index = Index(tsv.trimEnd('\n') + "\n" + own.substringAfter('\n', ""))
+        index = Index(tsv.trimEnd('\n') + "\n" + own.substringAfter('\n', "").trimEnd('\n') + "\n" + Streets.rows)
     }
 
     fun isLoaded() = index != null
@@ -41,7 +41,7 @@ object SharedTerms {
      * [text] with the shared terms replaced. Each mark gets the number [first] + the size of [ru] and its entry is added
      * to [ru]. A text with Hebrew points is left alone (the reader works on the text without them, so positions differ).
      */
-    fun mark(text: String, ru: MutableList<String>, first: Int, found: ((List<String>) -> Unit)? = null): String {
+    fun mark(text: String, ru: MutableList<String>, first: Int, found: ((List<String>) -> Unit)? = null, houses: Boolean = false): String {
         val idx = index ?: return text
         if (normalize(text).length != text.length) return text
         val plan = idx.plan(text, "speech")
@@ -53,12 +53,16 @@ object SharedTerms {
             // a prefix stays in front as its own word, except ה, which goes with the term (tirgum-core spec/PREFIX-MEASUREMENT.md)
             val keep = if (m.pre.endsWith("ה")) m.pre.dropLast(1) else m.pre
             val from = m.s - m.pre.length
+            var end = m.e
             val body = when (m.scope) {
                 "inline-forced" -> {
                     // a bare mark at the start of a sentence makes the model read the verb after it as a command:
                     // in quotes the verb stays in the past tense (tirgum-core measurement m7)
                     val initial = keep.isEmpty() && text.substring(0, from).isBlank()
-                    ru += PLACE.toString() + (if (initial) "q" else "p") + m.he
+                    // [houses]: the number of a house goes into the mark of its street
+                    val house = if (houses && Streets.named(m.he)) HOUSE.find(text.substring(m.e)) else null
+                    if (house != null) end = m.e + house.value.length
+                    ru += PLACE.toString() + (if (initial) "q" else "p") + m.he + (house?.let { PLACE + it.groupValues[1] } ?: "")
                     val mark = Terms.markOf(first + ru.size - 1)
                     if (initial) "\"$mark\"" else mark
                 }
@@ -68,7 +72,7 @@ object SharedTerms {
             out.append(text, at, from)
             if (keep.isNotEmpty()) out.append(keep).append(' ')
             out.append(body)
-            at = m.e
+            at = end
         }
         return out.append(text, at, text.length).toString()
     }
@@ -86,7 +90,8 @@ object SharedTerms {
     /** What stands in the Russian for a mark's entry; [before] is the Russian text in front of the mark. */
     fun resolve(entry: String, before: String): String {
         if (entry.isEmpty() || entry[0] != PLACE) return entry
-        val he = entry.substring(2)
+        val he = entry.substring(2).substringBefore(PLACE)
+        entry.substring(2).substringAfter(PLACE, "").let { if (it.isNotEmpty()) return resolve(entry.substringBeforeLast(PLACE), before) + ", " + it }
         val t = index?.termFor(he, "speech") ?: return he
         // «у меня неправильный заказ»: what somebody has is named, the shared rule takes «меня» for a title in the genitive
         if (HAS.containsMatchIn(before)) return t.ru
@@ -98,6 +103,8 @@ object SharedTerms {
             else -> form
         }
     }
+
+    private val HOUSE = Regex("^ ([0-9]{1,3})(?![0-9:%]|[.,-][0-9])")
 
     private val HAS = Regex("(?iu)(?<!\\p{L})у (?:меня|тебя|него|не[её]|нас|вас|них)\\s+$")
 

@@ -142,6 +142,16 @@ object LiveText {
         // the greeting of a call, 22.12: «הלו» heard as «walk» and as the surname Halevi («Халеви, здравствуйте»); the second only as a whole phrase
         Regex("^הלוך(?=,? [^.?!]*מה (?:נשמע|שלומך|קורה|המצב)(?!\\p{L}))") to "הלו",
         Regex("^הלוי(?=, שלום[.!]?$)") to "הלו",
+        // a call to a city's hotline, 26.12: «you sent» as the name Elazar, «לרטרינר» («Ретринеру»), «ווקשה» («жестко»), «מכונית של נטושה» (the car was lost), and
+        // «משעול», a lane, as «from Saul» and as a plain
+        Regex("(?<!\\p{L})([ושכ]{0,2}[הבלמ]?)רטרינר(ית|ים)?(?!\\p{L})") to "$1ווטרינר$2",
+        Regex("(?<!\\p{L})אלעזר(?= ל(?:נו|י) (?:תמונ|סרטו|הודע))") to "שלחת",
+        Regex("(?<!\\p{L})ווקשה(?!\\p{L})") to "בבקשה",
+        Regex("(?<!\\p{L})([ושכ]{0,2}[הבלמ]?מכונית) של נטושה(?!\\p{L})") to "$1 נטושה",
+        Regex("(?<!\\p{L})(ו?ב)משאול(?!\\p{L})") to "$1משעול",
+        Streets.PLAIN to "$1משעול",
+        // «ומה זה השני, …?» («А что другой, …»)
+        Regex("(?<!\\p{L})(ו?מה) זה השני(?=[,.?]|$)") to "$1 זה הדבר השני",
         // a phrase of one word: «Ницце» and «Справа»
         Regex("^אחלה(?=[.,!]?$)") to "מצוין",
         Regex("^נכון$") to "נכון.",
