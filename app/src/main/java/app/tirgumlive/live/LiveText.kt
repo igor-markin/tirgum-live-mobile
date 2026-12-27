@@ -96,6 +96,10 @@ object LiveText {
      * здравствуйте»), not part of the name («Шломо»). A comma before it says so to the translator (both models,
      * a phone menu). Only within the first [GREETING_AT] words and when the word before has no mark.
      */
+    private const val FIND_OUT = "[ושל]{0,2}(?:אבדוק|נבדוק|תבדוק|תבדקי|תבדקו|יבדקו|בדוק|בודקת?|בודקים|אברר|נברר|ברר|מבררת?|דעת|ראות|אראה|נראה)"
+    /** The end of the clause, or a word that says when: not «איפה זה עומד בחדר». */
+    private const val NO_PLACE = "[,.?!]|$| ו| עכשיו| כרגע| היום"
+
     /**
      * The recognizer's known slips, fixed for the translator only; the shown Hebrew stays as heard. A real word is replaced
      * only next to the words it is said with in that place.
@@ -152,6 +156,22 @@ object LiveText {
         Streets.PLAIN to "$1משעול",
         // «ומה זה השני, …?» («А что другой, …»)
         Regex("(?<!\\p{L})(ו?מה) זה השני(?=[,.?]|$)") to "$1 זה הדבר השני",
+        // a call about a job, 27.12: «will call» heard as «will have trouble» («у меня будут проблемы с ними»), the employment bureau as «a weight on the
+        // sukkah», a job interview as an idea, «contact with you» as a word that does not exist
+        Regex("(?<!\\p{L})([ושכ]{0,2}[אתינמ])תקשה(?= (?:אליי?|אליי?ך|אליו|אליה|אלינו|אליכם|אליכן|אליהם|אליהן)(?!\\p{L}))") to "$1תקשר",
+        Regex("(?<!\\p{L})[למ]משקלת על הסוכה(?!\\p{L})") to "מלשכת התעסוקה",
+        Regex("(?<!\\p{L})([ובל]?)ה?רעיון עבודה(?!\\p{L})") to "$1ראיון עבודה",
+        Regex("(?<!\\p{L})התחתח ה?קשר(?!\\p{L})") to "איתך קשר",
+        // «אין» with a verb stays a «not»: «Никаких контактов с тобой»
+        Regex("(?<!\\p{L})אין יוצרים(?= (?:אית\\p{L}+ קשר|קשר אית\\p{L}+)(?!\\p{L}))") to "הם לא יוצרים",
+        // heard right, but the small model takes the words one by one. «I will check where it stands» («Посмотрим, где это будет»): only after a
+        // verb of finding out, and not when a place follows
+        Regex("(?<!\\p{L})($FIND_OUT(?: (?:לך|לכם|לי|לנו|איתם|מולם))?) איפה (?:זה|הדבר|העניין) עומד(?=$NO_PLACE)") to "$1 מה הסטטוס",
+        Regex("(?<!\\p{L})($FIND_OUT(?: (?:לך|לכם|לי|לנו|איתם|מולם))?) איפה (הבקשה|הפנייה|ההזמנה|הטיפול|התיק)( של\\p{L}+)? עומדת?(?=$NO_PLACE)") to "$1 מה הסטטוס של $2$3",
+        // «good day» said as a goodbye («Добрый день, спасибо»)
+        Regex("(?<=^|[,.!?] |(?<!\\p{L})(?:תודה|רבה|ביי|להתראות) )(ו?)יום טוב(?: (?:לך|לכם))?(?=[,.!]|$)") to "$1שיהיה יום טוב",
+        // «Ты написал мне»: the letter was lost
+        Regex("(?<!\\p{L})(שלח(?:ת|ה|ו)? (?:לי|לנו)) מייל(?!\\p{L})") to "$1 אימייל",
         // a phrase of one word: «Ницце» and «Справа»
         Regex("^אחלה(?=[.,!]?$)") to "מצוין",
         Regex("^נכון$") to "נכון.",
