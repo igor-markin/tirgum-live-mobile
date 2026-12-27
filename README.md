@@ -2,9 +2,7 @@
 
 The phone app of [Tirgum Live](https://github.com/igor-markin/tirgum-live): live Hebrew-to-Russian text for conversations nearby and, for those who set it up, phone calls. Everything runs on the phone: no cloud, no account. The interface is in Russian and English; the translation is into Russian.
 
-**Demo (1:10):** a real call to a clinic's phone menu, translated on an Android phone at real speed. The video is in English; the app translates Hebrew into Russian. Music made with Google Gemini.
-
-https://github.com/user-attachments/assets/5eca9301-5a1f-4a70-8ba3-2117b323af90
+<!-- DEMO: put the 60–90 s live call video here when it is recorded -->
 
 The first page is the translation itself (`ui/CardsScreen.kt`): one line about what the app does now, a card for
 each phrase (Hebrew small on top, Russian large; a draft in italics and marked «⋯ черновик», a done one «✓ готово»), and
