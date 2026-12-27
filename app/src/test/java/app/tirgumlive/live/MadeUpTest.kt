@@ -48,4 +48,52 @@ class MadeUpTest {
         assertNull(l.of(10.0, 11.0))
         assertEquals(0.0, l.of(98.0, 99.0)!!.over, .01)
     }
+
+    /** A detector that hears a voice in every window whose last sample is above zero. */
+    private fun voice(vararg parts: Pair<Double, Boolean>) = Voice { if (it.last() > 0) .9f else .1f }.apply {
+        for ((s, spoken) in parts) add(FloatArray((s * 16000).toInt()) { if (spoken) .1f else 0f })
+    }
+
+    @Test fun loudNoiseWithoutAVoiceIsNotThanks() {
+        val loud = after(-15.0, 6)
+        assertFalse(MadeUp.thanks("תודה רבה", loud, -.6))
+        assertTrue(MadeUp.thanks("תודה רבה", loud, -.6, voice = 0.0))
+        assertFalse(MadeUp.thanks("תודה רבה", loud, -.6, voice = .5))
+        assertFalse("other words", MadeUp.thanks("תודה על הכול", loud, -.6, voice = 0.0))
+        assertTrue("no loudness yet", MadeUp.thanks("תודה רבה", null, voice = 0.0))
+    }
+
+    @Test fun secondsOfSpeechAreCountedOnTheAudioClock() {
+        val v = voice(2.0 to false, 1.0 to true, 2.0 to false)
+        assertEquals(0.0, v.seconds(.5, 1.5)!!, .001)
+        assertEquals(1.0, v.seconds(1.5, 3.5)!!, .07)
+        assertEquals(.5, v.seconds(2.5, 4.0)!!, .07)
+        assertNull("not heard yet", v.seconds(6.0, 7.0))
+    }
+
+    @Test fun speechIsKeptForHalfAMinute() {
+        val v = voice(60.0 to true)
+        assertNull(v.seconds(5.0, 6.0))
+        assertEquals(1.0, v.seconds(58.0, 59.0)!!, .07)
+    }
+
+    /** The microphone gives pieces of any size; every window comes with the end of the one before. */
+    @Test fun piecesOfAnySizeMakeWholeWindows() {
+        val got = mutableListOf<FloatArray>()
+        val v = Voice { got += it; 1f }
+        var t = 0
+        repeat(10) { v.add(FloatArray(700) { (++t).toFloat() }) }
+        assertEquals(7000 / Voice.WINDOW, got.size)
+        for ((i, w) in got.withIndex()) {
+            assertEquals(Voice.CONTEXT + Voice.WINDOW, w.size)
+            assertEquals(maxOf(0, i * Voice.WINDOW - Voice.CONTEXT + 1).toFloat(), w[0], 0f)
+            assertEquals(((i + 1) * Voice.WINDOW).toFloat(), w.last(), 0f)
+        }
+    }
+
+    @Test fun aDetectorThatFailedDropsNothing() {
+        val v = Voice { -1f }.apply { add(FloatArray(16000)) }
+        assertNull(v.seconds(0.0, 1.0))
+        assertFalse(MadeUp.thanks("תודה רבה", after(-15.0, 6), voice = v.seconds(0.0, 1.0)))
+    }
 }

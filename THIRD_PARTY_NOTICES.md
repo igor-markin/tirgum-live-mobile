@@ -11,6 +11,7 @@ translator engine (`scripts/patches`); the font is cut down by `scripts/font.py`
 | What | Licence |
 | --- | --- |
 | [ivrit.ai zipformer2-66m (Hebrew recognizer)](https://huggingface.co/ivrit-ai/zipformer2-66m-streaming-he) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Silero VAD (voice detector)](https://github.com/snakers4/silero-vad) | [MIT](https://github.com/snakers4/silero-vad/blob/master/LICENSE) |
 | [FrequencyWords (list of Hebrew words)](https://github.com/hermitdave/FrequencyWords) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | [Inter (the font; cut down to the letters the app shows)](https://github.com/rsms/inter) | [OFL 1.1](https://openfontlicense.org/open-font-license-official-text/) |
 

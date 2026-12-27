@@ -22,6 +22,7 @@ import app.tirgumlive.live.SharedTerms
 import app.tirgumlive.live.Tail
 import app.tirgumlive.live.Terms
 import app.tirgumlive.live.Vocabulary
+import app.tirgumlive.live.Voice
 import app.tirgumlive.live.VoicePitch
 import app.tirgumlive.live.Word
 import com.k2fsa.sherpa.onnx.EndpointConfig
@@ -32,12 +33,15 @@ import com.k2fsa.sherpa.onnx.OnlineRecognizer
 import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
+import com.k2fsa.sherpa.onnx.SileroVadModelConfig
+import com.k2fsa.sherpa.onnx.Vad
+import com.k2fsa.sherpa.onnx.VadModelConfig
 
 /**
  * The models of the phone mode (0.55.0, T-790), loaded once and kept while the mode is on: the Hebrew recognizer
  * (sherpa-onnx zipformer2 int8, ivrit.ai, in the APK) and the translator (Bergamot, downloaded: [ModelStore]). Both on the CPU.
  */
-class PhoneModels private constructor(val recognizer: OnlineRecognizer, /** For [Ahead]; null on a phone with little memory. */ val quick: OnlineRecognizer?, val translator: BergamotEngine, val lexicon: Lexicon) {
+class PhoneModels private constructor(val recognizer: OnlineRecognizer, /** For [Ahead]; null on a phone with little memory. */ val quick: OnlineRecognizer?, /** Is it a voice: for [MadeUp]. */ val vad: Vad, val translator: BergamotEngine, val lexicon: Lexicon) {
     /** One pass through both, so the first phrases of a call do not wait for memory to be read in. */
     private fun warmUp() {
         for (r in listOfNotNull(recognizer, quick)) {
@@ -52,6 +56,7 @@ class PhoneModels private constructor(val recognizer: OnlineRecognizer, /** For 
     private fun release() {
         recognizer.release()
         quick?.release()
+        vad.release()
         translator.close()
     }
 
@@ -80,6 +85,7 @@ class PhoneModels private constructor(val recognizer: OnlineRecognizer, /** For 
                 text("vocabulary.json")?.let { Terms.vocabulary = Vocabulary.parse(it).withBuiltIn() }
                 text("tirgum-core/terms.tsv")?.let { SharedTerms.load(it, text("terms-app.tsv").orEmpty()) }
                 PhoneModels(OnlineRecognizer(assets, config("encoder", 2)), if (ram(context) >= QUICK_RAM) OnlineRecognizer(assets, config("encoder-chunk32", 1)) else null,
+                    Vad(assets, VadModelConfig(sileroVadModelConfig = SileroVadModelConfig(model = "asr/silero_vad.onnx", windowSize = Voice.WINDOW), sampleRate = AudioInput.RATE, numThreads = 1)),
                     BergamotEngine(store), text("lex/he.txt")?.let { Lexicon.parse(it) } ?: Lexicon.EMPTY).also { it.warmUp() }
             }.onSuccess {
                 loaded = it; error = ""
@@ -152,6 +158,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
     private val audioS get() = samples.toDouble() / AudioInput.RATE
     private val recent = Recent(AudioInput.RATE * 30)
     private val loudness = Loudness()
+    private val voice = models.vad.let { vad -> synchronized(vad) { vad.reset() }; Voice { synchronized(vad) { vad.compute(it) } } }
     private var last = "" to ""
     private var seenTo = 0.0
     private var readTo = 0.0
@@ -222,6 +229,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         samples += x.size
         recent.add(x)
         loudness.add(x)
+        voice.add(x)
         live.setClock(audioS)
         stream.acceptWaveform(x, AudioInput.RATE)
         var decoded = decode()
@@ -307,7 +315,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         seen(ends, translated = quick != null && quick.draft?.he == he)
         var now = he to ru
         // thanks from a quiet room are not even shown for a moment: the recognizer is up to 3 s behind the sound
-        if (MadeUp.onlyThanks(now.first) && MadeUp.thanks(now.first, loudness.of(audioS - 3, audioS))) now = "" to ""
+        if (MadeUp.onlyThanks(now.first) && MadeUp.thanks(now.first, loudness.of(audioS - 3, audioS), voice = voice.seconds(audioS - 3, audioS))) now = "" to ""
         if (now == last) return
         last = now
         out.partial(now.first, now.second)
@@ -327,8 +335,9 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         if (!c.notHebrew && MadeUp.onlyThanks(he)) {
             val (a, b) = c.span()
             val sound = loudness.of(a, b + .3)
-            val drop = MadeUp.thanks(he, sound, c.logProb())
-            if (c.id !in done && (c.settled || drop)) trace("thanks", mapOf("card" to c.id, "he" to he, "dropped" to drop, "over_db" to sound?.over, "voiced_s" to sound?.voiced,
+            val spoken = voice.seconds(a, b + .3)
+            val drop = MadeUp.thanks(he, sound, c.logProb(), spoken)
+            if (c.id !in done && (c.settled || drop)) trace("thanks", mapOf("card" to c.id, "he" to he, "dropped" to drop, "over_db" to sound?.over, "voiced_s" to sound?.voiced, "speech_s" to spoken,
                 "log_prob" to c.logProb(), "from" to a, "to" to b))
             if (drop) {
                 if (done.add(c.id)) out.settled(c.id)

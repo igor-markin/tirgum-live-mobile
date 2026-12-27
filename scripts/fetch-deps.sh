@@ -64,4 +64,8 @@ LIST
 f=app/src/main/assets/asr/encoder-chunk32.int8.onnx
 [ -f "$f" ] || curl -fsSLo "$f" "https://github.com/igor-markin/tirgum-live-mobile/releases/download/asr-chunk32-1/encoder-chunk32.int8.onnx"
 check "$f" fc860d2ae518e8772b6ba5d079650e01c2174d76fbc5107be775920be21ab9a4
+# Silero VAD 6.3: is it a voice (MadeUp.kt); the threshold there was measured with this very file
+f=app/src/main/assets/asr/silero_vad.onnx
+[ -f "$f" ] || curl -fsSLo "$f" "https://raw.githubusercontent.com/snakers4/silero-vad/v6.3/src/silero_vad/data/silero_vad.onnx"
+check "$f" f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31
 echo "deps ok"
