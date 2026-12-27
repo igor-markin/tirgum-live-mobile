@@ -159,15 +159,18 @@ object LiveText {
         // a call about a job, 27.12: «will call» heard as «will have trouble» («у меня будут проблемы с ними»), the employment bureau as «a weight on the
         // sukkah», a job interview as an idea, «contact with you» as a word that does not exist
         Regex("(?<!\\p{L})([ושכ]{0,2}[אתינמ])תקשה(?= (?:אליי?|אליי?ך|אליו|אליה|אלינו|אליכם|אליכן|אליהם|אליהן)(?!\\p{L}))") to "$1תקשר",
-        Regex("(?<!\\p{L})[למ]משקלת על הסוכה(?!\\p{L})") to "מלשכת התעסוקה",
+        Regex("(?<!\\p{L})[למ]{0,2}משקלת (?:על הסוכה|ה?תעסוקה)(?!\\p{L})") to "מלשכת התעסוקה",
         Regex("(?<!\\p{L})([ובל]?)ה?רעיון עבודה(?!\\p{L})") to "$1ראיון עבודה",
+        // «they will contact you»: three larger recognizers hear the future here
+        Regex("(?<!\\p{L})(?:יצרו|ייצרו) התחתח ה?קשר(?!\\p{L})") to "ייצרו איתך קשר",
+        Regex("(?<!\\p{L})ה[עי]יצרו(?= אית\\p{L}+ קשר(?!\\p{L}))") to "ייצרו",
         Regex("(?<!\\p{L})התחתח ה?קשר(?!\\p{L})") to "איתך קשר",
-        // «אין» with a verb stays a «not»: «Никаких контактов с тобой»
-        Regex("(?<!\\p{L})אין יוצרים(?= (?:אית\\p{L}+ קשר|קשר אית\\p{L}+)(?!\\p{L}))") to "הם לא יוצרים",
         // heard right, but the small model takes the words one by one. «I will check where it stands» («Посмотрим, где это будет»): only after a
         // verb of finding out, and not when a place follows
         Regex("(?<!\\p{L})($FIND_OUT(?: (?:לך|לכם|לי|לנו|איתם|מולם))?) איפה (?:זה|הדבר|העניין) עומד(?=$NO_PLACE)") to "$1 מה הסטטוס",
         Regex("(?<!\\p{L})($FIND_OUT(?: (?:לך|לכם|לי|לנו|איתם|מולם))?) איפה (הבקשה|הפנייה|ההזמנה|הטיפול|התיק)( של\\p{L}+)? עומדת?(?=$NO_PLACE)") to "$1 מה הסטטוס של $2$3",
+        // «okay, so they will call» through English is «so that they call» («Хорошо, чтобы они позвонили тебе»)
+        Regex("(?<=^|[.!?]\\s)אוקיי, אז (?=(?:הם|הן|הוא|היא) )") to "אוקיי, ",
         // «good day» said as a goodbye («Добрый день, спасибо»)
         Regex("(?<=^|[,.!?] |(?<!\\p{L})(?:תודה|רבה|ביי|להתראות) )(ו?)יום טוב(?: (?:לך|לכם))?(?=[,.!]|$)") to "$1שיהיה יום טוב",
         // «Ты написал мне»: the letter was lost
