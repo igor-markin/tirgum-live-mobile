@@ -48,11 +48,54 @@ class Loudness {
 }
 
 /**
+ * Where on the audio clock somebody speaks, by a voice detector: a chair or paper is as loud as a voice, so [Loudness] cannot tell.
+ * [probability] is Silero VAD on [CONTEXT] samples of the window before and [WINDOW] new ones, as it was trained (sherpa-onnx's `compute`
+ * does not add the context itself); below zero: it failed. One thread gives the audio; [seconds] may be asked from any.
+ */
+class Voice(private val probability: (FloatArray) -> Float) {
+    private val speech = BooleanArray(KEEP)
+    private var n = 0
+    private var failed = false
+    private val window = FloatArray(CONTEXT + WINDOW)
+    private var filled = CONTEXT
+
+    fun add(x: FloatArray) {
+        for (v in x) {
+            window[filled++] = v
+            if (filled < window.size) continue
+            val p = probability(window.copyOf())
+            window.copyInto(window, 0, WINDOW)
+            filled = CONTEXT
+            synchronized(this) { if (p < 0) failed = true; speech[n++ % KEEP] = p >= SPEECH }
+        }
+    }
+
+    /** Seconds of speech in `from`..`to` of the audio clock; null when that is not heard yet or no longer kept, or the detector failed. */
+    @Synchronized fun seconds(from: Double, to: Double): Double? {
+        val a = max(0, (from / STEP).toInt())
+        val b = minOf(n, (to / STEP).toInt() + 1)
+        return if (failed || b <= a || a < n - KEEP) null else STEP * (a until b).count { speech[it % KEEP] }
+    }
+
+    companion object {
+        const val WINDOW = 512
+        const val CONTEXT = 64
+        private const val STEP = WINDOW / 16000.0
+        private const val KEEP = 1250   // 40 s, as [Loudness]
+        private const val SPEECH = .5f
+    }
+}
+
+/**
  * «תודה רבה» that nobody said. The recognizer makes it up where there is no speech (21.12): once in 10 s of digital silence, and 18
  * of the 32 phrases it wrote in 5 minutes of an empty hall's hum. A phrase of nothing but thanks is dropped when its sound hardly
  * rises over the room, or rises a little, is shorter than a word and the recognizer doubts it. On the Pixel 12 of the 13 on that hum
  * go and the one real «תודה» of a 10-minute talk stays; synthetic thanks 15 dB over the hum all stay, at 10 dB 21 of 23. Other
  * quiet phrases stay: a far speaker's real ones look the same.
+ *
+ * In a noisy room the noise was louder than that: 15 of 22 stayed. The [Voice] detector hears no speech at
+ * all in the 22, and .61 s or more in the 5 real ones; 14 real ones of other recordings have .32 s or more. It does not replace the
+ * loudness: with the microphone's gain it takes a hall's hum for speech (6 of 18 dropped, the loudness drops 17).
  * The server has the same check with a second hearing (invented.py).
  */
 object MadeUp {
@@ -64,7 +107,10 @@ object MadeUp {
         return ("תודה" in words || "רבה" in words) && words.all { it in THANKS }
     }
 
-    /** [logProb]: how sure the recognizer is ([Card.logProb]); 0: not known. */
-    fun thanks(he: String, sound: Loudness.Of?, logProb: Double = 0.0): Boolean =
-        sound != null && onlyThanks(he) && (sound.over < 8 || sound.over < 11 && sound.voiced < .45 && logProb < -1.2)
+    /** [logProb]: how sure the recognizer is ([Card.logProb]); 0: not known. [voice]: seconds of speech in it ([Voice]); null: not known. */
+    fun thanks(he: String, sound: Loudness.Of?, logProb: Double = 0.0, voice: Double? = null): Boolean = onlyThanks(he) &&
+        (voice != null && voice < VOICE || sound != null && (sound.over < 8 || sound.over < 11 && sound.voiced < .45 && logProb < -1.2))
+
+    /** Seconds of speech, by the detector, below which nobody spoke. */
+    private const val VOICE = .2
 }
