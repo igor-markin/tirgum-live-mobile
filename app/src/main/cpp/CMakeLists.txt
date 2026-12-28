@@ -38,3 +38,11 @@ find_package(boringssl REQUIRED CONFIG)
 add_library(adbpairing SHARED adb_pairing.cpp)
 target_link_libraries(adbpairing PRIVATE log boringssl::crypto_static)
 target_link_options(adbpairing PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL -Wl,-z,max-page-size=16384 -s)
+
+# -Ptinyasr: the second recognizer of a trial build (scripts/fetch-tinyasr.sh), GPL-3.0-or-later
+if(DEFINED TINYASR_DIR)
+    add_library(tinyasr_jni SHARED tinyasr_jni.cpp)
+    target_include_directories(tinyasr_jni PRIVATE ${TINYASR_DIR}/include)
+    target_link_libraries(tinyasr_jni PRIVATE ${TINYASR_DIR}/lib/libtinyasr.a log)
+    target_link_options(tinyasr_jni PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL -Wl,-z,max-page-size=16384 -s)
+endif()

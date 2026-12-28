@@ -9,6 +9,7 @@ import app.tirgumlive.live.ClauseMt
 import app.tirgumlive.live.Doubt
 import app.tirgumlive.live.EnergyPause
 import app.tirgumlive.live.Genders
+import app.tirgumlive.live.Heard
 import app.tirgumlive.live.KeyCut
 import app.tirgumlive.live.Lexicon
 import app.tirgumlive.live.LiveSettings
@@ -31,7 +32,6 @@ import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OnlineModelConfig
 import com.k2fsa.sherpa.onnx.OnlineRecognizer
 import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
-import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
@@ -42,6 +42,17 @@ import com.k2fsa.sherpa.onnx.VadModelConfig
  * (sherpa-onnx zipformer2 int8, ivrit.ai, in the APK) and the translator (Bergamot, downloaded: [ModelStore]). Both on the CPU.
  */
 class PhoneModels private constructor(val recognizer: OnlineRecognizer, /** For [Ahead]; null on a phone with little memory. */ val quick: OnlineRecognizer?, /** Is it a voice: for [MadeUp]. */ val vad: Vad, val translator: BergamotEngine, val lexicon: Lexicon) {
+    /** The recognizer on trial ([LiveSettings.tinyEar]), loaded when it is first chosen. */
+    @Volatile var tiny: TinyAsr? = null; private set
+
+    private fun chosen(context: Context) = also {
+        if (BuildConfig.TINYASR && LiveSettings.tinyEar && tiny == null) runCatching {
+            val t0 = SystemClock.elapsedRealtime()
+            tiny = TinyAsr.load(context)
+            Trace.event("tinyasr", "ms" to SystemClock.elapsedRealtime() - t0)
+        }.onFailure { Trace.error("tinyasr", it) }   // the usual recognizer listens then
+    }
+
     /** One pass through both, so the first phrases of a call do not wait for memory to be read in. */
     private fun warmUp() {
         for (r in listOfNotNull(recognizer, quick)) {
@@ -57,6 +68,7 @@ class PhoneModels private constructor(val recognizer: OnlineRecognizer, /** For 
         recognizer.release()
         quick?.release()
         vad.release()
+        tiny?.release()
         translator.close()
     }
 
@@ -75,7 +87,7 @@ class PhoneModels private constructor(val recognizer: OnlineRecognizer, /** For 
         /** Loads the models unless they are loaded. Null when the translator is not downloaded or a load failed ([error]). */
         @Synchronized
         fun get(context: Context): PhoneModels? {
-            loaded?.let { return it }
+            loaded?.let { return it.chosen(context) }
             val store = ModelStore(context)
             if (LangPacks.LIVE.any { !store.isReady(it) }) { error = tr(R.string.no_pack); return null }
             val t0 = SystemClock.elapsedRealtime()
@@ -86,7 +98,7 @@ class PhoneModels private constructor(val recognizer: OnlineRecognizer, /** For 
                 text("tirgum-core/terms.tsv")?.let { SharedTerms.load(it, text("terms-app.tsv").orEmpty()) }
                 PhoneModels(OnlineRecognizer(assets, config("encoder", 2)), if (ram(context) >= QUICK_RAM) OnlineRecognizer(assets, config("encoder-chunk32", 1)) else null,
                     Vad(assets, VadModelConfig(sileroVadModelConfig = SileroVadModelConfig(model = "asr/silero_vad.onnx", windowSize = Voice.WINDOW), sampleRate = AudioInput.RATE, numThreads = 1)),
-                    BergamotEngine(store), text("lex/he.txt")?.let { Lexicon.parse(it) } ?: Lexicon.EMPTY).also { it.warmUp() }
+                    BergamotEngine(store), text("lex/he.txt")?.let { Lexicon.parse(it) } ?: Lexicon.EMPTY).also { it.warmUp(); it.chosen(context) }
             }.onSuccess {
                 loaded = it; error = ""
                 SessionStats.loads["speech"] = SystemClock.elapsedRealtime() - t0
@@ -152,7 +164,9 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
     private val pause = EnergyPause(if (call) CALL_PAUSE else LiveSettings.meetingPause)
     private val key = KeyCut()
     @Volatile private var keyed = false
-    private var stream: OnlineStream = models.recognizer.createStream("")
+    private val tiny = models.tiny?.takeIf { LiveSettings.tinyEar }
+    private val ear: Ear = tiny?.ear() ?: ZipEar(models.recognizer)
+    init { Trace.event("phone_ear", "name" to if (tiny != null) "tinyasr" else "zipformer") }
     private var streamStart = 0.0
     private var samples = 0L
     private val audioS get() = samples.toDouble() / AudioInput.RATE
@@ -194,11 +208,16 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
             override fun onPartial(text: String?) = open()
         },
         join = if (call) AppendLive.CALL_JOIN else AppendLive.MEETING_JOIN, hold = AppendLive.JOIN_HOLD,
-    ).also { it.hebrewScore = models.lexicon::hebrew }
+    ).also {
+        it.hebrewScore = models.lexicon::hebrew
+        // tinyasr does not say how sure it is of a word: the sound itself is asked
+        if (tiny != null) it.foreign = { a, b -> tiny.foreign(recent.cut(a, b)) }
+        it.pending = { !ear.open.isNullOrEmpty() }
+    }
 
     /** The draft's own genders: what it misheard says nothing of the speaker. */
     private val quickMt = ClauseMt(model) {}.also { it.genders = { mt.genders() } }
-    private val ahead: Ahead? = models.quick?.let { Ahead(it, ::quickRussian, ::open) }
+    private val ahead: Ahead? = if (tiny != null) Ahead(null, ::quickRussian, ::open) else models.quick?.let { Ahead(it, ::quickRussian, ::open) }
 
     private fun quickRussian(he: String): String? {
         val card = Card(0, 0.0)
@@ -231,23 +250,20 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         loudness.add(x)
         voice.add(x)
         live.setClock(audioS)
-        stream.acceptWaveform(x, AudioInput.RATE)
-        var decoded = decode()
-        val silent = pause.step(x) || models.recognizer.isEndpoint(stream)
+        var decoded = ear.audio(x)
+        val silent = pause.step(x) || ear.ended
         val pressed = keyed.also { if (it) keyed = false }
         val cut = key.step(x, pressed)
         val end = silent || cut
         if (end) {
-            // the 1.28 s chunk the model still holds is decoded now, whatever ended the stream
-            stream.acceptWaveform(FloatArray((1.3 * AudioInput.RATE).toInt()), AudioInput.RATE)
-            decoded = decode() || decoded
+            // what the model still holds is decoded now, whatever ended the stream
+            decoded = ear.flush() || decoded
         }
         collect(decoded, end, if (cut) "key" else if (silent) "silence" else null)
         // nothing was being said: a phrase that waits for its next words waits no more
         if (pressed && !key.waits && !cut) live.release("key")
         if (end) {
-            stream.release()
-            stream = models.recognizer.createStream("")
+            ear.restart()
             streamStart = audioS
             live.streamReset()
             pause.reset()
@@ -257,15 +273,10 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         live.tick()
     }
 
-    private fun decode(): Boolean {
-        var decoded = false
-        while (models.recognizer.isReady(stream)) { models.recognizer.decode(stream); decoded = true }
-        return decoded
-    }
-
     private fun collect(decoded: Boolean, final: Boolean, reason: String?) {
-        val r = models.recognizer.getResult(stream)
-        live.collect(r.tokens, r.timestamps, streamStart, decoded, final, reason, pause = reason == "silence", logProbs = r.ysProbs)
+        val r = ear.said()
+        ear.open?.let { o -> ahead?.heard(o.map { Heard(it.text, streamStart + it.end) }) }
+        live.collect(r.tokens, r.times, streamStart, decoded, final, reason, pause = reason == "silence", logProbs = r.logProbs)
         open()
     }
 
@@ -282,8 +293,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         ending = true
         ahead?.close()
         finals.giveUp()
-        stream.acceptWaveform(FloatArray((1.3 * AudioInput.RATE).toInt()), AudioInput.RATE)
-        collect(decode(), true, "end")
+        collect(ear.flush(), true, "end")
         live.finish("end", FINISH_MS)
     }
 
@@ -292,7 +302,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         ahead?.close()
         finals.close()
         live.shutdown()
-        stream.release()
+        ear.close()
     }
 
     /** The open phrase as heard, with what [ahead] has heard past it, and its draft. */
@@ -303,7 +313,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         var ends = o.ends
         val quick = ahead?.takeIf { it.on }
         if (quick != null) {
-            val tail = Tail.after(o.last, quick.words, audioS)
+            val tail = if (tiny != null) quick.words else Tail.after(o.last, quick.words, audioS)
             he = (listOf(he) + tail.map { it.text }).filter { it.isNotBlank() }.joinToString(" ")
             ends = ends + tail.map { it.end }
             if (he.isNotBlank() && ru != NotHebrew.TEXT) {

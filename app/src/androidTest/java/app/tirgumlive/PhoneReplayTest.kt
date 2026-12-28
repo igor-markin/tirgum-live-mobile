@@ -18,7 +18,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  * the speed of speech, and what came out goes to `replay-out.jsonl` in its private folder (adb shell run-as). The recordings are the owner's: they stay out of the
  * repository, and the test does nothing without them. The screen has to be on. Run it in a second app: ./gradlew connectedDebugAndroidTest
  * -PidSuffix=.trial (`-e fast 1`: without waiting, to look at the text only; `-e only TEXT`: the files with TEXT in their names; `-e outside 1`: the result beside
- * the recordings, for a release build, where run-as is refused).
+ * the recordings, for a release build, where run-as is refused; `-e ear tiny`: tinyasr, in a build with -Ptinyasr).
  */
 @RunWith(AndroidJUnit4::class)
 class PhoneReplayTest {
@@ -32,6 +32,7 @@ class PhoneReplayTest {
         context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(MainActivity.EXTRA_SCREEN, "live"))
         val store = ModelStore(context)
         assumeTrue("the standard pack is not downloaded", LangPacks.LIVE.all(store::isReady))
+        app.tirgumlive.live.LiveSettings.tinyEar = args.getString("ear") == "tiny"
         val t0 = SystemClock.elapsedRealtime()
         val models = checkNotNull(PhoneModels.get(context)) { PhoneModels.error }
         val loadMs = SystemClock.elapsedRealtime() - t0
