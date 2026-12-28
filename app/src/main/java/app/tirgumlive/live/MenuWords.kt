@@ -62,6 +62,13 @@ object MenuWords {
         "כפעולות" to ("לפעולות" to "עצמאיות"),
         "בפעולות" to ("לפעולות" to "עצמאיות"),
     )
+    private val PRESS_THEN = Regex("ה?קישו(\\p{L}{2,})")
+    /** The number that the end of a word after «הקישו» sounds like: «הקישוטשה» (a call, 28.12) is «הקישו תשע»; or null. */
+    private fun gluedByEar(word: String): String? = PRESS_THEN.matchEntire(word)?.let { SOUNDS[sound(it.groupValues[1])] }
+    /** The consonants that are heard; ט and ת are one sound. */
+    private fun sound(s: String) = s.filter { it !in "אהעוי" }.replace('ט', 'ת').replace('ם', 'מ')
+    /** Not the 6: «קישוש» is «press» alone more often ([SIX]). */
+    private val SOUNDS = listOf("אפס", "אחת", "שתיים", "שלוש", "ארבע", "חמש", "שבע", "שמונה", "תשע").associateBy { sound(it) }
     private val JOINED = Regex("(\\S+?)-(\\S+)")
     private val TWO_DIGITS = Regex("[0-9]{1,2}")
 
@@ -93,8 +100,10 @@ object MenuWords {
         Regex(WORD_START + "אנא,? קישור(?=[.,]?$)") to "אנא הקישו",
         // the same call: «ללא צורך דם טענה לנציג» («blood»), without waiting for a clerk
         Regex(WORD_START + "צורך דם טענה לנציג") to "צורך בהמתנה לנציג",
-        Regex(WORD_START + "(נא|אנא),? להקישנית(?![\\p{L}])") to "$1 להקיש שנית",
+        Regex(WORD_START + "(נא|אנא),? ל[הע]קישנית(?![\\p{L}])") to "$1 להקיש שנית",
         Regex(WORD_START + "(נא|אנא),? להקי(?= שנית(?![\\p{L}]))") to "$1 להקיש",
+        // a call, 28.12: «מידע בנושא ביטוח חו״ל, אנא שבע, לפעולות…» («please, seven»): «press» was not heard at all
+        Regex(WORD_START + "(אנא|נא),? (" + (DIGITS.keys.sorted().joinToString("|")) + "|[0-9])(?=[,.])") to "$1 הקישו $2",
         Regex(WORD_START + "ענק אישור" + BUTTON_AHEAD) to "אנא הקישו",
         Regex(WORD_START + "ה?קיש ש?הוא" + BUTTON_AHEAD) to "הקישו",
         Regex(WORD_START + "לה [קכ]יש" + BUTTON_AHEAD) to "להקיש",
@@ -170,6 +179,9 @@ object MenuWords {
                 press = true
             } else if (core in GLUED) {
                 out[i] = "הקישו-" + GLUED.getValue(core) + tail(word)
+                press = true
+            } else if (gluedByEar(core) != null) {
+                out[i] = "הקישו-" + gluedByEar(core) + tail(word)
                 press = true
             } else if (SIX.matches(core)) {
                 out[i] = "הקישו-שש" + tail(word)

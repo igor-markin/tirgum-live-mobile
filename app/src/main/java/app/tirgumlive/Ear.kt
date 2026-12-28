@@ -150,10 +150,10 @@ class TinyEar(private val new: () -> Long, private val push: (Long, FloatArray) 
         times += w.end.toFloat()
     }
 
-    /** Gives the phrases of [sure] that are over: a menu's button or a full stop, written the same for [SAME] s. */
+    /** Gives the phrases of [sure] that are over: a menu's button or a full stop, written the same for [SAME] s, or just old words ([OLD]). */
     private fun ready(): Boolean {
         val n = sure.indices.lastOrNull { i ->
-            clock - since[i] >= SAME && (clock - sure[i].end >= AFTER && button(i) || i < sure.size - 1 && clock - sure[i].end >= SURE && LiveText.SENTENCE.containsMatchIn(sure[i].text))
+            clock - since[i] >= OLD_SAME && clock - sure[i].end >= OLD || clock - since[i] >= SAME && (clock - sure[i].end >= AFTER && button(i) || i < sure.size - 1 && clock - sure[i].end >= SURE && LiveText.SENTENCE.containsMatchIn(sure[i].text))
         }?.plus(1) ?: return false
         sure.take(n).forEach(::give)
         given = sure[n - 1]
@@ -187,6 +187,10 @@ class TinyEar(private val new: () -> Long, private val push: (Long, FloatArray) 
      * word of the read ones changed. With [SAME] .3 a button «7» was given as «72».
      */
     private companion object {
+        /** A word heard this long ago is given without waiting for a full stop or a button, when it stays as written for [OLD_SAME] s:
+         *  read sentences waited 21 s at most, now 8, and 6 words of 1339 differ. */
+        const val OLD = 6.0
+        const val OLD_SAME = 2.0
         /** Sound past a button. */
         const val AFTER = .7
         /** Sound past a full stop, and a word after it: the model likes to end what it has heard so far with a full stop. */
