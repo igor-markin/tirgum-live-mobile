@@ -107,7 +107,7 @@ object MenuWords {
         // a call, 28.12: «מידע בנושא ביטוח חו״ל, אנא שבע, לפעולות…» («please, seven»): «press» was not heard at all
         Regex(WORD_START + "(אנא|נא),? (" + (DIGITS.keys.sorted().joinToString("|")) + "|[0-9])(?=[,.])") to "$1 הקישו $2",
         // another menu says «נא להקיש» (a call to the National Insurance, 28.12): «נעלה את איש אחת» («we raise one man»), «נעלי עקיש 2» («shoes»)
-        Regex(WORD_START + "נעל[הי]?,? (?:את )?(?:[אהע]?קיש|איש)" + BUTTON_AHEAD) to "נא להקיש",
+        Regex(WORD_START + "נעל(?:י?ה|י)?,? (?:את )?(?:[אהע]?קיש|כ?איש)" + BUTTON_AHEAD) to "נא להקיש",
         Regex(WORD_START + "למידה כללי(?= בנושא(?!\\p{L}))") to "למידע כללי",
         Regex(WORD_START + "ענק אישור" + BUTTON_AHEAD) to "אנא הקישו",
         Regex(WORD_START + "ה?קיש ש?הוא" + BUTTON_AHEAD) to "הקישו",
