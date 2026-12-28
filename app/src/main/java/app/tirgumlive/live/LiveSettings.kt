@@ -10,7 +10,7 @@ object LiveSettings {
         get() = MenuWords.enabled
         set(value) { MenuWords.enabled = value }
 
-    /** +20 dB with a limiter on the microphone before it goes to the Mac ([MicGain], 0.35.0); read for every chunk. */
+    /** Up to +20 dB for a quiet microphone, with a limiter ([MicGain], 0.35.0; on the way to the Mac always +20); read for every chunk. */
     @Volatile var micGain = true
 
     /** A trial build only (-Ptinyasr), and on there until switched off: tinyasr hears the Hebrew instead of zipformer; read when a session starts. */

@@ -387,7 +387,7 @@ object MacLink {
                 if (works) runCatching { engine!!.audio(x) }.onFailure { Trace.error("phone_engine", it); broke(tr(R.string.engine_stopped, it.message.orEmpty())) }
             }
             val chunk = ShortArray(AudioInput.RATE / 10)
-            val gain = MicGain()
+            val gain = MicGain(whenQuiet = true)
             var silenced = false
             val again = Reopening { lost -> trouble(g, lost, silenced) }
             var quiet = 0
@@ -480,9 +480,7 @@ object MacLink {
                 if (paused || g != gen) continue
                 recorder?.left(chunk, n)
                 if (!online) { val s = n.toDouble() / AudioInput.RATE; ui { droppedS += s }; continue }   // thrown away, never queued
-                // tinyasr hears no better with the gain (198 clips: 0.5 points more errors, quiet and usual sound alike)
-                val tiny = BuildConfig.TINYASR && LiveSettings.tinyEar
-                val g = if (lab) SoundLab.gain() else if (source == Source.MIC && LiveSettings.micGain && !tiny) gain else null
+                val g = if (lab) SoundLab.gain() else if (source == Source.MIC && LiveSettings.micGain) gain else null
                 if (g != null) {
                     for (i in 0 until n) floats[i] = chunk[i] / 32768f
                     g.process(floats, n)

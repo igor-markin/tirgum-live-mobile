@@ -434,7 +434,7 @@ private fun MoreBlock(state: AppState, actions: AppActions) {
     SwitchRow(tr(R.string.mic_gain), tr(R.string.mic_gain_hint), actions.knob("mic_gain") == "true") {
         actions.setKnob("mic_gain", it.toString())
     }
-    if (BuildConfig.TINYASR) SwitchRow("Распознавать через tinyasr", "Проба. Выключено — прежняя модель. Меняется со следующего разговора. Микрофон с tinyasr не усиливается", actions.knob("tiny_ear") == "true") {
+    if (BuildConfig.TINYASR) SwitchRow(tr(R.string.tiny_ear), tr(R.string.tiny_ear_hint), actions.knob("tiny_ear") == "true") {
         actions.setKnob("tiny_ear", it.toString())
     }
     SectionTitle(tr(R.string.log))
