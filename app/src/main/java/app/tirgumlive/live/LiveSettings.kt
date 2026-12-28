@@ -13,8 +13,8 @@ object LiveSettings {
     /** +20 dB with a limiter on the microphone before it goes to the Mac ([MicGain], 0.35.0); read for every chunk. */
     @Volatile var micGain = true
 
-    /** A trial build only (-Ptinyasr): tinyasr hears the Hebrew instead of zipformer; read when a session starts. */
-    @Volatile var tinyEar = false
+    /** A trial build only (-Ptinyasr), and on there until switched off: tinyasr hears the Hebrew instead of zipformer; read when a session starts. */
+    @Volatile var tinyEar = app.tirgumlive.BuildConfig.TINYASR
 
     // ---- the phone mode: the values it had in 0.37.0, no switches (the two `var`s are set by tests only)
 
