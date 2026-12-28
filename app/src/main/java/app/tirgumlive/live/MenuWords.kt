@@ -106,6 +106,9 @@ object MenuWords {
         Regex(WORD_START + "(נא|אנא),? להקי(?= שנית(?![\\p{L}]))") to "$1 להקיש",
         // a call, 28.12: «מידע בנושא ביטוח חו״ל, אנא שבע, לפעולות…» («please, seven»): «press» was not heard at all
         Regex(WORD_START + "(אנא|נא),? (" + (DIGITS.keys.sorted().joinToString("|")) + "|[0-9])(?=[,.])") to "$1 הקישו $2",
+        // another menu says «נא להקיש» (a call to the National Insurance, 28.12): «נעלה את איש אחת» («we raise one man»), «נעלי עקיש 2» («shoes»)
+        Regex(WORD_START + "נעל[הי]?,? (?:את )?(?:[אהע]?קיש|איש)" + BUTTON_AHEAD) to "נא להקיש",
+        Regex(WORD_START + "למידה כללי(?= בנושא(?!\\p{L}))") to "למידע כללי",
         Regex(WORD_START + "ענק אישור" + BUTTON_AHEAD) to "אנא הקישו",
         Regex(WORD_START + "ה?קיש ש?הוא" + BUTTON_AHEAD) to "הקישו",
         Regex(WORD_START + "לה [קכ]יש" + BUTTON_AHEAD) to "להקיש",
@@ -228,9 +231,13 @@ object MenuWords {
         return out.joinToString(" ")
     }
 
+    /** «בכל עת ניתן להקיש כוכבית לחזרה לתפריט ראשי או…» («at any time you may press…»): the button is said before what it is for. */
+    private val SUBJECT_AFTER = Regex("^(?:בכל (?:עת|שלב|רגע|זמן),? )?(?:ניתן|אפשר|תוכלו|ביכולתכם) (?:להקיש|ללחוץ) ")
+
     /** Whether the last of these words is the number of a menu button, with its subject before it. */
     fun button(words: List<String>): Boolean {
         var said = fix(words.joinToString(" ")).split(" ")
+        if (SUBJECT_AFTER.containsMatchIn(said.joinToString(" "))) return false
         // «… הקישו כוכבית 1»: the star and its digit
         if (said.size >= 4 && number(said.last()) && core(said[said.size - 2]) in STAR && core(said[said.size - 3]) in VERBS) said = said.dropLast(1)
         if (said.size >= 3 && number(said.last()) && core(said[said.size - 2]) in VERBS) {
@@ -243,6 +250,7 @@ object MenuWords {
     /** These words end with «הקישו כוכבית» and nothing after it: its digit may still follow («הקישו כוכבית 1»). */
     fun starOpen(words: List<String>): Boolean {
         val said = fix(words.joinToString(" ")).split(" ")
+        if (SUBJECT_AFTER.containsMatchIn(said.joinToString(" "))) return false
         return said.size >= 2 && core(said.last()) in STAR && tail(said.last()).isEmpty() && core(said[said.size - 2]) in VERBS
     }
 
