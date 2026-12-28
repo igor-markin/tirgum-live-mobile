@@ -165,7 +165,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
     private val key = KeyCut()
     @Volatile private var keyed = false
     private val tiny = models.tiny?.takeIf { LiveSettings.tinyEar }
-    private val ear: Ear = tiny?.ear() ?: ZipEar(models.recognizer)
+    private val ear: Ear = tiny?.ear(menus = call) ?: ZipEar(models.recognizer)
     init { Trace.event("phone_ear", "name" to if (tiny != null) "tinyasr" else "zipformer") }
     private var streamStart = 0.0
     private var samples = 0L

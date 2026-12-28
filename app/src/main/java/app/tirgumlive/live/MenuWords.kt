@@ -16,6 +16,8 @@ object MenuWords {
             for (word in words.split(" ")) put(word, digit.toString())
         }
     }
+    /** How menus say it, for a recognizer that can be told what to expect. */
+    const val HINTS = "אנא הקישו נא להקיש הקישו כוכבית הקישו סולמית"
     private val NUMBERS = DIGITS.keys + setOf("כוכבית", "סולמית")
     private val PRESS = setOf("קישו", "כישו", "קיישו", "כיישו", "הקיישו", "הקייסו", "הכישו", "הכיישו",
         "הקישוב")   // «אנא הקישוב כוכב»: a phone menu

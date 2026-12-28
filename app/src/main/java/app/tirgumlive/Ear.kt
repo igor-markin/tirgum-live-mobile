@@ -51,7 +51,8 @@ object NativeTinyAsr {
 
     external fun load(asr: ByteArray, vad: ByteArray, threads: Int): Long
     external fun free(models: Long)
-    external fun open(models: Long): Long
+    /** [hints]: words to expect, UTF-8; empty: none. */
+    external fun open(models: Long, hints: ByteArray, strength: Float): Long
     external fun push(session: Long, x: FloatArray): ByteArray
     external fun finish(session: Long): ByteArray
     external fun close(session: Long)
@@ -62,7 +63,8 @@ object NativeTinyAsr {
 
 /** The models of the recognizer on trial: tinyasr's Hebrew and its judge of the language spoken. */
 class TinyAsr private constructor(private val asr: Long, private val lid: Long) {
-    fun ear(): Ear = TinyEar({ NativeTinyAsr.open(asr) }, { s, x -> String(NativeTinyAsr.push(s, x)) }, { String(NativeTinyAsr.finish(it)) }, NativeTinyAsr::close)
+    /** [menus]: a phone menu may be heard, and the words it presses buttons with are expected. */
+    fun ear(menus: Boolean): Ear = TinyEar({ NativeTinyAsr.open(asr, if (menus) HINTS else ByteArray(0), HINT) }, { s, x -> String(NativeTinyAsr.push(s, x)) }, { String(NativeTinyAsr.finish(it)) }, NativeTinyAsr::close)
 
     /** Russian or English was said, not Hebrew. On telephone sound it was wrong once in 158 pieces of Hebrew of 2 s, never in longer ones. */
     fun foreign(x: FloatArray) = x.size >= 2 * AudioInput.RATE && NativeTinyAsr.foreign(lid, x) >= SURE
@@ -74,6 +76,9 @@ class TinyAsr private constructor(private val asr: Long, private val lid: Long) 
 
     companion object {
         private const val SURE = .8f
+        private val HINTS = MenuWords.HINTS.toByteArray()
+        /** 19 menu recordings: 24.3 % word errors for 30.1. At 4 it is 21.2, but in a quiet meeting it made up 30 words of a menu; at 3, 5. */
+        private const val HINT = 3f
         /** The fast cores of a phone are few, and the translator needs them too. */
         private const val THREADS = 2
 

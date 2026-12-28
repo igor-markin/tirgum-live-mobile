@@ -45,10 +45,16 @@ JNIEXPORT jlong JNICALL Java_app_tirgumlive_NativeTinyAsr_load(JNIEnv *env, jobj
 }
 JNIEXPORT void JNICALL Java_app_tirgumlive_NativeTinyAsr_free(JNIEnv *, jobject, jlong m) { tinyasr_free(reinterpret_cast<tinyasr_models *>(m)); }
 
-JNIEXPORT jlong JNICALL Java_app_tirgumlive_NativeTinyAsr_open(JNIEnv *env, jobject, jlong m) {
+JNIEXPORT jlong JNICALL Java_app_tirgumlive_NativeTinyAsr_open(JNIEnv *env, jobject, jlong m, jbyteArray hints, jfloat strength) {
     char err[512] = {0};
     tinyasr_session *s = tinyasr_session_new(reinterpret_cast<tinyasr_models *>(m), "he", now, 0, 0, err, sizeof err);
     if (!s) fail(env, err);
+    else if (env->GetArrayLength(hints)) {
+        auto h = bytes(env, hints);
+        h.push_back(0);
+        // as the title: only there pairs of words count too
+        tinyasr_session_set_context(s, reinterpret_cast<const char *>(h.data()), nullptr, nullptr, strength);
+    }
     return reinterpret_cast<jlong>(s);
 }
 JNIEXPORT jbyteArray JNICALL Java_app_tirgumlive_NativeTinyAsr_push(JNIEnv *env, jobject, jlong s, jfloatArray x) {
