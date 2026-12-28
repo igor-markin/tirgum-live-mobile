@@ -796,7 +796,8 @@ class Core(private val app: Application) : AppActions {
                 state.menu.addAll(menu.list.map { MenuItemUi(it.digit, it.label, it.hebrew, it.card == menu.lastCard) })
             }
             if (line.he.any { it.isLetterOrDigit() }) {
-                val h = History.Line(line.id, side, card.at, if (hebrew) line.he else "", line.ru, true, line.lang, line.he, doubt = line.doubt.phrase)
+                val h = History.Line(line.id, side, card.at, if (hebrew) line.he else "", line.ru, true, line.lang, line.he, doubt = line.doubt.phrase, note = line.note)
+                if (line.note.isNotEmpty()) s.about = line.about
                 val i = s.lines.indexOfFirst { it.id == line.id && it.side == side }
                 if (i >= 0) s.lines[i] = h else s.lines += h
             }
@@ -943,7 +944,7 @@ class Core(private val app: Application) : AppActions {
         val side = if (s.kind == "call") "other" else "mic"
         val i = s.lines.indexOfFirst { it.id == line.id && it.side == side }
         val at = if (i >= 0) s.lines[i].at else ((s.endMs - s.startMs) / 1000.0 - (line.latencyS ?: 0.0)).coerceAtLeast(0.0)
-        val h = History.Line(line.id, side, at, line.he, line.ru, line.final, "he", line.he, doubt = line.final && line.doubt.phrase)
+        val h = History.Line(line.id, side, at, line.he, line.ru, line.final, "he", line.he, doubt = line.final && line.doubt.phrase, note = line.note)
         if (i >= 0) s.lines[i] = h else s.lines += h
     }
 

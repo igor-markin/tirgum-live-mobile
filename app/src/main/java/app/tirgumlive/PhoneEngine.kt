@@ -16,6 +16,7 @@ import app.tirgumlive.live.LiveSettings
 import app.tirgumlive.live.LiveText
 import app.tirgumlive.live.Loudness
 import app.tirgumlive.live.MadeUp
+import app.tirgumlive.live.MenuWords
 import app.tirgumlive.live.NotHebrew
 import app.tirgumlive.live.Other
 import app.tirgumlive.live.RawModel
@@ -245,6 +246,21 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         Trace.event("phone_$event", *(if (BuildConfig.MAC_MODE) fields else Trace.words(fields)).plus("audio_s" to audioS).toList().toTypedArray())
     }
 
+    /** What listens, for the text of a talk in a trial build ([note]). */
+    val about = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), " + (if (tiny == null) "zipformer" else if (call) "tinyasr, menu hints" else "tinyasr") +
+        (if (MenuWords.enabled) "" else ", menu rules off")
+    private val notes = java.util.concurrent.ConcurrentHashMap<Int, String>()
+
+    /** How phrase [id] came to be: seconds from its end to its text, why it ended, and what the translator was given where that is not what is shown. */
+    fun note(id: Int): String = notes[id].orEmpty()
+
+    private fun note(c: Card) {
+        if (!BuildConfig.TINYASR) return
+        val given = c.hebrew()
+        notes[c.id] = String.format(java.util.Locale.US, "%.1f s", (live.audioNow() - c.span().second).coerceAtLeast(0.0)) + " · " + c.reason +
+            (if (c.notHebrew) " · not Hebrew: " + c.hebrewText() else if (given != c.hebrewText()) " · → $given" else "")
+    }
+
     private fun final(id: Int, he: String, ru: String, end: Double, doubt: Doubt) {
         val s = (live.audioNow() - end).coerceAtLeast(0.0)
         SessionStats.time(SessionStats.Stage.FINAL, s * 1000)
@@ -371,6 +387,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
             out.draft(c.id, he, c.russianText(), c.doubt())
             open()
         } else if (done.add(c.id)) {
+            note(c)
             if (c.id !in drafted) pitch(c)
             c.doubt().let { d -> trace("doubt", mapOf("card" to c.id, "phrase" to d.phrase, "words" to d.words.size, "of" to c.words.size, "log_prob" to c.logProb())) }
             val said = c.other
