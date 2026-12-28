@@ -17,6 +17,10 @@ val vocabularyFile = (project.findProperty("vocabulary") as String?)?.let { file
 // debug key.
 val releaseKey = listOf("tirgumStoreFile", "tirgumStorePassword", "tirgumKeyAlias", "tirgumKeyPassword")
     .map { project.findProperty(it) as String? }
+// -Ptinyasr: a trial build with a second recognizer beside the usual one (scripts/fetch-tinyasr.sh). It is GPL-3.0-or-later, so
+// it is never in the build people get.
+val tinyasr = project.hasProperty("tinyasr")
+val tinyasrDir = rootProject.file("third_party/tinyasr")
 val vocabularyDir = layout.buildDirectory.dir("generated/vocabulary")
 
 android {
@@ -36,8 +40,8 @@ android {
         minSdk = 31
         targetSdk = 36
         // raise both with every build that goes to a phone: the shell process is renewed only for a new versionCode
-        versionCode = 190
-        versionName = "0.60.16"
+        versionCode = 194
+        versionName = "0.60.20"
         // the phone is arm64
         ndk { abiFilters += listOf("arm64-v8a") }
         manifestPlaceholders["appLabel"] = (project.findProperty("idSuffix") as String?)?.let { "Tirgum$it" } ?: "Тиргум"
@@ -52,8 +56,10 @@ android {
         // the commit of the build, for the problem report; empty outside a git checkout
         val commit = providers.exec { commandLine("git", "rev-parse", "--short=7", "HEAD"); isIgnoreExitValue = true }.standardOutput.asText.map { it.trim() }.getOrElse("")
         buildConfigField("String", "COMMIT", "\"$commit\"")
+        buildConfigField("boolean", "TINYASR", tinyasr.toString())
         externalNativeBuild {
             cmake {
+                if (tinyasr) arguments += "-DTINYASR_DIR=$tinyasrDir"
                 arguments += listOf("-DCMAKE_BUILD_TYPE=Release", "-DBERGAMOT_SRC=$bergamotSrc")
                 cppFlags += "-O3"
             }
@@ -89,6 +95,7 @@ android {
     }
 
     sourceSets["main"].assets.srcDir(vocabularyDir)
+    if (tinyasr) sourceSets["main"].assets.srcDir(tinyasrDir.resolve("assets"))
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

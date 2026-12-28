@@ -160,7 +160,9 @@
     <string name="vol_30">30 % тихо</string>
     <string name="vol_15">15 % тихо</string>
     <string name="mic_gain">Усиливать микрофон</string>
-    <string name="mic_gain_hint">+20 дБ для тихого зала, громкое не искажается</string>
+    <string name="mic_gain_hint">До +20 дБ, когда тихо. Громкий звук не меняется</string>
+    <string name="tiny_ear">Распознавать через tinyasr</string>
+    <string name="tiny_ear_hint">Проба. Выключено — прежняя модель. Меняется со следующего разговора</string>
     <string name="log_ask">Очистить журнал?</string>
     <string name="log_ask_text">Удалятся журналы прошлых запусков. Тексты звонков останутся.</string>
     <string name="clear">Очистить</string>

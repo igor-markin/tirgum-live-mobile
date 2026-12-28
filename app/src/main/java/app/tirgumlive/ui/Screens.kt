@@ -55,6 +55,7 @@ import androidx.compose.runtime.remember
 import app.tirgumlive.MacLink
 import androidx.compose.ui.res.stringResource
 import app.tirgumlive.History
+import app.tirgumlive.BuildConfig
 import app.tirgumlive.R
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -432,6 +433,9 @@ private fun MoreBlock(state: AppState, actions: AppActions) {
     }
     SwitchRow(tr(R.string.mic_gain), tr(R.string.mic_gain_hint), actions.knob("mic_gain") == "true") {
         actions.setKnob("mic_gain", it.toString())
+    }
+    if (BuildConfig.TINYASR) SwitchRow(tr(R.string.tiny_ear), tr(R.string.tiny_ear_hint), actions.knob("tiny_ear") == "true") {
+        actions.setKnob("tiny_ear", it.toString())
     }
     SectionTitle(tr(R.string.log))
     LogBlock(state, actions)

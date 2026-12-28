@@ -49,6 +49,8 @@ class Card(val id: Int, val start: Double) {
 
     /** Not Hebrew ([NotHebrew]): no translation, the card says so. Its Hebrew is the recognizer's guess. */
     var notHebrew = false
+    /** What [AppendLive.foreign] said of it. */
+    var foreign: Boolean? = null
     /** What the card stays open for after its sentence ended: BUTTON, its «אנא הקישו N»; DIGIT, the digit after «כוכבית». */
     enum class Awaits { BUTTON, DIGIT }
     var awaits: Awaits? = null
@@ -121,6 +123,10 @@ class AppendLive(
 
     /** How Hebrew a text looks: its share of real Hebrew words ([Lexicon.hebrew]). */
     @Volatile var hebrewScore: (String) -> Double = { 1.0 }
+    /** Whether the sound between two seconds is another language; null: the recognizer's own doubt tells ([NotHebrew]). */
+    @Volatile var foreign: ((Double, Double) -> Boolean)? = null
+    /** Words are heard that are not given for good yet: a held card waits for them. */
+    @Volatile var pending: () -> Boolean = { false }
     private class Job(val card: Card?, val upto: Int, val why: String, val stopWorker: Boolean = false)
 
     /** (words, seconds) of recent translation calls. */
@@ -379,6 +385,11 @@ class AppendLive(
 
     /** What was heard is not Hebrew: the recognizer wrote few real words and was not sure of them. A menu's button is Hebrew. */
     private fun notHebrew(c: Card): Boolean {
+        foreign?.let { ask ->
+            // asked once, about the whole phrase
+            if (c.button || c.words.size < NotHebrew.MIN_WORDS || !c.closing || MenuWords.hasPress(c.words.map { it.text })) return false
+            return c.foreign ?: ask(c.span().first, c.span().second).also { c.foreign = it }
+        }
         val text = c.hebrewText()
         return !c.button && !MenuWords.hasPress(c.words.map { it.text }) &&
             NotHebrew.judge(text, hebrewScore(text), c.logProb(), afterHebrew(c))
@@ -427,6 +438,7 @@ class AppendLive(
     private fun expire() {
         val c = card ?: return
         current?.let { if (audioNow() - it.end < AWAIT) return }
+        if (pending()) return
         if (c.awaits != null && !c.closing && c.words.isNotEmpty() && audioNow() - c.words.last().end >= AWAIT) {
             c.awaits = null
             release(c, "sentence")

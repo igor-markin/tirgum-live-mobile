@@ -387,7 +387,7 @@ object MacLink {
                 if (works) runCatching { engine!!.audio(x) }.onFailure { Trace.error("phone_engine", it); broke(tr(R.string.engine_stopped, it.message.orEmpty())) }
             }
             val chunk = ShortArray(AudioInput.RATE / 10)
-            val gain = MicGain()
+            val gain = MicGain(whenQuiet = true)
             var silenced = false
             val again = Reopening { lost -> trouble(g, lost, silenced) }
             var quiet = 0
