@@ -34,6 +34,30 @@ class TinyEarTest {
         assertEquals(listOf("מה"), f.ear.open.map { it.text })
     }
 
+    /** A menu read without a pause: tinyasr gave «press 5» only with the full stop after the next items, up to 17 s late (28.12). */
+    @Test fun aButtonDoesNotWaitForTheNextFullStop() {
+        val item = word("מכבי", .5) + "," + word("טבעי,", 1.0) + "," + word("הקישו", 1.5) + "," + word("חמש,", 2.0)
+        val next = word("לחברת", 2.6) + "," + word("נטלי.", 3.0)
+        val f = Fake(ArrayDeque(List(20) { "[]" } + ("[" + event("partial", item) + "]") + List(9) { "[]" } +
+            ("[" + event("partial", "$item,$next") + "]") + List(9) { "[]" } + ("[" + event("commit", "$item,$next") + "]")))
+        val x = FloatArray(1600)
+        repeat(26) { f.ear.audio(x) }
+        assertEquals("not yet: it may be written anew", 0, f.ear.said().tokens.size)
+        repeat(3) { f.ear.audio(x) }
+        assertEquals(listOf(" מכבי", " טבעי,", " הקישו", " חמש,"), f.ear.said().tokens.toList())
+        assertEquals(0, f.ear.open.size)
+        repeat(5) { f.ear.audio(x) }
+        assertEquals("what was given is not open again", listOf("לחברת", "נטלי."), f.ear.open.map { it.text })
+        repeat(10) { f.ear.audio(x) }
+        assertEquals("nor given twice", listOf(" מכבי", " טבעי,", " הקישו", " חמש,", " לחברת", " נטלי."), f.ear.said().tokens.toList())
+    }
+
+    @Test fun aFullStopAtTheVeryEndIsNotTrusted() {
+        val f = Fake(ArrayDeque(listOf("[" + event("partial", word("ללא", .05) + "," + word("צורך.", .1)) + "]")))
+        repeat(40) { f.ear.audio(FloatArray(1600)) }
+        assertEquals(0, f.ear.said().tokens.size)
+    }
+
     @Test fun aPauseGivesTheRestAndANewSession() {
         val f = Fake(ArrayDeque(), "[" + event("commit", word("אני", .4) + "," + word("רוצה...", .9)) + "]")
         assertTrue(f.ear.flush())

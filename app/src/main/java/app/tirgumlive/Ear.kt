@@ -2,6 +2,8 @@ package app.tirgumlive
 
 import android.content.Context
 import app.tirgumlive.live.Heard
+import app.tirgumlive.live.LiveText
+import app.tirgumlive.live.MenuWords
 import com.k2fsa.sherpa.onnx.OnlineRecognizer
 import org.json.JSONArray
 
@@ -84,7 +86,11 @@ class TinyAsr private constructor(private val asr: Long, private val lid: Long) 
     }
 }
 
-/** A session of tinyasr. It writes a sentence anew while the sentence goes on ([open]) and gives it for good when it ends. */
+/**
+ * A session of tinyasr. It writes a sentence anew while the sentence goes on ([open]) and gives it for good when it ends, but only by
+ * a full stop, and then only when the LAST full stop it wrote is old enough: a menu read without a pause («…, press 5, …») came two and
+ * three items at once, up to 17 s late (28.12). So a phrase that ended in [open] and stays as written is given here, sooner ([ready]).
+ */
 class TinyEar(private val new: () -> Long, private val push: (Long, FloatArray) -> String, private val finish: (Long) -> String,
               private val free: (Long) -> Unit) : Ear {
     private var session = new()
@@ -92,8 +98,20 @@ class TinyEar(private val new: () -> Long, private val push: (Long, FloatArray) 
     private val times = mutableListOf<Float>()
     override var open: List<Heard> = emptyList(); private set
     override val ended get() = false
+    /** Seconds of sound this session has had. */
+    private var clock = 0.0
+    /** The words of [open] that were decoded with what follows them; the rest is a first guess. */
+    private var sure: List<Heard> = emptyList()
+    /** For each of [sure]: since when it and all before it are written the same. */
+    private var since: List<Double> = emptyList()
+    /** The last word given before the session itself gave it. */
+    private var given: Heard? = null
 
-    override fun audio(x: FloatArray) = take(push(session, x))
+    override fun audio(x: FloatArray): Boolean {
+        clock += x.size.toDouble() / AudioInput.RATE
+        val news = take(push(session, x))
+        return ready() || news
+    }
     override fun flush() = take(finish(session)).also { open = emptyList() }
     override fun said() = Ear.Said(tokens.toTypedArray(), times.toFloatArray(), FloatArray(0))
     override fun restart() {
@@ -102,6 +120,10 @@ class TinyEar(private val new: () -> Long, private val push: (Long, FloatArray) 
         tokens.clear()
         times.clear()
         open = emptyList()
+        sure = emptyList()
+        since = emptyList()
+        given = null
+        clock = 0.0
     }
     override fun close() = free(session)
 
@@ -110,18 +132,67 @@ class TinyEar(private val new: () -> Long, private val push: (Long, FloatArray) 
         val events = JSONArray(json)
         for (i in 0 until events.length()) events.getJSONObject(i).let { e ->
             when (e.getString("type")) {
-                "commit" -> for (w in words(e.optJSONArray("words"))) {
-                    tokens += " " + w.text
-                    times += w.end.toFloat()
+                "commit" -> fresh(words(e.optJSONArray("words"))).forEach(::give)
+                "partial" -> {
+                    val now = fresh(words(e.optJSONArray("open")))
+                    val same = now.zip(sure).takeWhile { (a, b) -> bare(a.text) == bare(b.text) }.size
+                    since = List(now.size) { if (it < same) since[it] else clock }
+                    sure = now
+                    open = now + (if (now.isEmpty()) fresh(words(e.optJSONArray("tail"))) else words(e.optJSONArray("tail")))
                 }
-                "partial" -> open = words(e.optJSONArray("open")) + words(e.optJSONArray("tail"))
             }
         }
         return events.length() > 0
     }
 
+    private fun give(w: Heard) {
+        tokens += " " + w.text
+        times += w.end.toFloat()
+    }
+
+    /** Gives the phrases of [sure] that are over: a menu's button or a full stop, written the same for [SAME] s. */
+    private fun ready(): Boolean {
+        val n = sure.indices.lastOrNull { i ->
+            clock - since[i] >= SAME && (clock - sure[i].end >= AFTER && button(i) || i < sure.size - 1 && clock - sure[i].end >= SURE && LiveText.SENTENCE.containsMatchIn(sure[i].text))
+        }?.plus(1) ?: return false
+        sure.take(n).forEach(::give)
+        given = sure[n - 1]
+        open = open.drop(n)
+        sure = sure.drop(n)
+        since = since.drop(n)
+        return true
+    }
+
+    /** The word at [i] is the number of a button; one without its subject, «אנא הקישו שש», only when more is said after it. */
+    private fun button(i: Int): Boolean {
+        val said = sure.take(i + 1).map { it.text }
+        return MenuWords.enabled && (MenuWords.button(said) || i < sure.size - 1 && MenuWords.buttonAlone(said.dropLast(1) + (said.last().trimEnd(',', '.') + ","))) && !MenuWords.starOpen(said)
+    }
+
+    /** Without the words that were given already; their times move a little when they are written anew. */
+    private fun fresh(words: List<Heard>): List<Heard> {
+        val g = given ?: return words
+        return words.dropWhile { it.end <= g.end + MOVED || it.end <= g.end + 3 * MOVED && bare(it.text) == bare(g.text) }
+    }
+
+    private fun bare(s: String) = s.filter { it.isLetterOrDigit() }
+
     private fun words(a: JSONArray?): List<Heard> = (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) }
         // «...» after the last word means «not finished»: the phrase may go on after the pause, so it is no sentence end
         .map { Heard(it.getString("text").trim().removeSuffix("...").removeSuffix("…"), it.getDouble("end")) }
         .filter { it.text.isNotBlank() }
+
+    /**
+     * Seconds, chosen on a call's menu of 80 s and 81 read sentences: a phrase comes 3.4 s after its end at most instead of 17, and no
+     * word of the read ones changed. With [SAME] .3 a button «7» was given as «72».
+     */
+    private companion object {
+        /** Sound past a button. */
+        const val AFTER = .7
+        /** Sound past a full stop, and a word after it: the model likes to end what it has heard so far with a full stop. */
+        const val SURE = 1.5
+        const val SAME = .6
+        /** How far a word's time moves when it is written anew. */
+        const val MOVED = .15
+    }
 }
