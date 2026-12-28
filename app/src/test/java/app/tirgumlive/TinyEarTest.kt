@@ -2,6 +2,8 @@ package app.tirgumlive
 
 import app.tirgumlive.live.AppendLive
 import app.tirgumlive.live.Card
+import app.tirgumlive.live.NotHebrew
+import app.tirgumlive.live.Other
 import app.tirgumlive.live.ClauseMt
 import app.tirgumlive.live.MenuWords
 import app.tirgumlive.live.RawModel
@@ -118,4 +120,22 @@ class TinyEarTest {
             assertEquals("asked once", 1, asked.size)
         }
     }
+
+    @Test fun anotherLanguageIsHeardOnceMoreInItself() {
+        for (said in listOf(Other("en", "Where are you?", "Где ты?"), null)) {
+            val cards = CopyOnWriteArrayList<Card>()
+            val a = live(cards) { 4.0 }
+            a.foreign = { _, _ -> true }
+            a.other = { _, _ -> said }
+            a.setClock(4.0)
+            a.say("אני", "רוצה", "לדבר", "איתך")
+            waitFor { cards.isNotEmpty() }
+            a.shutdown()
+            assertEquals(said?.ru ?: NotHebrew.TEXT, cards.single().russianText())
+            assertEquals(said, cards.single().other)
+        }
+    }
+
+    @Test fun theWordsOfARecording() =
+        assertEquals("Hello, there. Yes.", TinyAsr.words("""[{"text":"Hello,","start":0.1,"end":0.4},{"text":"there.","start":0.5,"end":0.8}]""" + "\n" + """[{"text":"Yes.","start":1.0,"end":1.2}]"""))
 }

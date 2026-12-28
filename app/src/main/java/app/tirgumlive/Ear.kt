@@ -58,19 +58,26 @@ object NativeTinyAsr {
     external fun close(session: Long)
     external fun lidLoad(lid: ByteArray, vad: ByteArray): Long
     external fun lidFree(lid: Long)
+    /** The likelier of Russian and English in [x], a space and its words, UTF-8: an array of them as JSON on each line; empty: no speech. */
+    external fun other(models: Long, lid: Long, x: FloatArray): ByteArray
     external fun foreign(lid: Long, x: FloatArray): Float
 }
 
 /** The models of the recognizer on trial: tinyasr's Hebrew and its judge of the language spoken. */
-class TinyAsr private constructor(private val asr: Long, private val lid: Long) {
+class TinyAsr private constructor(private val asr: Long, /** Russian and English. */ private val enru: Long, private val lid: Long) {
     /** [menus]: a phone menu may be heard, and the words it presses buttons with are expected. */
     fun ear(menus: Boolean): Ear = TinyEar({ NativeTinyAsr.open(asr, if (menus) HINTS else ByteArray(0), HINT) }, { s, x -> String(NativeTinyAsr.push(s, x)) }, { String(NativeTinyAsr.finish(it)) }, NativeTinyAsr::close)
 
     /** Russian or English was said, not Hebrew. On telephone sound it was wrong once in 158 pieces of Hebrew of 2 s, never in longer ones. */
     fun foreign(x: FloatArray) = x.size >= 2 * AudioInput.RATE && NativeTinyAsr.foreign(lid, x) >= SURE
 
+    /** The language, "ru" or "en", and what was said: for sound that is not Hebrew ([foreign]). */
+    fun other(x: FloatArray): Pair<String, String>? =
+        String(NativeTinyAsr.other(enru, lid, x)).takeIf { it.isNotEmpty() }?.let { it.substringBefore(' ') to words(it.substringAfter(' ')) }
+
     fun release() {
         NativeTinyAsr.free(asr)
+        NativeTinyAsr.free(enru)
         NativeTinyAsr.lidFree(lid)
     }
 
@@ -82,11 +89,18 @@ class TinyAsr private constructor(private val asr: Long, private val lid: Long) 
         /** The fast cores of a phone are few, and the translator needs them too. */
         private const val THREADS = 2
 
+        /** The text of a recording's pieces. */
+        fun words(json: String) = json.lines().filter { it.isNotBlank() }.flatMap { l -> JSONArray(l).let { a -> List(a.length()) { a.getJSONObject(it).getString("text") } } }.joinToString(" ")
+
         fun load(context: Context): TinyAsr {
             fun file(path: String) = context.assets.open(path).use { it.readBytes() }
             val vad = file("asr/silero_vad.onnx")
             val asr = NativeTinyAsr.load(file("tinyasr/he.tzf"), vad, THREADS)
-            return runCatching { TinyAsr(asr, NativeTinyAsr.lidLoad(file("tinyasr/tinylid.bin"), vad)) }.onFailure { NativeTinyAsr.free(asr) }.getOrThrow()
+            var enru = 0L
+            return runCatching {
+                enru = NativeTinyAsr.load(file("tinyasr/en-ru-uk.tzf"), vad, THREADS)
+                TinyAsr(asr, enru, NativeTinyAsr.lidLoad(file("tinyasr/tinylid.bin"), vad))
+            }.onFailure { NativeTinyAsr.free(asr); NativeTinyAsr.free(enru) }.getOrThrow()
         }
     }
 }

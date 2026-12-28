@@ -17,6 +17,7 @@ import app.tirgumlive.live.LiveText
 import app.tirgumlive.live.Loudness
 import app.tirgumlive.live.MadeUp
 import app.tirgumlive.live.NotHebrew
+import app.tirgumlive.live.Other
 import app.tirgumlive.live.RawModel
 import app.tirgumlive.live.RudeGuard
 import app.tirgumlive.live.SharedTerms
@@ -150,6 +151,8 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         fun settled(id: Int)
         /** `latencyS`: from the end of the phrase's speech to this translation. */
         fun final(id: Int, he: String, ru: String, latencyS: Double, doubt: Doubt)
+        /** A phrase said in Russian or English, in place of [final]. */
+        fun other(id: Int, said: Other, latencyS: Double) = final(id, said.text, said.ru, latencyS, Doubt.NONE)
         fun gender(g: String, why: String)
         /** How the final pass of a phrase ended ([Finals]): "" is taken, else why the draft stayed. */
         fun exact(why: String) {}
@@ -212,12 +215,21 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         it.hebrewScore = models.lexicon::hebrew
         // tinyasr does not say how sure it is of a word: the sound itself is asked
         if (tiny != null) it.foreign = { a, b -> tiny.foreign(recent.cut(a, b)) }
+        if (tiny != null) it.other = ::other
         it.pending = { !ear.open.isNullOrEmpty() }
     }
 
     /** The draft's own genders: what it misheard says nothing of the speaker. */
     private val quickMt = ClauseMt(model) {}.also { it.genders = { mt.genders() } }
     private val ahead: Ahead? = if (tiny != null) Ahead(null, ::quickRussian, ::open) else models.quick?.let { Ahead(it, ::quickRussian, ::open) }
+
+    /** The sound between two seconds, heard as Russian or English. From the translator's thread. */
+    private fun other(from: Double, to: Double): Other? {
+        val (lang, text) = tiny?.other(recent.cut(from, to + .3)) ?: return null
+        if (!LiveText.hasWords(text)) return null
+        val ru = synchronized(models.translator) { models.translator.translateText(text, lang, "ru") } ?: return null
+        return Other(lang, text, ru)
+    }
 
     private fun quickRussian(he: String): String? {
         val card = Card(0, 0.0)
@@ -361,7 +373,12 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         } else if (done.add(c.id)) {
             if (c.id !in drafted) pitch(c)
             c.doubt().let { d -> trace("doubt", mapOf("card" to c.id, "phrase" to d.phrase, "words" to d.words.size, "of" to c.words.size, "log_prob" to c.logProb())) }
-            if (!LiveText.hasWords(he)) out.settled(c.id)
+            val said = c.other
+            if (said != null) {
+                val s = (live.audioNow() - c.span().second).coerceAtLeast(0.0)
+                SessionStats.time(SessionStats.Stage.FINAL, s * 1000)
+                out.other(c.id, said, s)
+            } else if (!LiveText.hasWords(he)) out.settled(c.id)
             else if (!c.notHebrew && exact() && !ending) {
                 out.draft(c.id, he, c.russianText(), c.doubt())
                 waiting[c.id] = Triple(he, c.span().second, c.doubt())
