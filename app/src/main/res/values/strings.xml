@@ -161,8 +161,6 @@
     <string name="vol_15">15 % quiet</string>
     <string name="mic_gain">Boost the microphone</string>
     <string name="mic_gain_hint">Up to +20 dB when it is quiet; loud sound stays as it is</string>
-    <string name="tiny_ear">Recognize with tinyasr</string>
-    <string name="tiny_ear_hint">A trial. Off: the previous model. Changes from the next conversation</string>
     <string name="log_ask">Clear the journal?</string>
     <string name="log_ask_text">The journals of past runs are deleted. The texts of calls stay.</string>
     <string name="clear">Clear</string>
@@ -278,7 +276,6 @@
     <string name="file_failed">The file was not saved: %1$s</string>
     <string name="log_cleared">The journal is cleared: %1$d files, %2$s MB</string>
     <string name="log_not_cleared">The journal was not cleared: %1$s</string>
-    <string name="diag">Diagnostics</string>
     <string name="log_collecting">Collecting the journal…</string>
     <string name="log_saved">The journal is saved: Downloads/%1$s</string>
     <string name="log_title">Tirgum journal</string>

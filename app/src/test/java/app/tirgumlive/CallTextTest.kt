@@ -71,16 +71,4 @@ class CallTextTest {
         assertEquals(listOf("auto", "live", "ru"), listOf(old.lang, old.transcript, old.target))
         assertFalse(back.lines.isEmpty())
     }
-
-    /** Only a trial build writes these; the text of everybody else's talk ends with its last phrase. */
-    @Test fun aTrialBuildTellsHowEachPhraseCame() {
-        val s = History.Session("20261228-181500", "call", 0L, 60_000L).apply {
-            lines += History.Line(1, "other", 21.0, "טפסים, נעלה את איש אחת.", "Бланки, нажмите 1.", true, "he", "טפסים, נעלה את איש אחת.",
-                note = "1.2 s · sentence · → טפסים, נא להקיש 1.")
-        }
-        assertFalse("Диагностика" in CallText.txt("*6050", "28.12", s))
-        s.about = "0.60.24 (198), tinyasr, menu hints"
-        val back = History.Session.fromJson(s.toJson())
-        assertTrue(CallText.txt("*6050", "28.12", back).endsWith("\n\nДиагностика: 0.60.24 (198), tinyasr, menu hints\n0:21 · 1.2 s · sentence · → טפסים, נא להקיש 1.\n"))
-    }
 }

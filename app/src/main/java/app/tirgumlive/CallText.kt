@@ -72,7 +72,6 @@ object CallText {
             }
             is History.Press -> out += "${tr(R.string.pressed)} ${e.shown}${if (e.label.isNotEmpty()) ": ${e.label}" else ""} · ${clock(e.at)}"
         }
-        if (s.about.isNotEmpty()) out += (listOf("${tr(R.string.diag)}: ${s.about}") + s.lines.filter { it.note.isNotEmpty() }.sortedBy { it.at }.map { "${clock(it.at)} · ${it.note}" }).joinToString("\n")
         return out.joinToString("\n\n") + "\n"
     }
 

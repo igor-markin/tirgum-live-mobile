@@ -161,8 +161,6 @@
     <string name="vol_15">15 % тихо</string>
     <string name="mic_gain">Усиливать микрофон</string>
     <string name="mic_gain_hint">До +20 дБ, когда тихо. Громкий звук не меняется</string>
-    <string name="tiny_ear">Распознавать через tinyasr</string>
-    <string name="tiny_ear_hint">Проба. Выключено — прежняя модель. Меняется со следующего разговора</string>
     <string name="log_ask">Очистить журнал?</string>
     <string name="log_ask_text">Удалятся журналы прошлых запусков. Тексты звонков останутся.</string>
     <string name="clear">Очистить</string>
@@ -278,7 +276,6 @@
     <string name="file_failed">Файл не сохранился: %1$s</string>
     <string name="log_cleared">Журнал очищен: удалено файлов %1$d, %2$s МБ</string>
     <string name="log_not_cleared">Журнал не очистился: %1$s</string>
-    <string name="diag">Диагностика</string>
     <string name="log_collecting">Собираю журнал…</string>
     <string name="log_saved">Журнал сохранён: Загрузки/%1$s</string>
     <string name="log_title">Журнал Tirgum</string>
