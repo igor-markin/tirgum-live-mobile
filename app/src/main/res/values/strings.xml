@@ -39,8 +39,8 @@
     <string name="pair_checking">Pairing…</string>
     <string name="pair_done">Paired</string>
     <string name="pair_starting">Starting the call sound…</string>
-    <string name="pair_works">✓ Call sound works</string>
-    <string name="pair_works_text">You can switch Wireless debugging off now.</string>
+    <string name="pair_works">✓ The call sound is connected</string>
+    <string name="pair_works_text">Open Tirgum: two or three short things are left to do.</string>
     <string name="pair_no_start">Paired, but the call sound did not start</string>
     <string name="pair_no_start_text">Open Tirgum and try again.</string>
     <string name="pair_failed">✕ Not paired</string>
@@ -410,6 +410,7 @@
 
     <!-- the guide to the call sound -->
     <string name="set_wireless">Wireless debugging</string>
+    <string name="set_usb">USB debugging</string>
     <string name="set_pair_code">Pair device with pairing code</string>
     <string name="set_build">Build number</string>
     <string name="guide_step">Step %1$d of %2$d</string>
@@ -451,7 +452,12 @@
     <string name="guide4_shade">Pull down the notifications without closing the window with the digits.</string>
     <string name="guide4_type">In the notification of Tirgum tap «Enter code», type the 6 digits and send.</string>
     <string name="guide_back_to_code">Back to the settings</string>
-    <string name="guide5_ready">Tirgum hears the other side and translates calls. You can switch Wireless debugging off. After a restart of the phone Tirgum asks you to switch it on again, with no code.</string>
+    <string name="guide5_ready">After a restart of the phone Tirgum asks you to switch Wireless debugging on again, with no code. What is left:</string>
+    <string name="guide5_usb">In Developer options switch %1$s on and leave it on. With it you can switch Wireless debugging off; without it the call sound may stop.</string>
+    <string name="guide5_samsung">Open Battery → Background usage limits and add Tirgum to the apps that never sleep.</string>
+    <string name="guide5_xiaomi">There too, switch USB debugging (Security settings) on. In the permissions of Tirgum allow autostart and pop‑ups in the background, and in Battery choose No restrictions. Then stop the call sound in the settings of Tirgum and turn it on again.</string>
+    <string name="guide5_test">Make a test call: ask someone to talk to you for a minute. A phone may keep the call sound to itself; Tirgum then says so on the screen.</string>
+    <string name="call_sound_empty">The phone does not give the call sound: silence comes instead of the other side. This call will not be translated unless the sound appears.</string>
     <string name="guide5_wait">Wait a few seconds.</string>
     <string name="guide5_failed">It did not work</string>
     <string name="guide_retry">Try again</string>

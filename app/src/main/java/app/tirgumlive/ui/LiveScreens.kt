@@ -55,6 +55,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -196,6 +198,8 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
         else if (s == null) tr(R.string.ended) else if (state.recording) tr(R.string.rec_now) else null
     // without the call's sound nothing will be translated: no promise that it will
     val deaf = live && state.callAccess != CallAccessUi.READY && (state.callSoundLost || state.callSoundStopped || state.callAccess == CallAccessUi.NOT_PAIRED)
+    // the same, told by the sound itself: it does not open, or gives only silence
+    val silent = MacLink.noSound.takeIf { live && !deaf }
     GlassScreen(top = {
         // a call in progress: the engine, the other side, the voice and the menu in one row of signs and words, on the same glass
         Header(title, subtitle, back = back, maxLines = if (call) 1 else 2, more = if (live) ({ CallStatusRow(state, actions) { go("menu") } }) else null) {
@@ -204,6 +208,7 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
         // on a call the Mac's plate is there only when something is wrong: big, a sign and words
         if (live && (MacLink.conn == MacLink.Conn.OFFLINE || MacLink.conn == MacLink.Conn.BUSY)) MacStatus(Modifier.padding(top = 8.dp))
         if (deaf) NoCallSound(Modifier.padding(top = 8.dp), go)
+        if (silent != null) Notice(silent, Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
     }, bottom = {
         when {
             ended -> AfterCall(state, actions, back)
@@ -212,7 +217,7 @@ fun LiveScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back:
         }
     }) { bars ->
         if (cards.isEmpty() && (s == null || MacLink.partial.isBlank())) Box(Modifier.fillMaxSize().padding(bars)) {
-            if (!deaf) T(when {
+            if (!deaf && silent == null) T(when {
                 s == null && !ended -> tr(R.string.nothing_heard)
                 s != null && MacLink.conn != MacLink.Conn.ONLINE -> if (!state.macMode || MacLink.phoneSession) tr(R.string.soon_models) else "Перевод появится, когда Мак будет на связи."
                 else -> tr(R.string.soon_other)

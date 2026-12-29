@@ -48,9 +48,9 @@ class CallAudio(private val context: Context) {
 
     /**
      * Opens the other side's voice of the current call (VOICE_DOWNLINK, as the desktop's phone mode),
-     * falling back to both sides (VOICE_CALL). Any thread except main; waits up to 5 s for the service.
+     * falling back to both sides (VOICE_CALL); [both]: that one first, when the other gave only silence. Any thread except main; waits up to 5 s for the service.
      */
-    fun open(): CallStream? {
+    fun open(both: Boolean = false): CallStream? {
         val s = service ?: run {
             val came = CountDownLatch(1)
             val listener: () -> Unit = { if (service != null) came.countDown() }
@@ -67,7 +67,7 @@ class CallAudio(private val context: Context) {
             return null
         }
         return try {
-            for (source in intArrayOf(MediaRecorder.AudioSource.VOICE_DOWNLINK, MediaRecorder.AudioSource.VOICE_CALL)) {
+            for (source in listOf(MediaRecorder.AudioSource.VOICE_DOWNLINK, MediaRecorder.AudioSource.VOICE_CALL).let { if (both) it.reversed() else it }) {
                 val fd = s.start(source)
                 if (fd != null) return CallStream(s, fd, source)
                 lastError = s.info()

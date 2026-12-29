@@ -988,7 +988,7 @@ class Core(private val app: Application) : AppActions {
         val ok = runCatching { CallWatch.hangUp() }.onFailure { Trace.error("hang_up", it) }.getOrDefault(false)
         Trace.event("hang_up", "ok" to ok, "watch_bound" to CallWatch.bound, "audio_mode" to audio.mode)
         // no call left to end, only our session (the call ended already): end the session, no error
-        if (!ok && session?.kind == "call" && !CallWatch.live) { stopSession(); return }
+        if (!ok && session?.kind == "call" && !CallWatch.inCall(inCall(audio.mode))) { stopSession(); return }
         if (!ok) { levelCall(); state.note = tr(R.string.hang_up_failed); changed() }
     }
 

@@ -56,4 +56,58 @@ class CallSoundTest {
         s.close()
         assertTrue(!two.open)
     }
+
+    private fun until(what: String, ok: () -> Boolean) {
+        val end = System.nanoTime() + 8_000_000_000
+        while (!ok() && System.nanoTime() < end) Thread.sleep(5)
+        assertTrue(what, ok())
+    }
+
+    /** A phone that opens the call's sound and gives only zeros: it is said, and both sides are tried, once. */
+    @Test fun onlySilence() {
+        val opened = LinkedBlockingQueue<Pair<Boolean, Fake>>()
+        val told = LinkedBlockingQueue<String>()
+        val s = CallSound({ both -> Fake().also { opened += both to it } }, {}, {}, emptyAfter = { 3 }, trouble = { told += it?.name ?: "none" })
+        val (first, one) = opened.take()
+        assertTrue(!first)
+        repeat(3) { one.said += 0 }
+        val (second, two) = opened.poll(5, java.util.concurrent.TimeUnit.SECONDS)!!
+        assertTrue("both sides", second)
+        assertEquals(listOf("EMPTY"), told.toList())
+        repeat(5) { two.said += 0 }
+        until("read") { two.said.isEmpty() }
+        assertEquals("not opened a third time", 0, opened.size)
+        two.said += 7
+        until("the voice came") { told.toList() == listOf("EMPTY", "none") }
+        s.close()
+    }
+
+    /** A call that rings is silent, and so is one on hold after it was heard. */
+    @Test fun silenceThatIsRight() {
+        val answered = java.util.concurrent.atomic.AtomicBoolean(false)
+        val opened = LinkedBlockingQueue<Fake>()
+        val told = LinkedBlockingQueue<String>()
+        val s = CallSound({ Fake().also { opened += it } }, {}, {}, emptyAfter = { if (answered.get()) 3 else null }, trouble = { told += it?.name ?: "none" })
+        val one = opened.take()
+        repeat(10) { one.said += 0 }
+        until("read") { s.behind == 10 }
+        answered.set(true)
+        one.said += 5
+        repeat(10) { one.said += 0 }
+        until("read") { s.behind == 21 }
+        assertEquals(emptyList<String>(), told.toList())
+        assertEquals(0, opened.size)
+        s.close()
+    }
+
+    @Test fun itDoesNotOpen() {
+        val told = LinkedBlockingQueue<String>()
+        val works = java.util.concurrent.atomic.AtomicBoolean(false)
+        val call = Fake()
+        val s = CallSound({ call.takeIf { works.get() } }, {}, {}, trouble = { told += it?.name ?: "none" })
+        until("said") { told.toList() == listOf("CLOSED") }
+        works.set(true); call.said += 0
+        until("it opened") { told.toList() == listOf("CLOSED", "none") }
+        s.close()
+    }
 }

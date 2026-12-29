@@ -39,8 +39,8 @@
     <string name="pair_checking">Сопрягаю…</string>
     <string name="pair_done">Сопряжено</string>
     <string name="pair_starting">Запускаю звук звонка…</string>
-    <string name="pair_works">✓ Звук звонка работает</string>
-    <string name="pair_works_text">«Отладку по Wi‑Fi» можно выключить.</string>
+    <string name="pair_works">✓ Звук звонка подключён</string>
+    <string name="pair_works_text">Открой Тиргум: осталось сделать два‑три коротких дела.</string>
     <string name="pair_no_start">Сопряжено, но звук звонка не запустился</string>
     <string name="pair_no_start_text">Открой Тиргум и попробуй ещё раз.</string>
     <string name="pair_failed">✕ Не сопряжено</string>
@@ -410,6 +410,7 @@
 
     <!-- the guide to the call sound -->
     <string name="set_wireless">Отладка по Wi‑Fi</string>
+    <string name="set_usb">Отладка по USB</string>
     <string name="set_pair_code">Подключить устройство с помощью кода</string>
     <string name="set_build">Номер сборки</string>
     <string name="guide_step">Шаг %1$d из %2$d</string>
@@ -451,7 +452,12 @@
     <string name="guide4_shade">Опусти шторку уведомлений, не закрывая окно с цифрами.</string>
     <string name="guide4_type">В уведомлении Тиргума нажми «Ввести код», набери 6 цифр и отправь.</string>
     <string name="guide_back_to_code">Вернуться в настройки</string>
-    <string name="guide5_ready">Тиргум слышит собеседника и переводит звонки. Отладку по Wi‑Fi можно выключить. После перезагрузки телефона Тиргум попросит включить её снова, без кода.</string>
+    <string name="guide5_ready">После перезагрузки телефона Тиргум попросит включить «Отладку по Wi‑Fi» снова, без кода. Осталось:</string>
+    <string name="guide5_usb">В настройках «Для разработчиков» включи %1$s и не выключай. С ней «Отладку по Wi‑Fi» можно выключить, а без неё звук звонка может пропасть.</string>
+    <string name="guide5_samsung">Открой «Батарея» → «Ограничения в фоновом режиме» и добавь Тиргум в приложения, которые никогда не спят.</string>
+    <string name="guide5_xiaomi">Там же включи «Отладку по USB (настройки безопасности)». В разрешениях Тиргума включи автозапуск и всплывающие окна в фоне, в батарее — «Нет ограничений». Потом останови звук звонка в настройках Тиргума и включи снова.</string>
+    <string name="guide5_test">Проверь тестовым звонком: попроси кого‑нибудь поговорить с тобой минуту. Телефон может не отдавать звук звонка, тогда Тиргум скажет об этом на экране.</string>
+    <string name="call_sound_empty">Телефон не отдаёт звук звонка: вместо голоса собеседника приходит тишина. Перевести этот звонок не получится, если звук не появится.</string>
     <string name="guide5_wait">Подожди несколько секунд.</string>
     <string name="guide5_failed">Не получилось</string>
     <string name="guide_retry">Попробовать ещё раз</string>

@@ -23,7 +23,8 @@ set(USE_SENTENCEPIECE ON CACHE BOOL "" FORCE)
 set(USE_STATIC_LIBS ON CACHE BOOL "" FORCE)
 set(USE_FBGEMM OFF CACHE BOOL "" FORCE)
 set(USE_DOXYGEN OFF CACHE BOOL "" FORCE)
-set(BUILD_ARCH "armv8.2-a" CACHE STRING "" FORCE)
+# Plain ARMv8.0: with armv8.2-a the library has instructions that a Cortex-A53, A72 or A73 stops the app at
+set(BUILD_ARCH "armv8-a" CACHE STRING "" FORCE)
 # Marian sets its ARM definitions (sse2neon through simd_utils) for marian-fork/ only; since 0.24 the translator's own
 # sources sit beside it, not under it, and include the same headers, so they get them here.
 add_compile_definitions(ARM FMA SSE)

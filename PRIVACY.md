@@ -61,6 +61,9 @@ To stop the process: Settings → Calls → "Stop the call sound". It does not s
 When the app switches Wireless debugging on by itself, it switches it off again as soon as the process runs; if the app was closed
 in between, it does so at its next start.
 
+The app asks you to leave USB debugging on: when both kinds of debugging are off, Android may stop the process. A computer connected by
+cable gets no access until you allow it on the phone. If you no longer translate calls, switch USB debugging off.
+
 To take the rights back: remove the device «Tirgum» in Wireless debugging and restart the phone, which stops the process; the three rights
 go when the app is uninstalled.
 

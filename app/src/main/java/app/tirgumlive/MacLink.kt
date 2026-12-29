@@ -80,6 +80,8 @@ object MacLink {
     var input by mutableStateOf<String?>(null); private set
     /** What is wrong with the session's microphone, or null. */
     var trouble by mutableStateOf<MicTrouble?>(null); private set
+    /** Why the call has no sound, in words for the user, or null. [detail] is about the translator. */
+    var noSound by mutableStateOf<String?>(null); internal set
     var partial by mutableStateOf(""); private set
     /** The draft Russian of the open phrase ([partial]); "" from a server that does not send it. */
     var partialRu by mutableStateOf(""); private set
@@ -170,7 +172,7 @@ object MacLink {
         this.sink = sink
         this.recorder = recorder
         running = true; source = src; droppedS = 0.0; partial = ""; partialRu = ""; detail = ""; paused = false; lines.clear()
-        heardGender = ""; phoneSession = onPhone; trouble = null
+        heardGender = ""; phoneSession = onPhone; trouble = null; noSound = null
         Trace.event("mac_start", "source" to src.name, "on" to if (onPhone) "phone" else "mac", "url_set" to url(appContext).isNotBlank())
         val here = onPhone
         val before = released
@@ -345,8 +347,8 @@ object MacLink {
     }
 
     @SuppressLint("MissingPermission")
-    private fun open(): AudioInput? = when (source) {
-        Source.CALL -> App.core.calls.open().also { if (it == null) ui { detail = tr(R.string.call_sound_failed, App.core.calls.lastError) } }
+    private fun open(both: Boolean = false): AudioInput? = when (source) {
+        Source.CALL -> App.core.calls.open(both).also { if (it == null) ui { detail = tr(R.string.call_sound_failed, App.core.calls.lastError) } }
         Source.MIC -> appContext.getSystemService(AudioManager::class.java).let { am ->
             if (SoundLab.active) SoundLab.open(appContext, am)
             else ListenInput.open(am)
@@ -366,7 +368,17 @@ object MacLink {
         }
         // before the models: the first words of a call are said while they load
         val call = if (source != Source.CALL) null else CallSound(::open, { b -> if (!paused && g == gen) { recorder?.left(b, b.size); SessionStats.sound(SessionStats.Side.HEARD, b, b.size) } },
-            { label -> ui { if (g == gen) { input = label; sink?.input(label) } } }, { f -> Trace.event("call_sound", *f.toList().toTypedArray()) }).also { sound = it }
+            { label -> ui { if (g == gen) { input = label; sink?.input(label) } } }, { f -> Trace.event("call_sound", *f.toList().toTypedArray()) },
+            emptyAfter = { if (!CallWatch.bound) CallSound.EMPTY_UNKNOWN else if (CallWatch.active != null) CallSound.EMPTY else null },
+            trouble = { t ->
+                val why = when (t) {
+                    CallSound.Trouble.CLOSED -> tr(R.string.call_sound_failed, App.core.calls.lastError)
+                    CallSound.Trouble.EMPTY -> tr(R.string.call_sound_empty)
+                    null -> null
+                }
+                Trace.event("call_sound", "trouble" to t?.name)
+                ui { if (g == gen) noSound = why }
+            }).also { sound = it }
         try {
             ui { if (g == gen) { conn = Conn.CONNECTING; detail = if (PhoneModels.isLoaded) "" else tr(R.string.loading_models) } }
             val models = PhoneModels.get(appContext)
