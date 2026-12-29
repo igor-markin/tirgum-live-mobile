@@ -23,9 +23,13 @@ class IvrMenu {
      * the menu changed.
      */
     fun update(cardId: Int, hebrewWords: List<String>, russian: String, at: Double, spokenRu: String? = null): Boolean {
-        val item = parse(cardId, hebrewWords, russian, at, spokenRu) ?: return false
+        val item = parse(cardId, hebrewWords, russian, at, spokenRu)
+        // «at any time you may press 0 for a clerk, for bills press 1»: where the first one's subject ends is not known, so it goes by its number
+        val opener = MenuWords.opener(hebrewWords)?.takeIf { it != item?.digit && it !in items }
+        if (opener != null) { items[opener] = Item(opener, "", "", cardId, at); lastCard = cardId }
+        if (item == null) return opener != null
         val old = items[item.digit]
-        if (old == item) return false
+        if (old == item) return opener != null
         items.remove(item.digit)
         items[item.digit] = item
         lastCard = cardId
