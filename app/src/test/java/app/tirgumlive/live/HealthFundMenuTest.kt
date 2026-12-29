@@ -134,6 +134,21 @@ class HealthFundMenuTest {
             LiveText.greetingWords("ביטוח לאומי מרכז מידע טלפוני, שלום.", listOf("Национальное", "страхование,", "привет.")))
     }
 
+    /** The translator lost «press 8», and the item is then translated without it ([TranslatorText.withPress]). */
+    @Test fun anItemWhoseButtonWasLost() {
+        for ((he, ru) in listOf(
+            "למוקד מילואים נא להקיש שמונה," to "Центр для резервистов (милуим), нажмите 8.",
+            "מוקד ביטוח בריאות נע להקיש שש." to "Центр медицинского страхования, нажмите 6.",
+            "מוקד מעסיקים, נע להקיש, שבע," to "Центр для работодателей, нажмите 7.",
+            "מוקד מידע אישי, נע להקיש, 9" to "Центр личной информации, нажмите 9.",
+            "בשעות קבלת קהל בסניפים, נא לה קיש 3" to "Часы приёма посетителей в отделениях, нажмите 3.",
+            "בתשלום בכרטיסי אשראי בנושא גביעה בגמלאות, נא להקיש 2" to "Оплата кредитной картой: взносы и пособия, нажмите 2.",
+        )) {
+            val source = TranslatorText.hebrew(MenuWords.fix(LiveText.heardFix(he)))
+            assertEquals(he, ru, TranslatorText.withPress(source, "В Резервный центр") { Terms.translate(it) { marked -> marked }.first })
+        }
+    }
+
     @Test fun wordsLikeThatMenuStay() {
         for (he in listOf("נא להגיש 3 טפסים", "נא להקיף 2 תשובות", "הוא נע 7 מטר")) assertEquals(he, MenuWords.fix(he))
         for (he in listOf("בשעות קבלת קהל בסניפים אפשר להיכנס.", "ותשלום בכרטיס אשראי אפשרי.", "מוקד מעסיקים סגור היום."))

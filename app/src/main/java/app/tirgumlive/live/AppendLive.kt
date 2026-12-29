@@ -155,6 +155,9 @@ class AppendLive(
     private var current: Word? = null
     private var idle = 0
     private var streamStart = 0.0
+    /** The recognizer's last answer for this stream, and the time of its last token: see [unread]. */
+    private var heardTokens = emptyArray<String>()
+    private var heardUntil = 0f
     private var partial: String? = null
 
     private val worker = Thread({ translateLoop() }, "append-mt").apply {
@@ -182,9 +185,9 @@ class AppendLive(
                 final: Boolean = false, reason: String? = null, pause: Boolean = false, logProbs: FloatArray = FloatArray(0)) {
         synchronized(lock) {
             this.streamStart = streamStart
-            val fresh = tokens.size > seen
             val done = mutableListOf<Word>()
-            for (k in seen until tokens.size) {
+            val from = unread(tokens, timestamps)
+            for (k in from until tokens.size) {
                 val token = tokens[k]
                 val stamp = timestamps.getOrElse(k) { timestamps.lastOrNull() ?: 0f }
                 val piece = token.replace('▁', ' ').trim()
@@ -207,7 +210,10 @@ class AppendLive(
                 word.end = streamStart + stamp + .04
                 logProbs.getOrNull(k)?.let { word.logProb += it; word.tokens++ }
             }
+            val fresh = tokens.size > from
             seen = tokens.size
+            heardTokens = tokens
+            heardUntil = maxOf(heardUntil, timestamps.lastOrNull() ?: 0f)
             // A word goes on in the next token unless that one starts with a space: it is finished when the next
             // word starts, at a pause, after two decoded chunks that brought nothing, or at once when the model has
             // already heard [SAID] s past it (the last word of a phrase waited 2 s for the next one).
@@ -250,6 +256,26 @@ class AppendLive(
     fun streamReset() = synchronized(lock) {
         seen = 0
         idle = 0
+        heardTokens = emptyArray()
+        heardUntil = 0f
+    }
+
+    /**
+     * The first token not taken yet. The recognizer may rewrite what it gave («תשע», two tokens, as «9.») and add a word in the same call: the
+     * count stays, and the word would be lost («בכל» of «בכל עת», a call of 29.12). Then it is the first word that starts after the time
+     * heard so far, with the rewritten tokens before it. What was rewritten is not taken again.
+     */
+    private fun unread(tokens: Array<String>, timestamps: FloatArray): Int {
+        val end = minOf(seen, tokens.size)
+        val same = (0 until end).firstOrNull { tokens[it] != heardTokens.getOrNull(it) } ?: return seen
+        fun starts(k: Int) = tokens[k].startsWith(" ") || tokens[k].startsWith("▁")
+        return (same + 1 until end).firstOrNull { k ->
+            starts(k) && timestamps.getOrElse(k) { 0f } >= heardUntil + NEXT_WORD && !(k until tokens.size).let { rest ->
+                // «תודה» written over a word already shown, and «רבה» after it: alone it says nothing, and the recognizer often takes both back
+                val next = rest.drop(1).firstOrNull(::starts) ?: tokens.size
+                (k until next).joinToString("") { tokens[it] }.filter(Char::isLetter) in LEFT_OF_THANKS
+            }
+        } ?: seen
     }
 
     /** The phrase that is held open for more words closes now. */
@@ -901,6 +927,8 @@ class AppendLive(
          * letter, a third of them by a token that [glue] puts back; at 0.4 s, 5 % and 11 %.
          */
         const val SAID = .5
+        private val LEFT_OF_THANKS = setOf("רב", "רבה")
+        const val NEXT_WORD = .1   // seconds after all that was heard from which a word among rewritten tokens is a new one
         const val GLUE = 1.0       // seconds after a word in which a token without a space still belongs to it
         const val FINAL_TRIES = 6  // times a card's final pass may give way to a draft before the draft stays
         const val RECENT = 40      // closed cards kept for what comes after them
