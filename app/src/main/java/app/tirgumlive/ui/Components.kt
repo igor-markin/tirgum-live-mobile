@@ -247,15 +247,35 @@ fun BoxCard(
 
 /** A yellow notice with dark text and a warning sign (never the colour alone). */
 @Composable
-fun Notice(text: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit = {}) {
+fun Notice(text: String, modifier: Modifier = Modifier, done: Boolean = false, onClose: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit = {}) {
     val p = LocalPalette.current
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.warn).padding(12.dp),
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (done) p.secondaryBox else p.warn).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Ico(Icons.Warning, p.onWarn, 18.dp)
-            T(text, 14.sp, p.onWarn, line = 20.sp)
+        val ink = if (done) p.onSecondaryBox else p.onWarn
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = if (onClose == null) Alignment.Top else Alignment.CenterVertically) {
+            Ico(if (done) Icons.Check else Icons.Warning, ink, 18.dp)
+            T(text, 14.sp, ink, line = 20.sp, modifier = Modifier.weight(1f))
+            if (onClose != null) IconBtn(Icons.Close, tr(R.string.hide), ink, onClose)
         }
         content()
+    }
+}
+
+/** [AppState.note]: ⚠ for a trouble, ✓ for something done; «Скрыть» puts it away. */
+@Composable
+fun NoteBar(state: AppState, modifier: Modifier = Modifier) {
+    val text = state.note ?: return
+    Notice(text, modifier, done = text == state.noteDone, onClose = { state.note = null })
+}
+
+/** The same as a line of a screen that has a box of its own. */
+@Composable
+fun NoteLine(state: AppState, modifier: Modifier = Modifier) {
+    val text = state.note ?: return
+    val p = LocalPalette.current
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        T(text, 14.sp, p.text, line = 20.sp, modifier = Modifier.weight(1f))
+        IconBtn(Icons.Close, tr(R.string.hide), p.text) { state.note = null }
     }
 }
 

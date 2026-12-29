@@ -41,7 +41,7 @@ object Trace {
     private const val KEEP_ERRORS = 50
     private const val KEEP_RARE = 120
     private val KEPT = listOf("ru_voice", "mac_voice", "phone_thanks", "exact_off", "session_", "call_watch", "call_offer", "answer", "translate_call",
-        "hang_up", "uplink", "call_sound", "speaker_toggle", "recorder", "shell_link", "gemma", "prefs")
+        "hang_up", "uplink", "call_sound", "call_open", "phone_ahead", "speaker_toggle", "recorder", "shell_link", "gemma", "prefs")
     private val t0 = SystemClock.elapsedRealtime()
     private val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
     private var out: Writer? = null
@@ -97,7 +97,8 @@ object Trace {
     }
 
     /** Fields that name a state of the app; every other text goes into a report as its length. */
-    private val SHOWN get() = STATES + setOf("pack", "problem", "how", "offer", "changed", "source", "mime", "audio_mode", "access", "pairing", "on", "low_memory", "engine")
+    private val SHOWN get() = STATES + setOf("pack", "problem", "how", "offer", "changed", "source", "mime", "audio_mode", "access", "pairing", "on", "low_memory", "engine",
+        "event", "grant", "launch", "result", "trouble")
     private val LETTERS = Regex("[\\u0400-\\u04FF\\u0590-\\u05FF][\\u0400-\\u04FF\\u0590-\\u05FF '\"׳״.,!?-]*")
     private val LONG_NUMBER = Regex("\\+?\\d[\\d ()-]{5,}\\d")
     private val ADDRESS = Regex("\\b(?:https?|wss?)://\\S+|[\\w.+-]+@[\\w.-]+")

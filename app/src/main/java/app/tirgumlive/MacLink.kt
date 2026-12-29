@@ -414,6 +414,7 @@ object MacLink {
                 if (blocks++ % HEAT_BLOCKS == 0) hot = power.currentThermalStatus >= android.os.PowerManager.THERMAL_STATUS_MODERATE
                 if (call != null) {
                     val b = call.take() ?: continue
+                    SessionStats.behind(call.behind)
                     if (!paused) hear(FloatArray(b.size) { b[it] / 32768f })
                     continue
                 }

@@ -511,6 +511,7 @@
     <string name="diag_voice">Озвучено фраз: %1$d, пропущено: %2$d, ошибок голоса: %3$d</string>
     <string name="diag_thanks">Фраз из одного «спасибо»: убрано %1$d, оставлено %2$d</string>
     <string name="diag_queue">Фраз в очереди «Точного»: до %1$d</string>
+    <string name="diag_behind">Звук звонка ждал разбора: до %1$d с, выброшено %2$d с</string>
     <string name="diag_exact_off">«Точный» сам переключён на «Быстрый» на %1$d-й секунде: %2$s</string>
     <string name="diag_off_slow">не успел к %1$d из %2$d фраз</string>
     <string name="diag_off_memory">телефону не хватает памяти</string>

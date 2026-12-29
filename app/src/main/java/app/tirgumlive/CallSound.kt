@@ -88,7 +88,7 @@ class CallSound(private val open: (both: Boolean) -> AudioInput?, private val he
                 }
                 val block = chunk.copyOf(n)
                 heard(block)
-                if (blocks.size >= MOST) blocks.poll()
+                if (blocks.size >= MOST) { blocks.poll(); SessionStats.lost() }
                 blocks += block
             }
             synchronized(lock) { if (input === inp) input = null }

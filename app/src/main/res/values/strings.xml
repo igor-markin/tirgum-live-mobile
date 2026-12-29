@@ -511,6 +511,7 @@
     <string name="diag_voice">Phrases read aloud: %1$d, passed over: %2$d, voice errors: %3$d</string>
     <string name="diag_thanks">Phrases of only thanks: dropped %1$d, left %2$d</string>
     <string name="diag_queue">Phrases waiting for Accurate: up to %1$d</string>
+    <string name="diag_behind">The call sound waited for the recognizer: up to %1$d s, thrown away %2$d s</string>
     <string name="diag_exact_off">Accurate switched to Fast by itself at second %1$d: %2$s</string>
     <string name="diag_off_slow">late for %1$d of %2$d phrases</string>
     <string name="diag_off_memory">the phone is short of memory</string>

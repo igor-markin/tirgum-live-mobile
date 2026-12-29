@@ -98,6 +98,8 @@ class AppState {
     val menu = mutableStateListOf<MenuItemUi>()
     /** A short line after «Нажать» or another action: shown for a few seconds. */
     var note by mutableStateOf<String?>(null)
+    /** The [note] that tells of something done (a file saved), not of a trouble. */
+    var noteDone by mutableStateOf<String?>(null)
     var elapsed by mutableStateOf(0L)
 
     /**

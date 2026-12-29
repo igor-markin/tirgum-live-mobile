@@ -27,31 +27,50 @@ import app.tirgumlive.ui.TirgumApp
 class MainActivity : ComponentActivity() {
     private val core get() = App.core
     private var afterMic: (() -> Unit)? = null
+    /** The permission asked for now, and when: Android refuses at once, with no window, one that was denied twice. */
+    private var asked: Pair<String, Long>? = null
+
+    private fun ask(launcher: androidx.activity.result.ActivityResultLauncher<String>, name: String) {
+        asked = if (shouldShowRequestPermissionRationale(name)) null else name to android.os.SystemClock.elapsedRealtime()
+        launcher.launch(name)
+    }
+
+    /** Refused with no window: the only way left is the phone's Settings. */
+    private fun answered(granted: Boolean) {
+        val (name, at) = asked ?: return
+        asked = null
+        if (granted || shouldShowRequestPermissionRationale(name) || android.os.SystemClock.elapsedRealtime() - at > NO_WINDOW_MS) return
+        Trace.event("permission", "state" to "settings")
+        val page = if (name == Manifest.permission.POST_NOTIFICATIONS) Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        runCatching { startActivity(page) }.onFailure { Trace.error("permission", it) }
+    }
 
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         core.refreshAll()
+        answered(granted)
         if (granted) afterMic?.invoke() else core.state.note = tr(R.string.no_mic)
         afterMic = null
     }
-    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { core.refreshAll() }
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> core.refreshAll(); answered(granted) }
 
     private val actions = object : AppActions by App.core {
         override fun requestMic() {
             afterMic = null
-            micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            ask(micPermission, Manifest.permission.RECORD_AUDIO)
         }
 
         override fun startMic() {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) core.startMic()
             else {
                 afterMic = { core.startMic() }
-                micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                ask(micPermission, Manifest.permission.RECORD_AUDIO)
             }
         }
 
-        override fun requestCallLog() = permission.launch(Manifest.permission.READ_CALL_LOG)
+        override fun requestCallLog() = ask(permission, Manifest.permission.READ_CALL_LOG)
         override fun requestNotifications() {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ask(permission, Manifest.permission.POST_NOTIFICATIONS)
             else runCatching { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) }
         }
 
@@ -98,26 +117,32 @@ class MainActivity : ComponentActivity() {
         setShowWhenLocked(core.state.session?.kind == "call")
     }
 
+    // what [Core] can do only through a window
+    private val toBack: () -> Unit = { moveTaskToBack(true) }
+    private val mail: (Intent) -> Unit = { startActivity(it) }
+    private val shareText: (String) -> Unit = { text ->
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }, tr(R.string.txt_title)))
+    }
+    private val shareFile: (Uri, String, String) -> Unit = { uri, mime, title ->
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }, title))
+    }
+
+    /** The window in front serves [Core]: another one may have been closed since. */
+    private fun serve() { core.sendToBack = toBack; core.mail = mail; core.shareText = shareText; core.shareFile = shareFile }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        core.sendToBack = { moveTaskToBack(true) }
-        core.mail = { startActivity(it) }
+        serve()
         window.addOnFrameMetricsAvailableListener({ _, m, _ -> SessionStats.frame(m.getMetric(android.view.FrameMetrics.TOTAL_DURATION) / 1_000_000) },
             android.os.Handler(android.os.Looper.getMainLooper()))
-        core.shareText = { text ->
-            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, text)
-            }, tr(R.string.txt_title)))
-        }
-        core.shareFile = { uri, mime, title ->
-            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                type = mime
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }, title))
-        }
         core.listeners += keepScreen
         core.listeners += language
         val start = when {
@@ -140,6 +165,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        serve()
         core.lookLock()
         core.refreshAll()
         core.activityVisible = true
@@ -163,15 +189,18 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         core.listeners -= keepScreen
         core.listeners -= language
-        if (core.sendToBack != null) core.sendToBack = null
-        core.shareText = null
-        core.mail = null
-        core.shareFile = null
+        // a second window closed must not take these from the first
+        if (core.sendToBack === toBack) core.sendToBack = null
+        if (core.shareText === shareText) core.shareText = null
+        if (core.mail === mail) core.mail = null
+        if (core.shareFile === shareFile) core.shareFile = null
         super.onDestroy()
     }
 
     companion object {
         const val EXTRA_SCREEN = "screen"
+        /** Nobody reads and answers a window faster. */
+        private const val NO_WINDOW_MS = 400L
 
         /** Opens the app on a screen, from a notification. */
         fun open(context: Context, screen: String): PendingIntent = PendingIntent.getActivity(context, screen.hashCode(),
