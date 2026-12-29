@@ -51,7 +51,11 @@ object MacLink {
     enum class Source { CALL, MIC }
     /** A phrase from the Mac: `final` false is a draft (closed, its final pass still to come). */
     data class Line(val id: Int, val he: String, val ru: String, val latencyS: Double?, val final: Boolean = true,
-                    val doubt: app.tirgumlive.live.Doubt = app.tirgumlive.live.Doubt.NONE)
+                    val doubt: app.tirgumlive.live.Doubt = app.tirgumlive.live.Doubt.NONE,
+                    /** "ru" or "en": the phrase was said in it, and `he` is what was heard. */
+                    val lang: String = "he",
+                    /** [PhoneEngine.note] and [PhoneEngine.about], in a trial build. */
+                    val note: String = "", val about: String = "")
 
     /** Who owns the session (the [Core]): told on the main thread, except [audio], on the audio thread. */
     interface Sink {
@@ -375,7 +379,8 @@ object MacLink {
                 override fun partial(he: String, ru: String) { heard(g, he, ru) }
                 override fun draft(id: Int, he: String, ru: String, doubt: app.tirgumlive.live.Doubt) { this@MacLink.draft(g, Line(id, he, ru, null, final = false, doubt)) }
                 override fun settled(id: Int) { this@MacLink.settled(g, id) }
-                override fun final(id: Int, he: String, ru: String, latencyS: Double, doubt: app.tirgumlive.live.Doubt) { this@MacLink.final(g, Line(id, he, ru, latencyS, doubt = doubt)) }
+                override fun final(id: Int, he: String, ru: String, latencyS: Double, doubt: app.tirgumlive.live.Doubt) { this@MacLink.final(g, Line(id, he, ru, latencyS, doubt = doubt, note = engine?.note(id).orEmpty(), about = engine?.about.orEmpty())) }
+                override fun other(id: Int, said: app.tirgumlive.live.Other, latencyS: Double) { this@MacLink.final(g, Line(id, said.text, said.ru, latencyS, lang = said.lang, note = engine?.note(id).orEmpty(), about = engine?.about.orEmpty())) }
                 override fun gender(g: String, why: String) { this@MacLink.gender(session, g, why) }
                 override fun exact(why: String) { ui { if (g == gen) sink?.exact(why) } }
             }) }.onSuccess {
