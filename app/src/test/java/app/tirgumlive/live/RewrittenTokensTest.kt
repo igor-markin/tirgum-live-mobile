@@ -37,4 +37,12 @@ class RewrittenTokensTest {
 
     @Test fun aLaterSpellingOfTheSameWordIsNotTakenTwice() = assertEquals("נע להקיש תשע בכל",
         heard(press + listOf("▁ת" to 1.2, "שע" to 1.3), press + listOf("▁9" to 1.5), press + listOf("▁9" to 1.5, "▁בכל" to 1.9)))
+
+    /** «תודה רבה» over a word already shown: «רבה» alone is not taken, the words after it are. */
+    @Test fun noManyWithoutItsThanks() {
+        assertEquals("נע להקיש תשע", heard(press + listOf("▁ת" to 1.2, "ש" to 1.3, "ע" to 1.4), press + listOf("▁תודה" to 1.3, "▁ר" to 1.8, "בה" to 1.9)))
+        assertEquals("נע להקיש תשע. בכל", heard(press + listOf("▁ת" to 1.2, "ש" to 1.3, "ע" to 1.4, "." to 1.45),
+            press + listOf("▁תודה" to 1.3, "▁רבה." to 1.8, "▁בכל" to 2.2)))
+        assertEquals("נע להקיש תודה רבה", heard(press + listOf("▁תודה" to 1.3), press + listOf("▁תודה" to 1.3, "▁רבה" to 1.8)))
+    }
 }

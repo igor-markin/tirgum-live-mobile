@@ -268,8 +268,13 @@ class AppendLive(
     private fun unread(tokens: Array<String>, timestamps: FloatArray): Int {
         val end = minOf(seen, tokens.size)
         val same = (0 until end).firstOrNull { tokens[it] != heardTokens.getOrNull(it) } ?: return seen
+        fun starts(k: Int) = tokens[k].startsWith(" ") || tokens[k].startsWith("▁")
         return (same + 1 until end).firstOrNull { k ->
-            tokens[k].let { it.startsWith(" ") || it.startsWith("▁") } && timestamps.getOrElse(k) { 0f } >= heardUntil + NEXT_WORD
+            starts(k) && timestamps.getOrElse(k) { 0f } >= heardUntil + NEXT_WORD && !(k until tokens.size).let { rest ->
+                // «תודה» written over a word already shown, and «רבה» after it: alone it says nothing, and the recognizer often takes both back
+                val next = rest.drop(1).firstOrNull(::starts) ?: tokens.size
+                (k until next).joinToString("") { tokens[it] }.filter(Char::isLetter) in LEFT_OF_THANKS
+            }
         } ?: seen
     }
 
@@ -922,6 +927,7 @@ class AppendLive(
          * letter, a third of them by a token that [glue] puts back; at 0.4 s, 5 % and 11 %.
          */
         const val SAID = .5
+        private val LEFT_OF_THANKS = setOf("רב", "רבה")
         const val NEXT_WORD = .1   // seconds after all that was heard from which a word among rewritten tokens is a new one
         const val GLUE = 1.0       // seconds after a word in which a token without a space still belongs to it
         const val FINAL_TRIES = 6  // times a card's final pass may give way to a draft before the draft stays
