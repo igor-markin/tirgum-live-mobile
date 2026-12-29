@@ -127,6 +127,8 @@ object LiveText {
         Regex("(?<!\\p{L})(ו?ביטול(?: מועד)?) תואר(?!\\p{L})") to "$1 תור",
         Regex("(?<!\\p{L})צ[פב]ייה ב[תט]ורי[ןם](?!\\p{L})") to "צפייה בתורים",
         Regex("(?<!\\p{L})לחזרה לתסריט(?!\\p{L})") to "לחזרה לתפריט",
+        // «your column»: a queue and a column sound the same; only with a day or an hour
+        Regex("(?<=^|[.!?] )הטור (?=של(?:ך|כם|י) (?:היום|מחר|מחרתיים|ביום|בשעה|לרופאה?)(?!\\p{L}))") to "התור ",
         // a call, 29.12: the victims of hostile acts as «of a box» and «of a limb», and the area code of a phone with a point in it
         Regex("(?<!\\p{L})(נפגעי פעולות) (?:תיבה|איבר)(?!\\p{L})") to "$1 איבה",
         Regex("(?<![0-9.,-])0\\.([2-9])-(?=[0-9]{3})") to "0$1-",

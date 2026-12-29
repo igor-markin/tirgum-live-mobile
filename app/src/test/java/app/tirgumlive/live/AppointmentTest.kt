@@ -27,6 +27,17 @@ class AppointmentTest {
         )) assertEquals(he, ru, Appointment.fix(he, ru))
     }
 
+    /** «Твой поворот сегодня в 11»: the translator is given the appointment as a mark. */
+    @Test fun anAppointmentIsNoBend() {
+        fun marks(he: String) = Terms.mark(TranslatorText.hebrew(LiveText.heardFix(he))).second
+        for (he in listOf("התור שלך היום באחת עשרה", "התור שלך היום באחת עשרה.", "התור שלכם ביום שני בשעה 10:30", "הטור שלך היום באחת עשרה."))
+            assertEquals(he, listOf("ваша запись"), marks(he))
+        assertEquals(listOf("моя запись"), marks("התור שלי מחר ב-9."))
+        for (he in listOf("היום התור שלך לשטוף כלים", "התור שלך לשטוף כלים.", "הגיע התור שלך.", "הטור שלך בעיתון יפה."))
+            assertEquals(he, emptyList<String>(), marks(he))
+        assertEquals("הטור שלך בעיתון יפה.", LiveText.heardFix("הטור שלך בעיתון יפה."))
+    }
+
     /** The drafts and the final text both go through [ClauseMt]. */
     @Test fun theTranslatorGivesIt() {
         val mt = ClauseMt(object : RawModel {
