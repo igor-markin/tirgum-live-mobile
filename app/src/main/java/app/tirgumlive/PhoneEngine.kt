@@ -9,16 +9,13 @@ import app.tirgumlive.live.ClauseMt
 import app.tirgumlive.live.Doubt
 import app.tirgumlive.live.EnergyPause
 import app.tirgumlive.live.Genders
-import app.tirgumlive.live.Heard
 import app.tirgumlive.live.KeyCut
 import app.tirgumlive.live.Lexicon
 import app.tirgumlive.live.LiveSettings
 import app.tirgumlive.live.LiveText
 import app.tirgumlive.live.Loudness
 import app.tirgumlive.live.MadeUp
-import app.tirgumlive.live.MenuWords
 import app.tirgumlive.live.NotHebrew
-import app.tirgumlive.live.Other
 import app.tirgumlive.live.RawModel
 import app.tirgumlive.live.RudeGuard
 import app.tirgumlive.live.SharedTerms
@@ -34,6 +31,7 @@ import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OnlineModelConfig
 import com.k2fsa.sherpa.onnx.OnlineRecognizer
 import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
@@ -44,17 +42,6 @@ import com.k2fsa.sherpa.onnx.VadModelConfig
  * (sherpa-onnx zipformer2 int8, ivrit.ai, in the APK) and the translator (Bergamot, downloaded: [ModelStore]). Both on the CPU.
  */
 class PhoneModels private constructor(val recognizer: OnlineRecognizer, /** For [Ahead]; null on a phone with little memory. */ val quick: OnlineRecognizer?, /** Is it a voice: for [MadeUp]. */ val vad: Vad, val translator: BergamotEngine, val lexicon: Lexicon) {
-    /** The recognizer on trial ([LiveSettings.tinyEar]), loaded when it is first chosen. */
-    @Volatile var tiny: TinyAsr? = null; private set
-
-    private fun chosen(context: Context) = also {
-        if (BuildConfig.TINYASR && LiveSettings.tinyEar && tiny == null) runCatching {
-            val t0 = SystemClock.elapsedRealtime()
-            tiny = TinyAsr.load(context)
-            Trace.event("tinyasr", "ms" to SystemClock.elapsedRealtime() - t0)
-        }.onFailure { Trace.error("tinyasr", it) }   // the usual recognizer listens then
-    }
-
     /** One pass through both, so the first phrases of a call do not wait for memory to be read in. */
     private fun warmUp() {
         for (r in listOfNotNull(recognizer, quick)) {
@@ -70,7 +57,6 @@ class PhoneModels private constructor(val recognizer: OnlineRecognizer, /** For 
         recognizer.release()
         quick?.release()
         vad.release()
-        tiny?.release()
         translator.close()
     }
 
@@ -89,7 +75,7 @@ class PhoneModels private constructor(val recognizer: OnlineRecognizer, /** For 
         /** Loads the models unless they are loaded. Null when the translator is not downloaded or a load failed ([error]). */
         @Synchronized
         fun get(context: Context): PhoneModels? {
-            loaded?.let { return it.chosen(context) }
+            loaded?.let { return it }
             val store = ModelStore(context)
             if (LangPacks.LIVE.any { !store.isReady(it) }) { error = tr(R.string.no_pack); return null }
             val t0 = SystemClock.elapsedRealtime()
@@ -100,7 +86,7 @@ class PhoneModels private constructor(val recognizer: OnlineRecognizer, /** For 
                 text("tirgum-core/terms.tsv")?.let { SharedTerms.load(it, text("terms-app.tsv").orEmpty()) }
                 PhoneModels(OnlineRecognizer(assets, config("encoder", 2)), if (ram(context) >= QUICK_RAM) OnlineRecognizer(assets, config("encoder-chunk32", 1)) else null,
                     Vad(assets, VadModelConfig(sileroVadModelConfig = SileroVadModelConfig(model = "asr/silero_vad.onnx", windowSize = Voice.WINDOW), sampleRate = AudioInput.RATE, numThreads = 1)),
-                    BergamotEngine(store), text("lex/he.txt")?.let { Lexicon.parse(it) } ?: Lexicon.EMPTY).also { it.warmUp(); it.chosen(context) }
+                    BergamotEngine(store), text("lex/he.txt")?.let { Lexicon.parse(it) } ?: Lexicon.EMPTY).also { it.warmUp() }
             }.onSuccess {
                 loaded = it; error = ""
                 SessionStats.loads["speech"] = SystemClock.elapsedRealtime() - t0
@@ -152,8 +138,6 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         fun settled(id: Int)
         /** `latencyS`: from the end of the phrase's speech to this translation. */
         fun final(id: Int, he: String, ru: String, latencyS: Double, doubt: Doubt)
-        /** A phrase said in Russian or English, in place of [final]. */
-        fun other(id: Int, said: Other, latencyS: Double) = final(id, said.text, said.ru, latencyS, Doubt.NONE)
         fun gender(g: String, why: String)
         /** How the final pass of a phrase ended ([Finals]): "" is taken, else why the draft stayed. */
         fun exact(why: String) {}
@@ -168,9 +152,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
     private val pause = EnergyPause(if (call) CALL_PAUSE else LiveSettings.meetingPause)
     private val key = KeyCut()
     @Volatile private var keyed = false
-    private val tiny = models.tiny?.takeIf { LiveSettings.tinyEar }
-    private val ear: Ear = tiny?.ear(menus = call) ?: ZipEar(models.recognizer)
-    init { Trace.event("phone_ear", "name" to if (tiny != null) "tinyasr" else "zipformer") }
+    private var stream: OnlineStream = models.recognizer.createStream("")
     private var streamStart = 0.0
     private var samples = 0L
     private val audioS get() = samples.toDouble() / AudioInput.RATE
@@ -212,25 +194,11 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
             override fun onPartial(text: String?) = open()
         },
         join = if (call) AppendLive.CALL_JOIN else AppendLive.MEETING_JOIN, hold = AppendLive.JOIN_HOLD,
-    ).also {
-        it.hebrewScore = models.lexicon::hebrew
-        // tinyasr does not say how sure it is of a word: the sound itself is asked
-        if (tiny != null) it.foreign = { a, b -> tiny.foreign(recent.cut(a, b)) }
-        if (tiny != null) it.other = ::other
-        it.pending = { !ear.open.isNullOrEmpty() }
-    }
+    ).also { it.hebrewScore = models.lexicon::hebrew }
 
     /** The draft's own genders: what it misheard says nothing of the speaker. */
     private val quickMt = ClauseMt(model) {}.also { it.genders = { mt.genders() } }
-    private val ahead: Ahead? = if (tiny != null) Ahead(null, ::quickRussian, ::open) else models.quick?.let { Ahead(it, ::quickRussian, ::open) }
-
-    /** The sound between two seconds, heard as Russian or English. From the translator's thread. */
-    private fun other(from: Double, to: Double): Other? {
-        val (lang, text) = tiny?.other(recent.cut(from, to + .3)) ?: return null
-        if (!LiveText.hasWords(text)) return null
-        val ru = synchronized(models.translator) { models.translator.translateText(text, lang, "ru") } ?: return null
-        return Other(lang, text, ru)
-    }
+    private val ahead: Ahead? = models.quick?.let { Ahead(it, ::quickRussian, ::open) }
 
     private fun quickRussian(he: String): String? {
         val card = Card(0, 0.0)
@@ -244,21 +212,6 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         SessionStats.event(event, fields)
         // the owner's own build tunes on the words; everybody else's journal has none
         Trace.event("phone_$event", *(if (BuildConfig.MAC_MODE) fields else Trace.words(fields)).plus("audio_s" to audioS).toList().toTypedArray())
-    }
-
-    /** What listens, for the text of a talk in a trial build ([note]). */
-    val about = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), " + (if (tiny == null) "zipformer" else if (call) "tinyasr, menu hints" else "tinyasr") +
-        (if (MenuWords.enabled) "" else ", menu rules off")
-    private val notes = java.util.concurrent.ConcurrentHashMap<Int, String>()
-
-    /** How phrase [id] came to be: seconds from its end to its text, why it ended, and what the translator was given where that is not what is shown. */
-    fun note(id: Int): String = notes[id].orEmpty()
-
-    private fun note(c: Card) {
-        if (!BuildConfig.TINYASR) return
-        val given = c.hebrew()
-        notes[c.id] = String.format(java.util.Locale.US, "%.1f s", (live.audioNow() - c.span().second).coerceAtLeast(0.0)) + " · " + c.reason +
-            (if (c.notHebrew) " · not Hebrew: " + c.hebrewText() else if (given != c.hebrewText()) " · → $given" else "")
     }
 
     private fun final(id: Int, he: String, ru: String, end: Double, doubt: Doubt) {
@@ -278,20 +231,23 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         loudness.add(x)
         voice.add(x)
         live.setClock(audioS)
-        var decoded = ear.audio(x)
-        val silent = pause.step(x) || ear.ended
+        stream.acceptWaveform(x, AudioInput.RATE)
+        var decoded = decode()
+        val silent = pause.step(x) || models.recognizer.isEndpoint(stream)
         val pressed = keyed.also { if (it) keyed = false }
         val cut = key.step(x, pressed)
         val end = silent || cut
         if (end) {
-            // what the model still holds is decoded now, whatever ended the stream
-            decoded = ear.flush() || decoded
+            // the 1.28 s chunk the model still holds is decoded now, whatever ended the stream
+            stream.acceptWaveform(FloatArray((1.3 * AudioInput.RATE).toInt()), AudioInput.RATE)
+            decoded = decode() || decoded
         }
         collect(decoded, end, if (cut) "key" else if (silent) "silence" else null)
         // nothing was being said: a phrase that waits for its next words waits no more
         if (pressed && !key.waits && !cut) live.release("key")
         if (end) {
-            ear.restart()
+            stream.release()
+            stream = models.recognizer.createStream("")
             streamStart = audioS
             live.streamReset()
             pause.reset()
@@ -301,10 +257,15 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         live.tick()
     }
 
+    private fun decode(): Boolean {
+        var decoded = false
+        while (models.recognizer.isReady(stream)) { models.recognizer.decode(stream); decoded = true }
+        return decoded
+    }
+
     private fun collect(decoded: Boolean, final: Boolean, reason: String?) {
-        val r = ear.said()
-        ear.open?.let { o -> ahead?.heard(o.map { Heard(it.text, streamStart + it.end) }) }
-        live.collect(r.tokens, r.times, streamStart, decoded, final, reason, pause = reason == "silence", logProbs = r.logProbs)
+        val r = models.recognizer.getResult(stream)
+        live.collect(r.tokens, r.timestamps, streamStart, decoded, final, reason, pause = reason == "silence", logProbs = r.ysProbs)
         open()
     }
 
@@ -321,7 +282,8 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         ending = true
         ahead?.close()
         finals.giveUp()
-        collect(ear.flush(), true, "end")
+        stream.acceptWaveform(FloatArray((1.3 * AudioInput.RATE).toInt()), AudioInput.RATE)
+        collect(decode(), true, "end")
         live.finish("end", FINISH_MS)
     }
 
@@ -330,7 +292,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         ahead?.close()
         finals.close()
         live.shutdown()
-        ear.close()
+        stream.release()
     }
 
     /** The open phrase as heard, with what [ahead] has heard past it, and its draft. */
@@ -341,7 +303,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         var ends = o.ends
         val quick = ahead?.takeIf { it.on }
         if (quick != null) {
-            val tail = if (tiny != null) quick.words else Tail.after(o.last, quick.words, audioS)
+            val tail = Tail.after(o.last, quick.words, audioS)
             he = (listOf(he) + tail.map { it.text }).filter { it.isNotBlank() }.joinToString(" ")
             ends = ends + tail.map { it.end }
             if (he.isNotBlank() && ru != NotHebrew.TEXT) {
@@ -387,15 +349,9 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
             out.draft(c.id, he, c.russianText(), c.doubt())
             open()
         } else if (done.add(c.id)) {
-            note(c)
             if (c.id !in drafted) pitch(c)
             c.doubt().let { d -> trace("doubt", mapOf("card" to c.id, "phrase" to d.phrase, "words" to d.words.size, "of" to c.words.size, "log_prob" to c.logProb())) }
-            val said = c.other
-            if (said != null) {
-                val s = (live.audioNow() - c.span().second).coerceAtLeast(0.0)
-                SessionStats.time(SessionStats.Stage.FINAL, s * 1000)
-                out.other(c.id, said, s)
-            } else if (!LiveText.hasWords(he)) out.settled(c.id)
+            if (!LiveText.hasWords(he)) out.settled(c.id)
             else if (!c.notHebrew && exact() && !ending) {
                 out.draft(c.id, he, c.russianText(), c.doubt())
                 waiting[c.id] = Triple(he, c.span().second, c.doubt())

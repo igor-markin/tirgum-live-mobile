@@ -9,9 +9,8 @@ import java.util.concurrent.LinkedBlockingQueue
  * The draft ahead of the exact recognizer: the same model in chunks of 0.64 s instead of 1.28 s hears a word sooner and is
  * wrong a little more often. Its words are only shown, pale, after those of the exact one, and never get into a card
  * or the history. It has a thread of its own: a slow phone loses the draft and nothing else.
- * Without a [recognizer] the words come from the exact one itself ([heard]): tinyasr shows what it is still writing.
  */
-class Ahead(private val recognizer: OnlineRecognizer?, private val translate: (String) -> String?, private val changed: () -> Unit) {
+class Ahead(private val recognizer: OnlineRecognizer, private val translate: (String) -> String?, private val changed: () -> Unit) {
     private sealed interface Job {
         class Sound(val x: FloatArray) : Job
         /** A new stream, from this second of the audio. */
@@ -42,7 +41,6 @@ class Ahead(private val recognizer: OnlineRecognizer?, private val translate: (S
         if (off) return
         if (!on) { if (fed) { fed = false; clear() }; return }
         if (!fed) { fed = true; fresh(at) }
-        if (recognizer == null) return
         if (jobs.size > BEHIND) {
             off = true
             clear()
@@ -54,9 +52,6 @@ class Ahead(private val recognizer: OnlineRecognizer?, private val translate: (S
         jobs += Job.Sound(x)
     }
 
-    /** The words past the exact ones, when they are not of this class's own hearing. The caller shows them. */
-    fun heard(now: List<Heard>) { if (on) synchronized(this) { words = now } }
-
     /** A pause has ended the phrase; the next one begins at the second [at]. */
     fun pause(at: Double) { if (fed && !off) fresh(at) }
 
@@ -64,7 +59,7 @@ class Ahead(private val recognizer: OnlineRecognizer?, private val translate: (S
 
     private fun fresh(at: Double) {
         clear()
-        if (recognizer != null) jobs += Job.Fresh(at, turn)
+        jobs += Job.Fresh(at, turn)
     }
 
     /** Asks for the Russian of [he], the open phrase [id]; it comes as [draft]. Only the newest is translated. */
@@ -75,13 +70,13 @@ class Ahead(private val recognizer: OnlineRecognizer?, private val translate: (S
     }
 
     private fun work() {
-        var stream = recognizer?.createStream("")
+        var stream = recognizer.createStream("")
         var start = 0.0
         var mine = 0
         try {
             while (true) when (val job = jobs.take()) {
-                is Job.Fresh -> { stream?.release(); stream = recognizer?.createStream(""); start = job.start; mine = job.turn }
-                is Job.Sound -> if (recognizer != null && stream != null) {
+                is Job.Fresh -> { stream.release(); stream = recognizer.createStream(""); start = job.start; mine = job.turn }
+                is Job.Sound -> {
                     stream.acceptWaveform(job.x, AudioInput.RATE)
                     var decoded = false
                     while (recognizer.isReady(stream)) { recognizer.decode(stream); decoded = true }
@@ -104,7 +99,7 @@ class Ahead(private val recognizer: OnlineRecognizer?, private val translate: (S
         } catch (e: Throwable) {
             off = true
             Trace.error("phone_ahead", e)
-        } finally { stream?.release() }
+        } finally { stream.release() }
     }
 
     /** The models may be freed when this returns. */

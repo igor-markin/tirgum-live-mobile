@@ -21,7 +21,6 @@ import app.tirgumlive.ui.DownloadUi
 import app.tirgumlive.ui.MenuItemUi
 import app.tirgumlive.ui.Offer
 import app.tirgumlive.ui.SessionUi
-import app.tirgumlive.ui.SpeechUi
 import app.tirgumlive.ui.dropExact
 import app.tirgumlive.ui.exactOn
 import app.tirgumlive.ui.pressFromOverlay
@@ -781,22 +780,19 @@ class Core(private val app: Application) : AppActions {
             val at = (SystemClock.elapsedRealtime() - startedAt) / 1000.0 - (line.latencyS ?: 0.0)
             val side = if (s.kind == "call") "other" else "mic"
             val old = state.cards.indexOfFirst { it.id == line.id }
-            val hebrew = line.lang == "he"
-            val words = if (hebrew) line.he.split(' ').filter { it.isNotBlank() } else emptyList()
+            val words = line.he.split(' ').filter { it.isNotBlank() }
             val card = CardUi(line.id, words, words.size, line.ru, open = false,
-                at = if (old >= 0) state.cards[old].at else at.coerceAtLeast(0.0), side = side, final = true, doubt = line.doubt,
-                lang = line.lang, speech = if (hebrew) emptyList() else listOf(SpeechUi(line.lang, line.he, line.ru)))
+                at = if (old >= 0) state.cards[old].at else at.coerceAtLeast(0.0), side = side, final = true, doubt = line.doubt)
             if (old >= 0) state.cards[old] = card else addCard(card)
             // the voice changes with who is heard: loaded before it is asked for
             if (s.kind == "call") ruVoice.warm(voiceNow())
             // the other side's final translation, read to me when «Озвучка» is on
-            val read = state.speakRu && line.lang != "ru"   // Russian speech was understood as it was said
-            if (read && s.kind == "call" && macReads && !macVoiceLost) awaitVoice(s, line)
-            else if (read && s.kind == "call")
+            if (state.speakRu && s.kind == "call" && macReads && !macVoiceLost) awaitVoice(s, line)
+            else if (state.speakRu && s.kind == "call")
                 ruVoice.say(line.id, line.ru, ruVoice.voiceFor(MacLink.gender, state.voiceF, state.voiceM), inCall = true)
             // the microphone: only into headphones,
             // never the loudspeaker, which the same microphone would hear again
-            if (read && s.kind != "call" && !macReads) {
+            if (state.speakRu && s.kind != "call" && !macReads) {
                 if (headphones()) ruVoice.say(line.id, line.ru, ruVoice.voiceFor(MacLink.gender, state.voiceF, state.voiceM), inCall = false)
                 else if (state.note == null) { state.note = tr(R.string.voice_headphones); changed() }
             }
@@ -805,8 +801,7 @@ class Core(private val app: Application) : AppActions {
                 state.menu.addAll(menu.list.map { MenuItemUi(it.digit, it.label, it.hebrew, it.card == menu.lastCard) })
             }
             if (line.he.any { it.isLetterOrDigit() }) {
-                val h = History.Line(line.id, side, card.at, if (hebrew) line.he else "", line.ru, true, line.lang, line.he, doubt = line.doubt.phrase, note = line.note)
-                if (line.note.isNotEmpty()) s.about = line.about
+                val h = History.Line(line.id, side, card.at, line.he, line.ru, true, "he", line.he, doubt = line.doubt.phrase)
                 val i = s.lines.indexOfFirst { it.id == line.id && it.side == side }
                 if (i >= 0) s.lines[i] = h else s.lines += h
             }
@@ -953,7 +948,7 @@ class Core(private val app: Application) : AppActions {
         val side = if (s.kind == "call") "other" else "mic"
         val i = s.lines.indexOfFirst { it.id == line.id && it.side == side }
         val at = if (i >= 0) s.lines[i].at else ((s.endMs - s.startMs) / 1000.0 - (line.latencyS ?: 0.0)).coerceAtLeast(0.0)
-        val h = History.Line(line.id, side, at, line.he, line.ru, line.final, "he", line.he, doubt = line.final && line.doubt.phrase, note = line.note)
+        val h = History.Line(line.id, side, at, line.he, line.ru, line.final, "he", line.he, doubt = line.final && line.doubt.phrase)
         if (i >= 0) s.lines[i] = h else s.lines += h
     }
 

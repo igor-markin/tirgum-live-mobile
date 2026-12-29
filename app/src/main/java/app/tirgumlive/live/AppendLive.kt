@@ -10,9 +10,6 @@ class Word(var text: String, var end: Double) {
     var tokens = 0
 }
 
-/** A phrase that is not Hebrew: its language ("ru" or "en"), as heard, and in Russian. */
-class Other(val lang: String, val text: String, val ru: String)
-
 /** One card on screen: Hebrew words and their translation, both only ever added to. */
 class Card(val id: Int, val start: Double) {
     val words = mutableListOf<Word>()
@@ -52,10 +49,6 @@ class Card(val id: Int, val start: Double) {
 
     /** Not Hebrew ([NotHebrew]): no translation, the card says so. Its Hebrew is the recognizer's guess. */
     var notHebrew = false
-    /** What [AppendLive.foreign] said of it. */
-    var foreign: Boolean? = null
-    /** What was said in that other language ([AppendLive.other]). */
-    var other: Other? = null
     /** What the card stays open for after its sentence ended: BUTTON, its «אנא הקישו N»; DIGIT, the digit after «כוכבית». */
     enum class Awaits { BUTTON, DIGIT }
     var awaits: Awaits? = null
@@ -74,7 +67,7 @@ class Card(val id: Int, val start: Double) {
     fun hebrewText() = words.joinToString(" ") { it.text }
     /** Seconds of speech in it so far. */
     fun speechSeconds() = (words.lastOrNull()?.end ?: start) - (start - FIRST_WORD)
-    fun russianText() = if (notHebrew) other?.ru ?: NotHebrew.TEXT else refined ?: out.joinToString(" ")
+    fun russianText() = if (notHebrew) NotHebrew.TEXT else refined ?: out.joinToString(" ")
     /** Mean log-probability of its tokens: 0 without any. */
     fun logProb() = words.sumOf { it.tokens }.let { n -> if (n == 0) 0.0 else words.sumOf { it.logProb } / n }
     /** What of it the recognizer was unsure of. */
@@ -130,12 +123,6 @@ class AppendLive(
 
     /** How Hebrew a text looks: its share of real Hebrew words ([Lexicon.hebrew]). */
     @Volatile var hebrewScore: (String) -> Double = { 1.0 }
-    /** Whether the sound between two seconds is another language; null: the recognizer's own doubt tells ([NotHebrew]). */
-    @Volatile var foreign: ((Double, Double) -> Boolean)? = null
-    /** Hears the sound between two seconds once more, in the language it is in; null: nobody can, or there is nothing to write. Slow. */
-    @Volatile var other: ((Double, Double) -> Other?)? = null
-    /** Words are heard that are not given for good yet: a held card waits for them. */
-    @Volatile var pending: () -> Boolean = { false }
     private class Job(val card: Card?, val upto: Int, val why: String, val stopWorker: Boolean = false)
 
     /** (words, seconds) of recent translation calls. */
@@ -394,11 +381,6 @@ class AppendLive(
 
     /** What was heard is not Hebrew: the recognizer wrote few real words and was not sure of them. A menu's button is Hebrew. */
     private fun notHebrew(c: Card): Boolean {
-        foreign?.let { ask ->
-            // asked once, about the whole phrase
-            if (c.button || c.words.size < NotHebrew.MIN_WORDS || !c.closing || MenuWords.hasPress(c.words.map { it.text })) return false
-            return c.foreign ?: ask(c.span().first, c.span().second).also { c.foreign = it }
-        }
         val text = c.hebrewText()
         return !c.button && !MenuWords.hasPress(c.words.map { it.text }) &&
             NotHebrew.judge(text, hebrewScore(text), c.logProb(), afterHebrew(c))
@@ -447,7 +429,6 @@ class AppendLive(
     private fun expire() {
         val c = card ?: return
         current?.let { if (audioNow() - it.end < AWAIT) return }
-        if (pending()) return
         if (c.awaits != null && !c.closing && c.words.isNotEmpty() && audioNow() - c.words.last().end >= AWAIT) {
             c.awaits = null
             release(c, "sentence")
@@ -533,8 +514,7 @@ class AppendLive(
         if (c.closed) return
         c.closed = true
         cards.remove(c)
-        if (c.notHebrew && other != null && !cancelled) finals.addLast(c)   // heard once more when the translator is free
-        else if (c.notHebrew) c.finalState = "not_hebrew"
+        if (c.notHebrew) c.finalState = "not_hebrew"
         else if (c.wholeClose && LiveText.speech(c.hebrewText())) {
             c.finalState = "same"
             listener.trace("final_pass", mapOf("card" to c.id, "state" to "same", "why" to "whole_close", "seconds" to 0.0))
@@ -555,7 +535,7 @@ class AppendLive(
             val c = job.card!!
             try {
                 when (job.why) {
-                    "final" -> if (c.notHebrew) hearOther(c) else refine(c)
+                    "final" -> refine(c)
                     else -> translate(c, job.upto, job.why)
                 }
             } catch (e: Throwable) {   // a failed call must not stop the screen
@@ -774,18 +754,6 @@ class AppendLive(
             found += WeekdayGuard.relativeDays(hebrew, translation).map { "extra ${it.second}" }
         }
         return found
-    }
-
-    /** A closed card that is not Hebrew: what was said, in its own language. */
-    private fun hearOther(c: Card) {
-        val (from, to) = c.span()
-        val heard = other?.invoke(from, to)
-        synchronized(lock) {
-            c.other = heard
-            c.finalState = "not_hebrew"
-            publish(c)
-        }
-        listener.trace("other_language", mapOf("card" to c.id, "lang" to heard?.lang, "text" to heard?.text, "ru" to heard?.ru))
     }
 
     /**

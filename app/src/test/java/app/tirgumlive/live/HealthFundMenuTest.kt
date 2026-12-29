@@ -3,6 +3,7 @@ package app.tirgumlive.live
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -98,5 +99,26 @@ class HealthFundMenuTest {
         assertEquals("${m(0)}, לחצו 3", given("לשעות קבלת קהל בסניפים, נעלי הקיש 3").first)
         assertEquals("${m(0)}.", given("בכל עת ניתן להקיש כוכבית לחזרה לתפריט ראשי או אפס לתפריט קודם.").first)
         for (he in listOf("נעלי ספורט 2 זוגות", "נעלה את איש הקשר", "למידה כללית")) assertEquals(he, MenuWords.fix(he))
+    }
+
+    /** The menu of a health fund as another recognizer wrote it (docs/tinyasr.md): the rules know its spellings too. */
+    @Test fun moreSpellingsOfPressAreUnderstood() {
+        val said = listOf("אנא הקישוב כוכבית אחת." to '1', "אנא קישו אחת." to '1', "אנא הקישו 2." to '2', "אנא הקישו 8" to '8', "אנא קיש הוא שלוש," to '3',
+            "הקיש ארבע," to '4', "אנא הקישואו כוכבית 3." to '3', "אנא קישוב חמש," to '5', "אנא קישוק שש" to '6', "אנא קישוק 7" to '7',
+            "אנא קישוש 8" to '8', "אנא עקישו תשע." to '9', "אנא קישו אפס." to '0')
+        val missed = said.filterNot { (he, _) -> MenuWords.button(("למוקד המידע $he").split(" ")) }.map { it.first }
+        assertEquals(emptyList<String>(), missed)
+        for ((he, key) in said) assertEquals(he, key, MenuWords.digit(MenuWords.fix("למוקד המידע $he").split(" ").last()))
+    }
+
+    /** A call, 28.12 16:43: the 7 and the 9 were not understood, so two items came as one card. */
+    @Test fun aButtonWithoutItsPressAndOneGluedToIt() {
+        assertEquals("לרכישת ביטוח חו״ל, אנא הקישו 7, לפעולות עצמאיות", MenuWords.fix("לרכישת ביטוח חו״ל, אנא שבע, לפעולות עצמאיות"))
+        assertTrue(MenuWords.button("לרכישת ביטוח חו״ל, אנא שבע,".split(" ")))
+        assertEquals("please five minutes", "אנא חמש דקות", MenuWords.fix("אנא חמש דקות"))
+        assertEquals("לחזרה לתסריט קודם, אנא הקישו-9 לשמיעה חוזרת", MenuWords.fix("לחזרה לתסריט קודם, אנא הקישוטשה לשמיעה חוזרת"))
+        assertTrue(MenuWords.button("לחזרה לתסריט קודם, אנא הקישוטשה".split(" ")))
+        assertEquals("קישוטים יפים וקישורים", MenuWords.fix("קישוטים יפים וקישורים"))
+        assertEquals("נא להקיש שנית, למוקד", MenuWords.fix("נא לעקישנית, למוקד"))
     }
 }
