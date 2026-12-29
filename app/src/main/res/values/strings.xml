@@ -278,6 +278,7 @@
     <string name="file_failed">The file was not saved: %1$s</string>
     <string name="log_cleared">The journal is cleared: %1$d files, %2$s MB</string>
     <string name="log_not_cleared">The journal was not cleared: %1$s</string>
+    <string name="diag">Diagnostics</string>
     <string name="log_collecting">Collecting the journal…</string>
     <string name="log_saved">The journal is saved: Downloads/%1$s</string>
     <string name="log_title">Tirgum journal</string>

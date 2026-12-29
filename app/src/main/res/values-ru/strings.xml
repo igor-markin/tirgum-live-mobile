@@ -278,6 +278,7 @@
     <string name="file_failed">Файл не сохранился: %1$s</string>
     <string name="log_cleared">Журнал очищен: удалено файлов %1$d, %2$s МБ</string>
     <string name="log_not_cleared">Журнал не очистился: %1$s</string>
+    <string name="diag">Диагностика</string>
     <string name="log_collecting">Собираю журнал…</string>
     <string name="log_saved">Журнал сохранён: Загрузки/%1$s</string>
     <string name="log_title">Журнал Tirgum</string>

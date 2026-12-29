@@ -122,6 +122,14 @@ class PhoneModeTest {
             Say().say("למשלוח תרופות הקישו כוכבית 3 לשעות הפעילות הקישו 7").end())
     }
 
+    /** «At any time you may press the star» came as one card and what it is for as another (the National Insurance, 28.12). */
+    @Test fun aButtonSaidBeforeItsSubjectDoesNotEndTheCard() {
+        val star = "בכל עת ניתן להקיש כוכבית לחזרה לתפריט ראשי או אפס לתפריט קודם."
+        assertEquals(listOf("לשעות קבלת קהל נא להקיש שלוש,", star), Say().say("לשעות קבלת קהל נא להקיש שלוש, $star").end())
+        assertEquals("its subject first", listOf("לשירות בעברית ניתן להקיש 1", "לשעות הפעילות הקישו 7"),
+            Say().say("לשירות בעברית ניתן להקיש 1 לשעות הפעילות הקישו 7").end())
+    }
+
     private val menu = "למזכירות הקישו 1 "
     private val longItem = "לפעולות עצמאיות, ללא צורך בהמתנה לנציג בנושא פתיחת כרטיס, אישורי מחלה, חידוש מרשם קבוע, " +
         "סטטוס התחייבות, קבלת טפסים, עדכון פרטים, הזמנת תרופות, אנא הקישו 8"
