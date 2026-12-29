@@ -68,6 +68,22 @@ class SessionKeptTest {
         assertNull(core.state.note)
     }
 
+    /** «Слушать» touched twice: the second touch meets «Пауза» in the same place. */
+    @Test fun aSecondTouchOfTheStartIsNoPause() {
+        fun pass(ms: Long) = org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(ms))
+        begin()
+        pass(1_500)
+        core.togglePause(); idle()
+        assertEquals(false, core.state.session?.paused)
+        assertEquals(false, MacLink.paused)
+        pass(500)
+        core.togglePause(); idle()
+        assertEquals(true, core.state.session?.paused)
+        // going on is never too early
+        core.togglePause(); idle()
+        assertEquals(false, core.state.session?.paused)
+    }
+
     /** The second window closed: the first still sends letters and files. */
     @Test fun twoWindows() {
         val a = Robolectric.buildActivity(MainActivity::class.java).create()
