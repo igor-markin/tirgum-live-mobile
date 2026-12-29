@@ -101,6 +101,56 @@ class HealthFundMenuTest {
         for (he in listOf("נעלי ספורט 2 זוגות", "נעלה את איש הקשר", "למידה כללית")) assertEquals(he, MenuWords.fix(he))
     }
 
+    /** The National Insurance again, 29.12 16:29, in the recognizer's own words. */
+    @Test fun theNationalInsuranceOf29December() {
+        for ((he, ru, key) in listOf(
+            Triple("למוקד מילואים נא להקיש שמונה,", "Центр для резервистов (милуим)", 8),
+            Triple("למוקד מילואים נא להקיף שמונה,", "Центр для резервистов (милуим)", 8),
+            Triple("בתשלום בכרטיסי אשראי בנושא גביעה בגמלאות, נא להקיש 2", "Оплата кредитной картой: взносы и пособия", 2),
+            Triple("ותשלום בכרטיסי אשראי בנושא גבייה בגמלאות, נא להקיש 2", "Оплата кредитной картой: взносы и пособия", 2),
+            Triple("בשעות קבלת קהל בסניפים, נא לה קיש 3", "Часы приёма посетителей в отделениях", 3),
+            Triple("בשעות קבלת קהל בסניפים, נא להקיז' 3.", "Часы приёма посетителей в отделениях", 3),
+            Triple("לזימון תואר, קבלת קהל בסניפים, נא להקיש, 4", "Запись на приём в отделении", 4),
+            Triple("מוקד ביטוח בריאות נע להקיש שש.", "Центр медицинского страхования", 6),
+            Triple("מוקד מעסיקים, נע להקיש, שבע,", "Центр для работодателей", 7),
+            Triple("מוקד מעסיקים, נע להקיש, 7,", "Центр для работодателей", 7),
+            Triple("מוקד מידע אישי, נע להקיש, 9", "Центр личной информации", 9),
+        )) {
+            assertEquals(he, listOf(ru), terms(he))
+            assertTrue(he, Regex("${m(0)},? לחצו $key[.,]?").matches(given(he).first))
+            assertTrue(he, MenuWords.button(he.split(" ")))
+        }
+        for ((he, ru) in listOf(
+            "למענה בנושא נפגעי פעולות תיבה, יש לפנות למספר 0.2-626-999." to "По вопросам пострадавших от враждебных действий",
+            "למענה בנושא נפגעי פעולות איבר, יש לפנות למספר 0.2-626-999." to "По вопросам пострадавших от враждебных действий",
+            "השיחה מהווה הסכמה מצידך לשמירת המידע שימסר על ידך בהתאם לדין." to
+                "Разговор означает ваше согласие на хранение сообщённых вами сведений по закону",
+            "עקב עומס פניות וזמן ההמתנה הארוך מהרגיל." to "Из-за большого числа обращений ждать дольше обычного",
+            "בכל עת ניתן להקיש כוכבית וחזרה לתסריט ראשי, או אפס לתסריט קודם." to
+                "В любой момент можно нажать звёздочку, чтобы вернуться в главное меню, или 0, чтобы вернуться в предыдущее",
+        )) assertEquals(he, listOf(ru), terms(he))
+        assertEquals("בעברית? נא להקיש 1.", MenuWords.fix("בעברית? נא להגיש 1."))
+        assertEquals(listOf("Национальное", "страхование,", "здравствуйте."),
+            LiveText.greetingWords("ביטוח לאומי מרכז מידע טלפוני, שלום.", listOf("Национальное", "страхование,", "привет.")))
+    }
+
+    @Test fun wordsLikeThatMenuStay() {
+        for (he in listOf("נא להגיש 3 טפסים", "נא להקיף 2 תשובות", "הוא נע 7 מטר")) assertEquals(he, MenuWords.fix(he))
+        for (he in listOf("בשעות קבלת קהל בסניפים אפשר להיכנס.", "ותשלום בכרטיס אשראי אפשרי.", "מוקד מעסיקים סגור היום."))
+            assertEquals(he, emptyList<String>(), given(he).second)
+        val words = listOf("Спасибо", "вам", "всем,", "привет.")
+        assertEquals(words, LiveText.greetingWords("אז אני רוצה להגיד תודה לכולם, שלום.", words))
+    }
+
+    /** The recognizer lost a digit of the phone: it is marked, not guessed. */
+    @Test fun aPhoneWithoutADigit() {
+        assertEquals("למספר 02-626-999.", LiveText.heardFix("למספר 0.2-626-999."))
+        assertEquals("0.2-0.5", LiveText.heardFix("0.2-0.5"))
+        for (he in listOf("למספר 02-626-999.", "050-123-456", "054-12345678")) assertTrue(he, NumberGuard.brokenPhone(he))
+        for (he in listOf("למספר 02-626-9999.", "050-1234567", "0501234567", "תעודת זהות 052345678", "077-123-4567", "02-05-2026", "02-05-26", "בין 08-10", "1-800-123-456", "6050*", "מחיר 0.25"))
+            assertEquals(he, false, NumberGuard.brokenPhone(he))
+    }
+
     /** The menu of a health fund as another recognizer wrote it (docs/tinyasr.md): the rules know its spellings too. */
     @Test fun moreSpellingsOfPressAreUnderstood() {
         val said = listOf("אנא הקישוב כוכבית אחת." to '1', "אנא קישו אחת." to '1', "אנא הקישו 2." to '2', "אנא הקישו 8" to '8', "אנא קיש הוא שלוש," to '3',

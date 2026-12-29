@@ -127,6 +127,9 @@ object LiveText {
         Regex("(?<!\\p{L})(ו?ביטול(?: מועד)?) תואר(?!\\p{L})") to "$1 תור",
         Regex("(?<!\\p{L})צ[פב]ייה ב[תט]ורי[ןם](?!\\p{L})") to "צפייה בתורים",
         Regex("(?<!\\p{L})לחזרה לתסריט(?!\\p{L})") to "לחזרה לתפריט",
+        // a call, 29.12: the victims of hostile acts as «of a box» and «of a limb», and the area code of a phone with a point in it
+        Regex("(?<!\\p{L})(נפגעי פעולות) (?:תיבה|איבר)(?!\\p{L})") to "$1 איבה",
+        Regex("(?<![0-9.,-])0\\.([2-9])-(?=[0-9]{3})") to "0$1-",
         Regex("(?<!\\p{L})מכדי(?= שירותי בריאות(?!\\p{L}))") to "מכבי",
         Regex("(?<!\\p{L})([ולב]?מכבי) דנ[דץ](?!\\p{L})") to "$1 דנט",
         Regex("(?<!\\p{L})(ה?קוד) עימות(?!\\p{L})") to "$1 אימות",
@@ -239,7 +242,9 @@ object LiveText {
     fun greetingWords(hebrew: String, words: List<String>): List<String> {
         val he = hebrew.split(' ')
         val at = he.indexOfFirst { it.trim { c -> c in EDGE } == "שלום" }
-        if (at < 0 || at > GREETING_AT) return words
+        // «ביטוח לאומי מרכז מידע טלפוני, שלום.»: a long name of an office, then the greeting
+        val afterName = at > 0 && at == he.lastIndex && he[at - 1].endsWith(",") && !hebrew.contains("תודה")
+        if (at < 0 || at > GREETING_AT && !afterName) return words
         val peace = words.indexOfFirst { PEACE.matches(it) }
         val bye = if (FAREWELL.containsMatchIn(hebrew)) -1
             else (0 until words.size - 1).firstOrNull { GOOD.matches(words[it]) && BYE.matches(words[it + 1]) } ?: -1

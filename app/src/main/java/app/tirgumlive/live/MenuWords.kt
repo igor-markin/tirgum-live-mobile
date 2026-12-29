@@ -108,6 +108,10 @@ object MenuWords {
         Regex("(?<=, )(אנא),? (" + BUTTON_SAID + ")(?=[,.](?:\\s|$))") to "$1 הקישו $2",
         // another menu says «נא להקיש» (a call to the National Insurance, 28.12): «נעלה את איש אחת» («we raise one man»), «נעלי עקיש 2» («shoes»)
         Regex(WORD_START + "נעל(?:י?ה|י)?,? (?:את )?(?:[אהע]?קיש|כ?איש)(?=\\s+(?:" + BUTTON_SAID + "|כוכבית|סולמית)(?![\\p{L}0-9]))") to "נא להקיש",
+        // the same menu, a call of 29.12: «נע להקיש, 9» («move a click»), «נא להקיז' 3», and «נא להקיף שמונה,» (to go round), «נא להגיש 1.» (to submit):
+        // these two are words of their own, so only when nothing is counted after the number
+        Regex(WORD_START + "(?:נע|נא),? (?:לה ?[קכ]יש|להקיז['׳’]?),?" + BUTTON_AHEAD) to "נא להקיש",
+        Regex(WORD_START + "(?:נע|נא),? (?:להקיף|להגיש),?(?=\\s+(?:" + BUTTON_SAID + ")(?:[,.](?:\\s|$)|$))") to "נא להקיש",
         Regex(WORD_START + "למידה כללי(?= בנושא(?!\\p{L}))") to "למידע כללי",
         Regex(WORD_START + "ענק אישור" + BUTTON_AHEAD) to "אנא הקישו",
         Regex(WORD_START + "ה?קיש ש?הוא" + BUTTON_AHEAD) to "הקישו",
@@ -138,6 +142,7 @@ object MenuWords {
     /** Two letters from «הקישו», and a word of its own after «please»: ask, listen, look for, put… */
     private val OTHER_ASKS = setOf("בקשו", "הקדישו", "הקשיבו", "דרשו", "חפשו", "הישארו", "המשיכו", "השאירו", "הגיעו", "חדשו", "הקשו",
         "הלבישו", "הרישמו", "פרשו", "גרשו", "כבשו", "לבשו", "רכשו", "הפרישו", "הדגישו",
+        "להגיש", "להקיף",
         "עכשיו", "שוב")
 
     /** `please` and `press`, two words before a button's number, are «אנא הקישו» as heard. */
