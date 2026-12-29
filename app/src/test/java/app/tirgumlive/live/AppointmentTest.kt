@@ -38,6 +38,13 @@ class AppointmentTest {
         assertEquals("הטור שלך בעיתון יפה.", LiveText.heardFix("הטור שלך בעיתון יפה."))
     }
 
+    @Test fun theDayAfterTheMarkIsNoNewSentence() {
+        val m = Terms.markOf(0)
+        assertEquals("ваша запись сегодня в 11", Terms.unmark("$m Сегодня в 11", listOf("ваша запись")))
+        assertEquals("ваша запись. Сегодня в 11", Terms.unmark("$m. Сегодня в 11", listOf("ваша запись")))
+        assertEquals("ваша запись Наташе", Terms.unmark("$m Наташе", listOf("ваша запись")))
+    }
+
     /** The drafts and the final text both go through [ClauseMt]. */
     @Test fun theTranslatorGivesIt() {
         val mt = ClauseMt(object : RawModel {

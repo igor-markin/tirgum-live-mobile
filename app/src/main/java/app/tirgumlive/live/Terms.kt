@@ -177,6 +177,7 @@ object Terms {
     /** «в улице ха-Алон»: a street takes «на» ([Streets]). */
     private val ON_STREET = Regex("^(?:улиц|бульвар)")
     private val IN_ALONE = Regex("(?<!\\p{L})[Вв] $")
+    private val DAY_AFTER = Regex("^ (?:Сегодня|Завтра|Послезавтра|В|На)(?!\\p{L})")
     private val O_ALONE = Regex("(?<!\\p{L})([оО]) $")
 
     /** The translation with each mark as its Russian; null when a mark is missing or doubled. */
@@ -197,6 +198,8 @@ object Terms {
             val before = s.substring(0, at.first).let { if (word.first() in "аиоуэАИОУЭ") it.replace(O_ALONE, "$1б ") else it }
                 .let { if (ON_STREET.containsMatchIn(word)) it.replace(IN_ALONE) { m -> if (m.value[0] == 'В') "На " else "на " } else it }
             s = before + word + s.substring(at.last + 1).let { it.drop(yearAfter(it)) }
+                // «Ваша запись Сегодня в 11»: after a mark at the start the models begin the sentence anew
+                .let { if (word.endsWith("запись")) it.replace(DAY_AFTER) { m -> m.value.lowercase() } else it }
         }
         return s
     }
