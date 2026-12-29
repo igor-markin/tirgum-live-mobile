@@ -55,9 +55,9 @@ class ClauseMt(private val model: RawModel, private val trace: (Map<String, Any?
         return gendered(text, forced, result, why)
     }
 
-    /** A whole translation by another model ([FinalText]), with the greeting and the genders of this speech as [generate] gives them. */
+    /** A whole translation by another model ([FinalText]), with the greeting, the appointment ([Appointment]) and the genders of this speech as [generate] gives them. */
     fun polish(text: String, ru: String): String =
-        gendered(text, "", ClauseResult(LiveText.greetingWords(text, words(ru)), "end"), "final-mt").words.joinToString(" ")
+        gendered(text, "", ClauseResult(LiveText.greetingWords(text, words(Appointment.fix(text, ru))), "end"), "final-mt").words.joinToString(" ")
 
     /** The new words with the genders of the Hebrew and of the call ([Gender]); the shown words stay. */
     private fun gendered(text: String, forced: String, result: ClauseResult, why: String): ClauseResult {
@@ -86,7 +86,7 @@ class ClauseMt(private val model: RawModel, private val trace: (Map<String, Any?
         val began = System.nanoTime()
         if (cancelled()) return ClauseResult(emptyList(), "cancel")
         val (out, rude) = model.chunk(text, forced, close, upto, from, to)
-            ?.let { if (to == "ru") RudeGuard.clean(text, it) else it to 0 } ?: (null to 0)
+            ?.let { if (to == "ru") RudeGuard.clean(text, Appointment.fix(text, it)) else it to 0 } ?: (null to 0)
         if (rude > 0) trace(mapOf("ev" to "rude_masked", "count" to rude, "why" to why))
         var result = when {
             out == null -> ClauseResult(emptyList(), "error")
