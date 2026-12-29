@@ -268,8 +268,8 @@ class Core(private val app: Application) : AppActions {
         session?.let {
             state.elapsed = (System.currentTimeMillis() - it.startMs) / 1000
             // the other side's name or number as soon as Telecom has the call (it may come a moment after the start)
-            // the phone may stop the app at any moment: what was said so far is beside its sound
-            if (recorder != null && state.elapsed % 30 == 0L) { it.endMs = System.currentTimeMillis(); write(it) }
+            // the phone may stop the app at any moment: what was said so far is on the disk, if talks are kept or recorded
+            if ((recorder != null || state.keepTalks) && state.elapsed % 30 == 0L) { it.endMs = System.currentTimeMillis(); write(it) }
             if (it.kind == "call") CallWatch.who?.let { who -> if (state.session?.title != who) state.session = state.session?.copy(title = who) }
         }
         // «Для отладки» only: reading the memory of a process with the big model holds the main thread long enough to see
@@ -671,6 +671,9 @@ class Core(private val app: Application) : AppActions {
         val s = History.Session(id, kind, System.currentTimeMillis())
         if (kind == "call") s.otherGender = MacLink.otherGender
         session = s
+        // the call before this session, and what was said about it
+        state.lastCall = null
+        state.note = null
         startedAt = SystemClock.elapsedRealtime()
         menu.reset()
         state.cards.clear()
@@ -737,6 +740,12 @@ class Core(private val app: Application) : AppActions {
         }
     }
 
+    /** Says that something was done, and stops saying it by itself. On the main thread. */
+    private fun done(text: String) {
+        state.note = text; state.noteDone = text
+        main.postDelayed({ if (state.note == text) state.note = null }, 10_000)
+    }
+
     override fun soundFile(id: String): File? = recordings.file(id)
 
     private fun shared(f: File): Uri = androidx.core.content.FileProvider.getUriForFile(app, "${app.packageName}.files", f)
@@ -751,7 +760,7 @@ class Core(private val app: Application) : AppActions {
         thread(name = "sound-copy") {
             val r = runCatching { Trace.copySound(f, "tirgum-$id.${f.extension}", Recordings.mime(f)) }
             r.onFailure { Trace.error("sound_copy", it) }
-            main.post { state.note = r.fold({ tr(R.string.rec_saved, "tirgum-$id.${f.extension}") }, { tr(R.string.file_failed, it.message.orEmpty()) }) }
+            main.post { r.fold({ done(tr(R.string.rec_saved, "tirgum-$id.${f.extension}")) }, { state.note = tr(R.string.file_failed, it.message.orEmpty()) }) }
         }
     }
 
@@ -1079,7 +1088,7 @@ class Core(private val app: Application) : AppActions {
         try {
             val uri = Trace.download("tirgum-$stamp.$format", mime, text.toByteArray(Charsets.UTF_8))
             Trace.event("call_export", "id" to id, "format" to format, "bytes" to text.length)
-            state.note = tr(R.string.file_saved, "tirgum-$stamp.$format")
+            done(tr(R.string.file_saved, "tirgum-$stamp.$format"))
             shareFile?.invoke(uri, mime, if (format == "srt") tr(R.string.srt_title) else tr(R.string.txt_title))
         } catch (e: Throwable) {
             Trace.error("call_export", e, "id" to id)
@@ -1204,7 +1213,7 @@ class Core(private val app: Application) : AppActions {
                 main.post {
                     state.sharing = false
                     state.logLine = tr(R.string.log_saved, "${Trace.LOG_FOLDER}/${saved.name}")
-                    state.note = tr(R.string.log_saved, Trace.LOG_FOLDER)
+                    done(tr(R.string.log_saved, Trace.LOG_FOLDER))
                     // also when pressed in the notification, with no window of the app in front
                     if (!send) android.widget.Toast.makeText(app, tr(R.string.log_saved, Trace.LOG_FOLDER), android.widget.Toast.LENGTH_SHORT).show()
                     if (send) shareFile?.invoke(saved.uri, "application/zip", tr(R.string.log_title))

@@ -69,7 +69,7 @@ fun ReportScreen(state: AppState, actions: AppActions, back: () -> Unit) {
             T(stringResource(R.string.report_not_sent), 13.sp, p.muted, line = 18.sp, modifier = Modifier.padding(bottom = 8.dp))
         }
         Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            state.note?.let { Notice(it) }
+            NoteBar(state)
             Btn(stringResource(R.string.report_open_mail), Modifier.fillMaxWidth()) {
                 actions.openMail(letter, sound && report.sound != null)
                 sound = false; phrases = false; contact = false        // asked for one letter only

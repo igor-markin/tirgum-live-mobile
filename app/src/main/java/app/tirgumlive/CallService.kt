@@ -105,6 +105,7 @@ class CallService : Service() {
     }
 
     private fun refresh() {
+        if (up !== this) return         // stopped: a notification now would stay for good
         val s = core.state.session
         val draw = Settings.canDrawOverlays(this)
         when {

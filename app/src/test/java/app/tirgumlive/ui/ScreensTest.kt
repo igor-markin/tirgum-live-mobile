@@ -772,6 +772,15 @@ class ScreensTest {
         s.callAccess = CallAccessUi.OFF; s.route = "pair"; rule.waitForIdle()          // as Core opens it by itself
         rule.onNodeWithText("Включи звук звонка снова").assertExists()
     }
+    /** 29.12: «Файл … в «Записях»» looked like a trouble and could not be put away. */
+    @Test fun aNoteIsPutAway() {
+        val s = ready().apply { phoneReady = true; note = "Файл tirgum-1.ogg в «Записях», папка Tirgum"; noteDone = note }
+        shot("home-note-done", s, "home")
+        rule.onNodeWithText("Файл", substring = true).assertExists()
+        rule.onNodeWithContentDescription("Скрыть").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Файл", substring = true).assertDoesNotExist()
+        assertEquals(null, s.note)
+    }
     @Test fun guide4() = guide("guide-4", 4) { pairing = Pairing.ASK }
     @Test fun guide5Wait() = guide("guide-5-wait", 5) { pairing = Pairing.CHECKING }
     @Test fun guide5Failed() { guide("guide-5-failed", 5) { pairing = Pairing.FAILED; pairingError = "Окно с кодом закрылось. Открой его снова." }; rule.onNodeWithText("Попробовать ещё раз").assertExists() }

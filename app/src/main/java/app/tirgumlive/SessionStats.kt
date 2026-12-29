@@ -20,6 +20,9 @@ object SessionStats {
     var stalls = 0; private set
     var peakMb = 0L; private set
     var longestQueue = 0; private set
+    /** The most of a call's sound that waited for the recognizer (the models' load too), and what was thrown away, in seconds. */
+    var behindS = 0.0; private set
+    var lostS = 0.0; private set
     /** Each time the session left «Точный» by itself: its second and the reason. */
     val exactOff = java.util.concurrent.CopyOnWriteArrayList<Pair<Long, ExactOff>>()
     /** Processor time of the app, % of one core: the whole session's and the busiest 10 s. */
@@ -45,7 +48,7 @@ object SessionStats {
 
     @Synchronized fun begin() {
         times.values.forEach { it.clear() }
-        slowestFrameMs = 0; stalls = 0; peakMb = 0; longestQueue = 0; exactOff.clear()
+        slowestFrameMs = 0; stalls = 0; peakMb = 0; longestQueue = 0; exactOff.clear(); behindS = 0.0; lostS = 0.0
         cpu = 0; peakCpu = 0; said = 0; unsaid = 0; voiceErrors = 0; thanksDropped = 0; thanksLeft = 0
         levels.values.forEach { it.fill(0) }
         if (going) return
@@ -104,6 +107,9 @@ object SessionStats {
     }
 
     @Synchronized fun queue(n: Int) { longestQueue = maxOf(longestQueue, n) }
+    /** [blocks] of 100 ms. */
+    @Synchronized fun behind(blocks: Int) { behindS = maxOf(behindS, blocks / 10.0) }
+    @Synchronized fun lost() { lostS += .1 }
     @Synchronized fun frame(ms: Long) { if (going) { slowestFrameMs = maxOf(slowestFrameMs, ms); if (ms > 100) stalls++ } }
 
     /** The engine's events that carry a time. */

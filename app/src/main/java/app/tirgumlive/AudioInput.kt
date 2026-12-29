@@ -25,10 +25,13 @@ interface AudioInput {
 
 @SuppressLint("MissingPermission")
 class MicInput(private val audioManager: AudioManager, listen: Listen = Listen.USUAL) : AudioInput {
-    private val record = AudioRecord(
+    /** Ten seconds of buffer: a slow translation must not cost words. One second where the phone does not give that much. */
+    private val record = made(10).let { if (it.state == AudioRecord.STATE_INITIALIZED) it else { it.release(); made(1) } }
+
+    private fun made(seconds: Int) = AudioRecord(
         MediaRecorder.AudioSource.VOICE_RECOGNITION, AudioInput.RATE,
         AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
-        maxOf(AudioRecord.getMinBufferSize(AudioInput.RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), AudioInput.RATE * 2),
+        maxOf(AudioRecord.getMinBufferSize(AudioInput.RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), AudioInput.RATE * 2 * seconds),
     )
     /** The microphone records; false when Android did not give it, and then it is let go already. */
     var ok = record.state == AudioRecord.STATE_INITIALIZED

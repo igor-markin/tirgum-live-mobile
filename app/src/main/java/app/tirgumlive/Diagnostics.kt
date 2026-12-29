@@ -56,6 +56,7 @@ object Diagnostics {
             add(tr(R.string.diag_peak, SessionStats.peakMb))
             if (SessionStats.peakCpu > 0) add(tr(R.string.diag_cpu, SessionStats.cpu, SessionStats.peakCpu))
             add(tr(R.string.diag_queue, SessionStats.longestQueue))
+            if (SessionStats.behindS >= 1) add(tr(R.string.diag_behind, SessionStats.behindS.toInt(), Math.round(SessionStats.lostS).toInt()))
         }
         for ((second, why) in SessionStats.exactOff) add(tr(R.string.diag_exact_off, second, when (why) {
             is ExactOff.Slow -> tr(R.string.diag_off_slow, why.missed, why.of)

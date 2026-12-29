@@ -87,7 +87,7 @@ fun CardsScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
             icon = Icons.Ears, minHeight = 52.dp) { go("live") }
         else if (state.callSoundLost) NoCallSound(Modifier.padding(top = 8.dp), go)
     }, bottom = {
-        state.note?.let { Notice(it, Modifier.padding(bottom = 8.dp)) }
+        NoteBar(state, Modifier.padding(bottom = 8.dp))
         Buttons(state, actions, s, go)
     }) { bars ->
         // a call's phrases are on the call's own screen

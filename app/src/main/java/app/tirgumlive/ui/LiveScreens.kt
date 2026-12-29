@@ -240,7 +240,7 @@ fun CallControls(state: AppState, actions: AppActions) {
                     .padding(horizontal = 12.dp, vertical = 6.dp))
             }
         }
-        state.note?.let { T(it, 14.sp, p.text, line = 20.sp, modifier = Modifier.padding(horizontal = 11.dp, vertical = 3.dp)) }
+        NoteLine(state, Modifier.padding(start = 11.dp))
         if (keypad) Keypad { actions.press(it, fromApp = true, typed = true) }
         // the phone's largest font would break the words of four keys: they grow to 1.15 at most
         val d = LocalDensity.current
@@ -309,7 +309,7 @@ private fun AfterCall(state: AppState, actions: AppActions, back: () -> Unit) {
     state.lastCall ?: return
     Column(Modifier.fillMaxWidth().glassBar(KeysShape).padding(9.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        state.note?.let { T(it, 13.sp, p.muted, line = 18.sp) }
+        NoteLine(state, Modifier.padding(start = 11.dp))
         Btn(tr(R.string.done), Modifier.fillMaxWidth(), icon = Icons.Check, minHeight = 60.dp) { state.lastCall = null; back() }
     }
 }
@@ -518,7 +518,7 @@ fun CallScreen(state: AppState, actions: AppActions, id: String, back: () -> Uni
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bars)) {
             if (sound != null) SoundCard(sound, { actions.soundFile(id) }, { actions.saveSound(id) }, { actions.shareSound(id) })
             TranscriptPanel(s)
-            state.note?.let { T(it, 14.sp, p.muted, line = 20.sp, modifier = Modifier.padding(horizontal = 16.dp)) }
+            NoteLine(state, Modifier.padding(horizontal = 16.dp))
             s.speed?.takeIf { !it.isEmpty }?.let { sp ->
                 T(tr(R.string.speed_line, sp.line()),
                     12.sp, p.muted, line = 17.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))

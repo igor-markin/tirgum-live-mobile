@@ -69,14 +69,24 @@ class CallAudio(private val context: Context) {
         return try {
             for (source in intArrayOf(MediaRecorder.AudioSource.VOICE_DOWNLINK, MediaRecorder.AudioSource.VOICE_CALL)) {
                 val fd = s.start(source)
-                if (fd != null) return CallStream(s, fd, source)
+                if (fd != null) { opened(source, null); return CallStream(s, fd, source) }
                 lastError = s.info()
+                opened(source, lastError)
             }
             null
         } catch (e: Throwable) {
             lastError = e.toString()
             null
         }
+    }
+
+    private var lastOpened = ""
+    /** For the journal; the same again (a try every second) is not repeated. */
+    private fun opened(source: Int, error: String?) {
+        val now = "$source $error"
+        if (now == lastOpened && error != null) return
+        lastOpened = now
+        Trace.event("call_open", "source" to if (source == MediaRecorder.AudioSource.VOICE_DOWNLINK) "downlink" else "call", "ok" to (error == null), "error" to error?.take(200))
     }
 
     /**
