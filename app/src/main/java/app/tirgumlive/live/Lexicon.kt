@@ -26,7 +26,8 @@ class Lexicon(private val words: Set<String>) {
 /**
  * Speech that is not Hebrew. The Hebrew recognizer writes Hebrew
  * letters whatever it hears; on Russian, Arabic or English few of its words are real ones and it is less sure of them.
- * Share of real words plus the mean log-probability of the tokens, below [BELOW], for [MIN_WORDS] words or more.
+ * Share of real words plus the mean log-probability of the tokens, below [BELOW], for [MIN_WORDS] words or more; a phrase of
+ * real words only has a limit of its own ([REAL_WORDS_BELOW]).
  *
  * Measured 20.12 on the Mac with the same model: 214 of 216 pieces of Russian speech (Common Voice, 6 s) found, 7 of 505
  * Hebrew sentences taken by mistake; 162 Hebrew phrases of calls: 3, all of them a button heard as
@@ -50,7 +51,18 @@ object NotHebrew {
      */
     const val BELOW_AFTER_HEBREW = -1.0
 
-    fun judge(text: String, hebrew: Double, logProb: Double, afterHebrew: Boolean = false): Boolean =
-        text.split(' ').count { it.isNotBlank() } >= (if (hebrew >= 1.0) MIN_REAL_WORDS else MIN_WORDS) &&
-            hebrew + logProb < (if (afterHebrew) BELOW_AFTER_HEBREW else BELOW)
+    /**
+     * The limit of the log-probability alone for a phrase of real words only, whatever came before it. In a quiet, far recording the
+     * recognizer is unsure of nearly everything, and one hidden phrase made the next one easier to hide: 19 of 172 phrases of such a
+     * talk (29.12) were hidden, 16 of them of real words only; with this limit 6 are. Public recordings, 3 s and 6 s, five in a row after a
+     * Hebrew phrase: Russian still found 79 and 86 % (82 and 88 before), quiet with noise 54 and 70 % (59 and 74); quiet Hebrew hidden
+     * by mistake 4.8 and 8.8 % (5.6 and 16.4). English is found badly with any limit: 12 and 14 % (14 and 16).
+     */
+    const val REAL_WORDS_BELOW = -2.1
+
+    fun judge(text: String, hebrew: Double, logProb: Double, afterHebrew: Boolean = false): Boolean {
+        val words = text.split(' ').count { it.isNotBlank() }
+        return if (hebrew >= 1.0) words >= MIN_REAL_WORDS && logProb < REAL_WORDS_BELOW
+        else words >= MIN_WORDS && hebrew + logProb < (if (afterHebrew) BELOW_AFTER_HEBREW else BELOW)
+    }
 }

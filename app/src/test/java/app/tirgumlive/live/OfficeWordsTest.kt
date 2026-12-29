@@ -43,7 +43,7 @@ class OfficeWordsTest {
 
     @Test fun aShortPhraseOfRealWordsIsNotHidden() {
         assertFalse(NotHebrew.judge("כמה זמן אתה בישראל?", 1.0, -1.692))
-        assertTrue("a long one the recognizer is not sure of", NotHebrew.judge("עכשיו אולי זה מודל הוא בום", 1.0, -2.0))
+        assertTrue("a long one the recognizer is not sure of", NotHebrew.judge("עכשיו אולי זה מודל הוא בום", 1.0, -2.3))
         assertTrue("words that do not exist", NotHebrew.judge("פצליץ' נקבידה קט", .3, -1.2))
     }
 

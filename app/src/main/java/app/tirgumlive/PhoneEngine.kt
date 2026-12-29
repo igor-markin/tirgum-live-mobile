@@ -8,6 +8,7 @@ import app.tirgumlive.live.Card
 import app.tirgumlive.live.ClauseMt
 import app.tirgumlive.live.Doubt
 import app.tirgumlive.live.EnergyPause
+import app.tirgumlive.live.FarVoice
 import app.tirgumlive.live.Genders
 import app.tirgumlive.live.KeyCut
 import app.tirgumlive.live.Lexicon
@@ -141,6 +142,8 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         fun gender(g: String, why: String)
         /** How the final pass of a phrase ended ([Finals]): "" is taken, else why the draft stayed. */
         fun exact(why: String) {}
+        /** The voice is too far to be heard well, or no longer ([FarVoice]). Only a talk nearby. */
+        fun far(on: Boolean) {}
     }
 
     /** The other side's gender: as the owner set it ("f", "m"), or "" and then as [heard]. */
@@ -159,6 +162,8 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
     private val recent = Recent(AudioInput.RATE * 30)
     private val loudness = Loudness()
     private val voice = models.vad.let { vad -> synchronized(vad) { vad.reset() }; Voice { synchronized(vad) { vad.compute(it) } } }
+    private val farVoice = FarVoice()
+    @Volatile private var farTold = false
     private var last = "" to ""
     private var seenTo = 0.0
     private var readTo = 0.0
@@ -223,6 +228,21 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
     /** The user pressed a button of the call's menu. Any thread. */
     fun pressed() { keyed = true }
 
+    /** «Пауза»: the phone may be put elsewhere meanwhile. */
+    fun rest() = far { reset(); false }
+
+    /** The hint only changes with a phrase (the translator's thread), or when the last ones are long past (the sound's). */
+    private fun far(judge: FarVoice.() -> Boolean) {
+        if (call) return
+        synchronized(farVoice) {
+            val on = farVoice.judge()
+            if (on == farTold) return
+            farTold = on
+            trace("far_voice", mapOf("on" to on))
+            out.far(on)
+        }
+    }
+
     /** 100 ms of 16 kHz mono audio. */
     fun audio(x: FloatArray) {
         ahead?.audio(x, audioS, watched())
@@ -254,6 +274,7 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
             key.reset()
             ahead?.pause(audioS)
         }
+        if (farTold) far { look(audioS) }
         live.tick()
     }
 
@@ -351,6 +372,8 @@ class PhoneEngine(private val models: PhoneModels, private val call: Boolean, pr
         } else if (done.add(c.id)) {
             if (c.id !in drafted) pitch(c)
             c.doubt().let { d -> trace("doubt", mapOf("card" to c.id, "phrase" to d.phrase, "words" to d.words.size, "of" to c.words.size, "log_prob" to c.logProb())) }
+            val (from, to) = c.span()
+            loudness.of(from, to + .3)?.let { sound -> far { phrase(to, c.words.size, sound.over, c.logProb()) } }
             if (!LiveText.hasWords(he)) out.settled(c.id)
             else if (!c.notHebrew && exact() && !ending) {
                 out.draft(c.id, he, c.russianText(), c.doubt())
