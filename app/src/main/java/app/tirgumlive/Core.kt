@@ -973,7 +973,15 @@ class Core(private val app: Application) : AppActions {
         if (s.kind == "call" && state.lastCall == s.id && session == null) { state.lastCall = null; state.cards.clear(); state.route = "call:${s.id}" }
     }
 
+    /**
+     * «Пауза» takes the place of «Слушать» under the same finger: a second touch right after the start is no pause. On 29.12 a talk was
+     * most likely lost that way, six minutes of it.
+     */
     override fun togglePause() {
+        if (!MacLink.paused && session != null && SystemClock.elapsedRealtime() - startedAt < PAUSE_AFTER_MS) {
+            Trace.event("pause", "ignored" to true)
+            return
+        }
         MacLink.paused = !MacLink.paused
         state.session = state.session?.copy(paused = MacLink.paused)
         changed()      // the notification says «● запись» only while it is recorded
@@ -1232,6 +1240,8 @@ class Core(private val app: Application) : AppActions {
         private const val PHONE_MUTED = "phone_muted"
         /** The call log is asked this long after a call at the earliest, then a few times more. */
         private const val LOG_MS = 3_000L
+        /** A session is not paused before this: see [togglePause]. */
+        const val PAUSE_AFTER_MS = 2_000L
         private const val NAME_AGAIN_MS = 5_000L
         private const val NAME_TRIES = 4
         const val MAC_VOICE_MISSES = 2

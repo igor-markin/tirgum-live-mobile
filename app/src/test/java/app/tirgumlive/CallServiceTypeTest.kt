@@ -48,6 +48,7 @@ class CallServiceTypeTest {
         assertEquals(mic, c.get().foregroundServiceType)
         // the notification says what is so: nothing is translated during a pause
         assertEquals("Перевожу разговор рядом", said())
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(Core.PAUSE_AFTER_MS))
         core.togglePause(); idle()
         assertEquals("Пауза. Нажми «Продолжить», чтобы слушать дальше.", said())
         core.togglePause(); idle()
