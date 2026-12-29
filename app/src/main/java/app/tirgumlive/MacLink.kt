@@ -80,6 +80,11 @@ object MacLink {
     var input by mutableStateOf<String?>(null); private set
     /** What is wrong with the session's microphone, or null. */
     var trouble by mutableStateOf<MicTrouble?>(null); private set
+    /** The voice is too far from the microphone to be heard well ([PhoneEngine.Out.far]). */
+    var far by mutableStateOf(false); internal set
+    /** «Скрыть»: the hint does not come back in this session. */
+    private var farHidden = false
+    fun hideFar() { farHidden = true; far = false }
     /** Why the call has no sound, in words for the user, or null. [detail] is about the translator. */
     var noSound by mutableStateOf<String?>(null); internal set
     var partial by mutableStateOf(""); private set
@@ -172,7 +177,7 @@ object MacLink {
         this.sink = sink
         this.recorder = recorder
         running = true; source = src; droppedS = 0.0; partial = ""; partialRu = ""; detail = ""; paused = false; lines.clear()
-        heardGender = ""; phoneSession = onPhone; trouble = null; noSound = null
+        heardGender = ""; phoneSession = onPhone; trouble = null; noSound = null; far = false; farHidden = false
         Trace.event("mac_start", "source" to src.name, "on" to if (onPhone) "phone" else "mac", "url_set" to url(appContext).isNotBlank())
         val here = onPhone
         val before = released
@@ -207,7 +212,7 @@ object MacLink {
         running = false
         ws?.close(1000, "stop"); ws = null; online = false
         sink = null; recorder = null; paused = false; phone = null; phoneSession = false
-        conn = Conn.OFF; input = null; trouble = null; partial = ""; partialRu = ""; rttMs = null
+        conn = Conn.OFF; input = null; trouble = null; far = false; partial = ""; partialRu = ""; rttMs = null
         Trace.event("mac_stop", "dropped_s" to droppedS)
     }
 
@@ -389,6 +394,7 @@ object MacLink {
                 override fun settled(id: Int) { this@MacLink.settled(g, id) }
                 override fun final(id: Int, he: String, ru: String, latencyS: Double, doubt: app.tirgumlive.live.Doubt) { this@MacLink.final(g, Line(id, he, ru, latencyS, doubt = doubt)) }
                 override fun gender(g: String, why: String) { this@MacLink.gender(session, g, why) }
+                override fun far(on: Boolean) { ui { if (g == gen) far = on && !farHidden } }
                 override fun exact(why: String) { ui { if (g == gen) sink?.exact(why) } }
             }) }.onSuccess {
                 engine = it; works = true
@@ -415,7 +421,7 @@ object MacLink {
                 }
                 if (paused) {
                     // «Пауза» lets the microphone go; a few seconds of a quiet room end the phrase that was open
-                    if (inp != null) { inp.close(); inp = null; quiet = 0; ui { if (g == gen) { input = null; sink?.input(null) } } }
+                    if (inp != null) { inp.close(); inp = null; quiet = 0; engine?.rest(); ui { if (g == gen) { input = null; sink?.input(null) } } }
                     if (quiet < PAUSE_CHUNKS) { quiet++; hear(FloatArray(chunk.size) { (Math.random() * .002 - .001).toFloat() }) }
                     Thread.sleep(100)
                     continue

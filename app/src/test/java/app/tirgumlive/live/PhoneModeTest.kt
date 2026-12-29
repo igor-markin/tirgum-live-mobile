@@ -68,6 +68,15 @@ class PhoneModeTest {
         assertTrue("nothing real in it", NotHebrew.judge("א ב ג ד", .2, -1.5, afterHebrew = true))
     }
 
+    /** A quiet, far talk: the recognizer doubts words it wrote right, also after a phrase that was hidden. */
+    @Test fun realWordsHeardFromAfarAreShown() {
+        for (after in listOf(false, true)) {
+            assertFalse(NotHebrew.judge("מחר נלך יחד לגן הגדול", 1.0, -1.9, after))
+            assertTrue("hardly heard at all", NotHebrew.judge("מחר נלך יחד לגן הגדול", 1.0, -2.2, after))
+        }
+        assertTrue("one word is not real", NotHebrew.judge("מחר נלך יחד לגן הגדלון", .8, -1.9))
+    }
+
     /** Gives the Hebrew back: the tests look at where cards are cut. */
     private class Echo : RawModel {
         var calls = 0

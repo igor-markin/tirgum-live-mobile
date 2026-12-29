@@ -90,6 +90,8 @@ audio ─► zipformer2 int8 (ivrit.ai, sherpa-onnx) ─► AppendLive: phrases,
   and `menu_words.py`).
 - Speech that is not Hebrew shows «не иврит» and is not translated (`live/Lexicon.kt`): too few real Hebrew words for how
   unsure the recognizer was. There is no second recognizer for it. The numbers are in the code.
+- In a talk nearby that is heard badly the screen says «Плохо слышно, поднеси телефон ближе» (`live/FarVoice.kt`): over the last
+  8 phrases the voice hardly rises over the room and the recognizer doubts its words.
 - tinyasr was tried as the Hebrew recognizer and removed: it made more errors in calls and meetings. The results are in
   [docs/tinyasr.md](docs/tinyasr.md).
 - The recognizer is in the APK. The translator (69 MB) is downloaded on press from Mozilla's server (`ModelStore.kt`).

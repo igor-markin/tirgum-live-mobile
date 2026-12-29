@@ -208,6 +208,21 @@ class ScreensTest {
         rule.onNodeWithText("✓ 🎯 Точный").assertExists()
         rule.onNodeWithText("экспериментальный").assertExists()
     }
+    /** A sign and words, not a color; put away it stays away, and a pause does not ask for it. */
+    @Test fun aFarVoiceIsSaid() {
+        val hint = "Плохо слышно, поднеси телефон ближе"
+        try {
+            MacLink.far = true
+            val s = nearby()
+            shot("cards-far", s, "home")
+            rule.onNodeWithText(hint).assertExists()
+            s.session = SessionUi("mic", "Микрофон", now, paused = true); rule.waitForIdle()
+            rule.onNodeWithText(hint).assertDoesNotExist()
+            s.session = SessionUi("mic", "Микрофон", now); rule.waitForIdle()
+            rule.onNodeWithContentDescription("Скрыть").performClick(); rule.waitForIdle()
+            rule.onNodeWithText(hint).assertDoesNotExist()
+        } finally { MacLink.far = false }
+    }
     @Test fun cardsDark() = shot("cards-dark", nearby(), "home", dark = true)
     @Test fun cardsXl() = shot("cards-xl", nearby(), "home", font = 2f)
     @Test fun cardsEmpty() { shot("cards-empty", ready().apply { phoneReady = true }, "home"); rule.onNodeWithText("Нажми «Слушать»", substring = true).assertExists() }

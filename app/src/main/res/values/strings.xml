@@ -309,6 +309,7 @@
     <string name="n_call">Translating a call</string>
     <string name="n_mic">Translating what is said nearby</string>
     <string name="mic_silenced">⚠ Android muted the microphone, open Tirgum</string>
+    <string name="mic_far">Hard to hear. Move the phone closer</string>
     <string name="mic_lost">⚠ The microphone does not answer: another app may be using it. Trying again</string>
     <string name="n_answer">A call: answer with Tirgum to translate it</string>
     <string name="n_no_translation">A call without translation</string>

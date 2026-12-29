@@ -123,7 +123,10 @@ private fun StatusLine(state: AppState) {
     val rec = if (state.recording && s?.paused != true) " · " + stringResource(R.string.rec_now) else ""
     T("$now · $where$rec", 14.sp, p.text, FontWeight.Medium, line = 20.sp)
     if (broken && MacLink.detail.isNotBlank()) T(MacLink.detail, 13.sp, p.muted, line = 18.sp)
-    MacLink.trouble?.let { Notice(stringResource(it.text).removePrefix("⚠ "), Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }) }
+    val trouble = MacLink.trouble
+    if (trouble != null) Notice(stringResource(trouble.text).removePrefix("⚠ "), Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite })
+    else if (MacLink.far && s?.kind == "mic" && !s.paused) Notice(stringResource(R.string.mic_far), Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        onClose = MacLink::hideFar)
 }
 
 @Composable
