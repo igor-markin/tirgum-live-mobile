@@ -30,7 +30,7 @@ object PhoneSettings {
         runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) != 0 }.getOrDefault(false)
 
     /** What the guide tells the user to look for. */
-    data class Names(val wireless: String, val pairCode: String, val build: String)
+    data class Names(val wireless: String, val pairCode: String, val build: String, val usb: String)
 
     /**
      * The names as this phone writes them, read from its own Settings app in the phone's language: Tirgum is in Russian on a
@@ -48,7 +48,7 @@ object PhoneSettings {
             return if (theirs.isEmpty() || plain(theirs) == plain(own)) "«$own»" else "«$theirs» ($own)"
         }
         return Names(name("adb_wireless_settings", R.string.set_wireless), name("adb_pair_method_code_title", R.string.set_pair_code),
-            name("build_number", R.string.set_build))
+            name("build_number", R.string.set_build), name("enable_adb", R.string.set_usb))
     }
 
     private fun plain(s: String) = s.lowercase().filter { it.isLetterOrDigit() }

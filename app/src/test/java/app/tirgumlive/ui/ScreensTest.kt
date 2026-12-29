@@ -749,6 +749,18 @@ class ScreensTest {
         rule.onNodeWithText("Включить").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Шаг 3 из 5").assertExists()
     }
+    /** The sound is set up and yet nothing comes: the reason, and no promise. */
+    @Test fun callWithSilenceInstead() {
+        val s = inCall().apply { macMode = false; cards.clear(); wifiOn = true; developerOn = true; callAccess = CallAccessUi.READY }
+        try {
+            app.tirgumlive.MacLink.noSound = "Телефон не отдаёт звук звонка: тишина"
+            shot("live-silent", s, "live")
+            rule.onNodeWithText("Телефон не отдаёт звук звонка", substring = true).assertExists()
+            rule.onNodeWithText("Перевод появится", substring = true).assertDoesNotExist()
+        } finally { app.tirgumlive.MacLink.noSound = null }
+        rule.waitForIdle()
+        rule.onNodeWithText("Перевод появится", substring = true).assertExists()
+    }
     @Test fun theCallSoundIsStoppedAndStartedAgain() {
         val got = mutableListOf<String>()
         val s = ready().apply { phoneReady = true; wifiOn = true; developerOn = true; callAccess = CallAccessUi.READY; session = null }
@@ -775,7 +787,7 @@ class ScreensTest {
     @Test fun guide4() = guide("guide-4", 4) { pairing = Pairing.ASK }
     @Test fun guide5Wait() = guide("guide-5-wait", 5) { pairing = Pairing.CHECKING }
     @Test fun guide5Failed() { guide("guide-5-failed", 5) { pairing = Pairing.FAILED; pairingError = "Окно с кодом закрылось. Открой его снова." }; rule.onNodeWithText("Попробовать ещё раз").assertExists() }
-    @Test fun guide5Ready() { guide("guide-5-ready", 5) { callAccess = CallAccessUi.READY }; rule.onNodeWithText("✓ Звук звонка работает").assertExists() }
+    @Test fun guide5Ready() { guide("guide-5-ready", 5) { callAccess = CallAccessUi.READY }; rule.onNodeWithText("✓ Звук звонка подключён").assertExists() }
     @Test fun guideXl() = shot("guide-xl", guide { }, "pair", font = 2f)
 
     /** Android 17 does not say whether the developer options are on: the user does, and can take it back. */

@@ -7,9 +7,14 @@ import java.util.concurrent.TimeUnit
 /**
  * A call's sound, read by a thread of its own from the moment the session starts: what is said while the models load waits in
  * a queue instead of being lost. [heard] gets each block as it comes (the recording); [take] gives them in order.
+ * Some phones open the call's sound and give nothing but zeros: after [emptyAfter] such blocks (null: the call is not answered yet, they do
+ * not count) [trouble] is told, and both sides of the call are tried once, [open] with true.
  */
-class CallSound(private val open: () -> AudioInput?, private val heard: (ShortArray) -> Unit, private val state: (label: String?) -> Unit,
-                private val trace: (Map<String, Any?>) -> Unit = {}) {
+class CallSound(private val open: (both: Boolean) -> AudioInput?, private val heard: (ShortArray) -> Unit, private val state: (label: String?) -> Unit,
+                private val trace: (Map<String, Any?>) -> Unit = {}, private val emptyAfter: () -> Int? = { EMPTY },
+                private val trouble: (Trouble?) -> Unit = {}) {
+    /** CLOSED: it does not open; EMPTY: it is open, and there is nothing in it. */
+    enum class Trouble { CLOSED, EMPTY }
     private val blocks = LinkedBlockingQueue<ShortArray>()
     private val lock = Object()
     private var input: AudioInput? = null
@@ -42,12 +47,20 @@ class CallSound(private val open: () -> AudioInput?, private val heard: (ShortAr
 
     private fun work() {
         var lastAt = 0L
+        var told: Trouble? = null
+        fun tell(t: Trouble?) { if (t != told) { told = t; trouble(t) } }
+        /** Opened in vain, one after another. */
+        var failed = 0
+        var both = false
+        /** Something but zeros has come: what is silent later is a pause or a hold. */
+        var alive = false
+        var zeros = 0
         while (!closed) {
             synchronized(lock) { while (!closed && held()) lock.wait(50) }
             if (closed) return
             val asked = SystemClock.elapsedRealtime()
-            val inp = open()
-            if (inp == null) { state(null); synchronized(lock) { if (!closed) lock.wait(RETRY_MS) }; continue }
+            val inp = open(both)
+            if (inp == null) { if (++failed >= FAILS) tell(Trouble.CLOSED); state(null); synchronized(lock) { if (!closed) lock.wait(RETRY_MS) }; continue }
             // closed or held while it was opening
             if (!synchronized(lock) { (!closed && !held()).also { if (it) input = inp } }) { inp.close(); continue }
             state(inp.label)
@@ -63,6 +76,16 @@ class CallSound(private val open: () -> AudioInput?, private val heard: (ShortAr
                 else if (now - lastAt > GAP_MS) trace(mapOf("silent_ms" to now - lastAt))
                 first = false
                 lastAt = now
+                failed = 0
+                if (told == Trouble.CLOSED) tell(null)
+                if (!alive) {
+                    alive = (0 until n).any { chunk[it] != 0.toShort() }
+                    val most = emptyAfter()
+                    if (alive) tell(null) else if (most != null && ++zeros >= most) {
+                        tell(Trouble.EMPTY)
+                        if (!both) { both = true; zeros = 0; trace(mapOf("empty" to true)); break }
+                    }
+                }
                 val block = chunk.copyOf(n)
                 heard(block)
                 if (blocks.size >= MOST) blocks.poll()
@@ -78,6 +101,12 @@ class CallSound(private val open: () -> AudioInput?, private val heard: (ShortAr
         /** Longer than the loudspeaker takes to switch. */
         const val HOLD_MS = 1500L
         private const val RETRY_MS = 1000L
+        /** Three tries, a second apart. */
+        private const val FAILS = 3
+        /** 12 s of an answered call: a line that works has at least its noise. */
+        const val EMPTY = 120
+        /** Where Telecom does not say when the call was answered: longer than most calls ring. */
+        const val EMPTY_UNKNOWN = 400
         /** Blocks come every 100 ms. */
         private const val GAP_MS = 400L
         /** A minute: far more than the models need to load. */

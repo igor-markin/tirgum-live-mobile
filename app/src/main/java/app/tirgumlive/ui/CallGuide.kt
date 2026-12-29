@@ -117,7 +117,16 @@ fun CallGuideScreen(state: AppState, actions: AppActions, back: () -> Unit) {
                     Todo(2, tr(R.string.guide4_shade))
                     Todo(3, tr(R.string.guide4_type))
                 }
-                state.callAccess == CallAccessUi.READY -> Say(tr(R.string.pair_works), tr(R.string.guide5_ready), StepState.DONE)
+                state.callAccess == CallAccessUi.READY -> {
+                    Say(tr(R.string.pair_works), tr(R.string.guide5_ready), StepState.DONE)
+                    Todo(1, tr(R.string.guide5_usb, names.usb))
+                    when (PhoneSettings.brand()) {
+                        PhoneSettings.Brand.SAMSUNG -> Todo(2, tr(R.string.guide5_samsung))
+                        PhoneSettings.Brand.XIAOMI -> Todo(2, tr(R.string.guide5_xiaomi))
+                        PhoneSettings.Brand.OTHER -> {}
+                    }
+                    Todo(if (PhoneSettings.brand() == PhoneSettings.Brand.OTHER) 2 else 3, tr(R.string.guide5_test))
+                }
                 state.pairing == Pairing.FAILED -> Say(tr(R.string.guide5_failed), state.pairingError, StepState.WARN)
                 else -> Say(tr(if (state.pairing == Pairing.CHECKING) R.string.pair_checking else R.string.pair_starting), tr(R.string.guide5_wait), StepState.LOADING)
             }
