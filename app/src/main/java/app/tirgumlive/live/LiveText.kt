@@ -189,7 +189,11 @@ object LiveText {
         // after an age, «ובין» is «ובן»: one more child, not «between»
         Regex("(?<!\\p{L})(ב[ןת]) (\\p{L}+|[0-9]+) ובין (?=(?:שנה|שנתיים|שלוש|ארבע|חמש|שש|שבע|שמונה|תשע|עשר|אחת|שתים|שתיים|[0-9]+)(?!\\p{L}))") to "$1 $2 ו$1 ",
         // a number the recognizer wrote in two pieces: «2 022», «3 00»
-        Regex("(?<![0-9][ :.,/-]?|שעה )([1-9][0-9]{0,2}) (0[0-9]{2}|00)(?![0-9]| [0-9])") to "$1$2",
+        Regex("(?<![0-9][ :.,/-]?|שעה )([1-9][0-9]{0,2}) (0[0-9]{2})(?![0-9]| [0-9])") to "$1$2",
+        // «300» in two pieces, but «from 9 00 to 17 00» is a time
+        Regex("(?<![0-9][ :.,/-]?|שעה )([1-9]) 00(?= (?:שקל|שקלים|ש\"ח|דולר|יורו|גרם|מטר|איש|אנשים|אלף)(?!\\p{L}))") to "$100",
+        Regex("(?<=(?<!\\p{L})(?:[ובמלש]{1,2}-?|ו?עד |ו?עד ה-?))([01]?[0-9]|2[0-3]) 00(?![0-9]| [0-9])") to "$1:00",
+        Regex("(?<![0-9][ :.,/-]?|שעה )([1-9][0-9]{0,2}) 00(?![0-9]| [0-9]| (?:בבוקר|בצהריים|בערב|בלילה|עד)(?!\\p{L}))") to "$100",
         // heard right, but the small model takes the words one by one. «I will have you sign papers»
         Regex("(?<!\\p{L})([וש]?)אחתים או?ת(ך|כם|כן) (?:ל|על )ה?(?=(?:מסמכים|טפסים|ניירות)(?!\\p{L}))") to "$1אתן ל$2 לחתום על ",
         Regex("(?<!\\p{L})([וש]?)אחתים או?ת(ך|כם|כן)(?!\\p{L})") to "$1אתן ל$2 לחתום",
@@ -209,7 +213,7 @@ object LiveText {
         Regex("(?<!\\p{L})לפי הגילאים(?!\\p{L})") to "לפי הגיל",
         Regex("(?<!\\p{L})([ול]?(?:תסמן|תסמני|תסמנו|סמן))( לי)? בקבלה(?!\\p{L})") to "$1$2 על הקבלה",
         Regex("(?<!\\p{L})(אגיד (?:לך|לכם)) שתדעו? ש(?=\\p{L})") to "$1 ש",
-        Regex("(?<=\\p{L}) ברשותך,? (?=\\p{L})") to ", אם אפשר, ",
+        Regex("(?<=\\p{L})(?<!(?<!\\p{L})(?:ש|ו|ה)?(?:יש|אין|היה|היו|נמצא|נמצאת|נמצאים)) ברשותך,? (?=\\p{L})") to ", אם אפשר, ",
         // «okay?» after what was said, not a question of how one is («Все в порядке?»)
         Regex("(?<=\\p{L}[.!] )(?<!אוקיי[.!] )בסדר\\?") to "טוב?",
         // a phrase of one word: «Ницце» and «Справа»
@@ -255,7 +259,7 @@ object LiveText {
         val at = words.indexOfFirst { it.trimEnd(*EDGE.toCharArray()) == "שלום" }
         if (at < 1 || at > GREETING_AT) return text
         val before = words[at - 1]
-        if (before.isEmpty() || before.last() in EDGE) return text
+        if (before.isEmpty() || before.last() in EDGE || before.removePrefix("ו") == "מה") return text
         return words.mapIndexed { i, w -> if (i == at - 1) "$w," else w }.joinToString(" ")
     }
     const val GREETING_AT = 4
@@ -281,7 +285,7 @@ object LiveText {
 
     /** Hebrew digit words, the recognizer's clipped forms too («לוש», «מונה» when the start was lost). */
     private val DIGIT_WORDS: Map<String, Char> = buildMap {
-        listOf("אפס", "אחד אחת", "שתיים שניים שתים שנים", "שלוש שלושה לוש", "ארבע ארבעה", "חמש חמישה חמיש",
+        listOf("אפס", "אחד אחת", "שתיים שניים שתים", "שלוש שלושה לוש", "ארבע ארבעה", "חמש חמישה חמיש",
             "שש שישה", "שבע שבעה", "שמונה מונה", "תשע תשעה").forEachIndexed { v, ws -> for (w in ws.split(" ")) put(w, '0' + v) }
     }
 

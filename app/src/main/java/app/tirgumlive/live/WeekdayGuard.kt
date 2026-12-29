@@ -91,6 +91,14 @@ object WeekdayGuard {
         return (0 until minOf(3, b.length)).any { prefixed(b, PREFIXES, it) && b.substring(it) in HE_DAY_WORD }
     }
 
+    private fun firstOf(token: String) = bare(token).let { it.length > 2 && it.startsWith("ה") }
+
+    /** Words that may be a weekday though [hebrewDays] does not count on them: «ברביעי», «ערב שבת», «היום השני». */
+    private fun perhapsDays(source: String): Int {
+        val sure = hebrewDays(source).map { it.second }.toMutableList()
+        return HE_TOKEN.findAll(source).map { it.value }.count { t -> !sure.remove(t) && dayOf(t, false) != null && (dayOf(t, false) == "sat" || bare(t)[0] in "בהלמ") }
+    }
+
     /** [(day, word)] the Hebrew names as weekdays, in order. */
     fun hebrewDays(source: String): List<Pair<String, String>> {
         val tokens = HE_TOKEN.findAll(source).map { it.value }.toList()
@@ -114,7 +122,11 @@ object WeekdayGuard {
                 continue
             }
             var day = dayOf(token, true)
+            // «היום הראשון», «ביום השני לטיפול»: the first day, the second day of something
+            if (day != null && day != "sat" && expect && firstOf(token)) day = null
             if (day != "sat" && !(expect || i in ranged)) day = null
+            // the evening before Saturday is Friday's: «вечер пятницы» is right, and so is «канун субботы»
+            if (day == "sat" && i > 0 && bare(tokens[i - 1]).let { it.endsWith("ערב") || it.endsWith("ליל") }) day = null
             if (day != null) found += day to token
             expect = false
             lastDay = day != null
@@ -249,7 +261,7 @@ object WeekdayGuard {
             starts += at
             at += word.length + 1
         }
-        val heard = hebrewDays(source).size
+        val heard = hebrewDays(source).size + perhapsDays(source)
         var named = 0
         val offsets = mutableListOf<Int>()
         for (r in russianDays(text)) {
