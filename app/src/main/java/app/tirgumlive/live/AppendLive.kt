@@ -73,7 +73,9 @@ class Card(val id: Int, val start: Double) {
     /** Mean log-probability of its tokens: 0 without any. */
     fun logProb() = words.sumOf { it.tokens }.let { n -> if (n == 0) 0.0 else words.sumOf { it.logProb } / n }
     /** What of it the recognizer was unsure of. */
-    fun doubt() = if (notHebrew) Doubt.NONE else Doubt.of(words)
+    fun doubt() = if (notHebrew) Doubt.NONE else Doubt.of(words).let { if (otherNumbers) it.copy(phrase = true) else it }
+    /** Its ready translation has other figures than the Hebrew ([NumberGuard.differs]). */
+    private val otherNumbers: Boolean get() = settled && LiveSettings.numbers && NumberGuard.differs(TranslatorText.hebrew(hebrew()), russianText())
     /** Seconds of audio the card spans: from a little before its first word to its last word. */
     fun span(): Pair<Double, Double> = (start - FIRST_WORD) to maxOf(start, words.lastOrNull()?.end ?: start)
     /** The draft as the live calls wrote it. */

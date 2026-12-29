@@ -30,6 +30,32 @@ object SharedTerms {
         index = Index(tsv.trimEnd('\n') + "\n" + own.substringAfter('\n', "").trimEnd('\n') + "\n" + Streets.rows)
     }
 
+    /**
+     * Everyday words that are spelled like a term, or like a term after a prefix letter: «לפגוש» to meet (ל + bumper), «מותק» sweetie,
+     * «מקבלות» they get, «מחברות» from companies, «מבזק» a news flash, «שותק» silent, «הזיני» type in.
+     */
+    private val EVERYDAY = setOf("לפגוש", "מותק", "מקבלות", "מחברות", "מבזק", "שותק", "הזיני")
+    /** Health funds whose names are adjectives too: «שאלה כללית» a general question, «הרדמה כללית». */
+    private val FUNDS = setOf("כללית", "לאומית", "מאוחדת")
+    private val FUND_NEAR = Regex("(?<!\\p{L})[ובלמשהכ]{0,3}(?:קופת|קופות|קופה|קופ\"ח|חולים|מכבי|מרפאת|מרפאות|סניף|מבוטח|מבוטחת|של|את|עם|אצל)(?!\\p{L})")
+    /** «הפנייה» is a doctor's referral or an inquiry («your inquiry was received»). */
+    private val REFERRAL = setOf("הפניה", "הפנייה")
+    private val DOCTOR_NEAR = Regex("רופא|רפוא|מומחה|בדיק|מרפא|צילום|קופ[תה]|חולים|מרשם|טופס 17|אולטרה|אורתופד|נוירולוג|גינקולוג|קרדיולוג|פיזיותרפ|ניתוח|ל?רנטגן|CT|MRI|תור")
+    private val ABOUT_TECH = Regex("[A-Za-z]{3}|קונטיינר|קוברנט|שרת|ענן|דבאופס|קוד|מיקרוסרוויס|פיתוח|תוכנה")
+
+    private fun everyday(text: String, m: tirgum.core.Match): Boolean {
+        val word = text.substring(m.s - m.pre.length, m.e)
+        val near = text.substring(maxOf(0, m.s - m.pre.length - 40), m.s - m.pre.length)
+        return word.trimStart('ו').let { it in EVERYDAY || it.removePrefix("ש") in EVERYDAY } || when (m.he) {
+            // a word alone names the fund (the dictionary has these three without prefixes)
+            in FUNDS -> text.trim { !it.isLetter() } != word && !FUND_NEAR.containsMatchIn(near)
+            in REFERRAL -> !DOCTOR_NEAR.containsMatchIn(text) && INQUIRY.containsMatchIn(text)
+            "דוקר" -> !ABOUT_TECH.containsMatchIn(text.removeRange(m.s, m.e))
+            else -> false
+        }
+    }
+    private val INQUIRY = Regex("(?<!\\p{L})(?:הפני+ה (?:שלך|שלכם|שלי|שלנו|התקבלה|נסגרה|נפתחה|טופלה|בטיפול)|מספר הפני+ה|סטטוס הפני+ה|נושא הפני+ה)(?!\\p{L})")
+
     fun isLoaded() = index != null
 
     /** No dictionary (the tests put the app back as it was). */
@@ -49,6 +75,7 @@ object SharedTerms {
         val out = StringBuilder()
         var at = 0
         for (m in plan.matches) {
+            if (everyday(text, m)) continue
             if (m.scope == "inline-forced" && found != null) { found(forms(m.he) + m.ru); continue }
             // a prefix stays in front as its own word, except ה, which goes with the term (tirgum-core spec/PREFIX-MEASUREMENT.md)
             val keep = if (m.pre.endsWith("ה")) m.pre.dropLast(1) else m.pre
@@ -83,7 +110,7 @@ object SharedTerms {
     /** The shared terms said in [text] with their Russian, for a model that is told them instead of getting marks. */
     fun pairs(text: String): List<Pair<String, String>> {
         val idx = index ?: return emptyList()
-        return idx.plan(text, "speech").matches.filter { it.scope == "inline-forced" }
+        return idx.plan(text, "speech").matches.filter { it.scope == "inline-forced" && !everyday(text, it) }
             .map { m -> m.he to (idx.termFor(m.he, "speech")?.ru ?: m.ru) }.distinct()
     }
 

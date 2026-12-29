@@ -44,7 +44,16 @@ object TranslatorText {
     private val CONTEXT = setOf("שעה", "השעה", "בשעה", "לשעה", "משעה", "עד", "בין", "השעות", "בשעות", "משעות", "לחצו",
         "שלוחה", "שלוחת", "קומה", "בקומה", "חדר", "בחדר", "עמדה", "לעמדה", "מספר")
     /** Not a number after these: «יום שני» is Monday, «באר שבע» a town. */
-    private val NOT_AFTER = setOf("יום", "ביום", "ליום", "מיום", "היום", "ימי", "בימי", "באר", "מבאר", "לבאר")
+    private val NOT_AFTER = setOf("באר", "מבאר", "לבאר")
+    /** A single unit after these is an ordinal or a day («יום שני»); a bigger number is a number: «היום באחת עשרה» today at 11. */
+    private val DAY = setOf("יום", "ביום", "ליום", "מיום", "היום", "ימי", "בימי")
+    /** An age or «times as much» before «three and a half»: no hour. */
+    private val NOT_HOUR = setOf("בן", "בת", "בני", "בנות", "גיל", "בגיל", "מגיל", "לגיל", "פי")
+    private val UNITS_ONE = setOf("אחוז", "אלף", "מיליון", "מיליארד", "קילו", "קילוגרם", "קילומטר", "גרם", "מיליגרם", "מ\"ג", "מג", "ק\"ג", "ק\"מ", "ס\"מ",
+        "סנטימטר", "מטר", "ליטר", "מ\"ל", "סמ\"ק", "טון", "דונם", "מ\"ר", "שקל", "ש\"ח", "דולר", "יורו", "שנה", "חודש", "שבוע", "יום", "שעה", "דקה", "כדור", "%")
+    /** What is counted: a unit's name or any plural. */
+    private fun isUnit(word: String) = word in UNITS_ONE || word.length > 3 && (word.endsWith("ים") || word.endsWith("ות")) && word !in setOf("לפחות", "לפנות", "בצהריים", "היום", "צהריים")
+    private val DATE = Regex("[0-9]{1,2}|" + UNITS.keys.joinToString("|"))
 
     /** «יש להקיש», «נא להקיש», «הקישו», «להקיש»: the small model knows only «לחצו» (press). */
     private val PRESS = setOf("הקישו", "להקיש", "הקישי", "הקש")
@@ -53,6 +62,9 @@ object TranslatorText {
 
     /** «…ומרשמים. אנא הקישו 4»: the full stop before a menu's «press N» is not the end of its item. */
     private val STOP_BEFORE_PRESS = Regex("(?<=\\p{L})\\.(?=\\s+(?:(?:אנא|נא)\\s+)?(?:הקישו|להקיש|לחצו)(?!\\p{L}))")
+
+    /** «שמונה» is both. */
+    private val MASCULINE = "אחד שניים שלושה ארבעה חמישה שישה שבעה תשעה עשרה".split(" ").toSet()
 
     private data class Word(val lead: String, val core: String, val tail: String)
 
@@ -243,6 +255,9 @@ object TranslatorText {
                 'T' -> {
                     // «אלפים וחמש מאות» after a word that is not a number here: not 1500
                     if (total != 0L || current == 0L && w.core.endsWith("אלפים")) break
+                    // «עשרים ושבע לשבע אלף תשע מאות שמונים ואחת»: 27.7.1981, the month is not in the thousands
+                    if (w.core == "אלף" && current in 1L..12L && head.first.endsWith("ל") && before != null && DATE.matches(before.substringAfterLast('-')) &&
+                        next?.second == 'u' && next.third == 9 && split(tokens.getOrNull(j + 2).orEmpty()).core == HUNDREDS_OF) break
                     total += (if (current == 0L) 1 else current) * 1000
                     current = 0
                 }
@@ -263,7 +278,13 @@ object TranslatorText {
             val next = split(tokens[j])
             if (next.lead.isEmpty() && next.core == "וחצי") clock = "$value:30"
             if (next.lead.isEmpty() && next.core == "ורבע") clock = "$value:15"
-            if (clock != null) { tail = next.tail; j++ }
+            if (clock != null) {
+                tail = next.tail; j++
+                // a time: after «at the hour», or a feminine number (hours are) with no unit after it; else an amount: 2.5 mg, 3.5 million
+                val after = tokens.getOrNull(j)?.takeIf { tail.isEmpty() }?.let { split(it).core }
+                val feminine = first.core.removePrefix(prefix) !in MASCULINE
+                if (!hour && !(feminine && before !in NOT_HOUR && (after == null || !isUnit(after)))) clock = value.toString() + if (next.core == "וחצי") ".5" else ".25"
+            }
             else if (hour && value in 1..23) minutes(tokens, j)?.let { (m, end) ->
                 clock = "$value:" + m.toString().padStart(2, '0')
                 tail = split(tokens[end - 1]).tail
@@ -278,7 +299,7 @@ object TranslatorText {
                     ?.let { (it.first.isEmpty() || it.first == "ו") && it.second in "uxt" } != null
             val contextual = list || before != null && (before in CONTEXT || prefix.endsWith("ל") || prefix.endsWith("מ"))
             if (first.core == "אלף" || kind == 'H' || kind == 'T' && value == 1000L) return null
-            if (kind == 'u' && !contextual) return null
+            if (kind == 'u' && (!contextual || before in DAY)) return null
             if (kind == 'u' && value == 1L && !list && before != "לחצו" && before !in setOf("שעה", "בשעה", "השעה")) return null
         }
         val digits = clock ?: value.toString()

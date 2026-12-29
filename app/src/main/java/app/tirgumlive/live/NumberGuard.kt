@@ -157,9 +157,13 @@ object NumberGuard {
                 if (item == null) {
                     close(); endRun()
                     val word = token.lowercase()
-                    if ((HALF[language] ?: emptyList()).any { word.startsWith(it) || word.drop(1).startsWith(it) }) values += 30
+                    if ((HALF[language] ?: emptyList()).any { word.startsWith(it) || word.drop(1).startsWith(it) }) {
+                        values += 30; values += 5   // «8:30», «2.5»
+                        if (language == "he" && word.startsWith("ו")) values += 1   // «שעה וחצי», 1.5
+                    }
+                    if (word.trimStart('ה', 'ו', 'ב', 'ל', 'כ') == "מיליון" || word.startsWith("миллион")) values += 1_000_000
                     if ((QUARTER[language] ?: emptyList()).any { word.startsWith(it) || word.drop(1).startsWith(it) }) {
-                        values += 15; values += 45; quarter = true
+                        values += 15; values += 45; values += 25; values += 75; quarter = true
                     }
                     continue
                 }
@@ -246,5 +250,32 @@ object NumberGuard {
             if (offset >= start && used.getValue(value) > allowed) return starts.indices.filter { starts[it] <= offset }.max()
         }
         return null
+    }
+
+    private val PHONE = Regex("(?<![0-9])[0-9](?:[ -]?[0-9]){6,}(?![0-9])")
+    private val MONTHS = "январ феврал март апрел ма[йяе] июн июл август сентябр октябр ноябр декабр".split(" ")
+    private val TIME = Regex("(?<![0-9:])([0-9]{1,2}):([0-9]{2})(?![0-9:])")
+    private val BEFORE_HOUR = Regex("(?<![0-9:.,\\p{L}])(?:[ובמל]-?)*([0-9]{1,2}|רבע) ל-?([0-9]{1,2})(?![0-9:]|[.,][0-9])")
+
+    /**
+     * Whether the ready [translation] has other figures than the phrase, given as the translator got it ([TranslatorText.hebrew]):
+     * the card then says «? не точно». «10 ל-9» (ten to nine) is 8:50, «רבע ל-5» is 4:45.
+     */
+    fun differs(source: String, translation: String): Boolean {
+        // a phone number in other pieces is the same number
+        var he = PHONE.replace(source) { it.value.filter(Char::isDigit) }
+        var ru = PHONE.replace(translation) { it.value.filter(Char::isDigit) }
+        for (m in BEFORE_HOUR.findAll(he)) {
+            val (minutes, hour) = m.destructured.let { (a, b) -> (a.toIntOrNull() ?: 15) to b.toInt() }
+            val time = TIME.findAll(ru).firstOrNull { t -> t.groupValues[2].toInt() == 60 - minutes && (t.groupValues[1].toInt() + 1) % 12 == hour % 12 }
+            if (time == null) {
+                // «27 ל-7» is the 27th of July
+                if (hour in 1..12 && Regex("(?iu)(?<!\\p{L})" + MONTHS[hour - 1]).containsMatchIn(ru)) he = he.replaceFirst(m.value, m.value.substringBefore(" ל"))
+                continue
+            }
+            he = he.replaceFirst(m.value, " ")
+            ru = ru.replaceFirst(time.value, " ")
+        }
+        return check(he, ru).isNotEmpty()
     }
 }
