@@ -45,6 +45,19 @@ class AppointmentTest {
         assertEquals("ваша запись Наташе", Terms.unmark("$m Наташе", listOf("ваша запись")))
     }
 
+    /** «У меня завтра колонка врача»: a column that sounds the same (a Pixel, 29.12). */
+    @Test fun aColumnForADoctor() {
+        for ((he, now) in listOf(
+            "יש לי טור לרופא מחר." to "יש לי תור לרופא מחר.",
+            "הטור שלי לרופאת עור" to "התור שלי לרופאת עור",
+            "אין טורים לבדיקת דם" to "אין תורים לבדיקת דם",
+            "אני רוצה לקבוע טור." to "אני רוצה לקבוע תור.",
+            "אפשר לבטל את הטור?" to "אפשר לבטל את התור?",
+        )) assertEquals(he, now, LiveText.heardFix(he))
+        for (he in listOf("יש לי טור בעיתון", "הטור השלישי בטבלה", "קבענו טורים בטבלה", "עמדנו בטור ארוך"))
+            assertEquals(he, he, LiveText.heardFix(he))
+    }
+
     /** The drafts and the final text both go through [ClauseMt]. */
     @Test fun theTranslatorGivesIt() {
         val mt = ClauseMt(object : RawModel {

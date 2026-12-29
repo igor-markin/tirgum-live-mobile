@@ -129,6 +129,9 @@ object LiveText {
         Regex("(?<!\\p{L})לחזרה לתסריט(?!\\p{L})") to "לחזרה לתפריט",
         // «your column»: a queue and a column sound the same; only with a day or an hour
         Regex("(?<=^|[.!?] )הטור (?=של(?:ך|כם|י) (?:היום|מחר|מחרתיים|ביום|בשעה|לרופאה?)(?!\\p{L}))") to "התור ",
+        // «У меня завтра колонка врача» (a Pixel, 29.12): before a doctor or an examination, and after booking or cancelling
+        Regex("(?<!\\p{L})([ושכ]{0,2}[הבלמ]?)טור(ים)?(?= (?:של\\p{L}+ )?ל(?:רופא(?:ה|ת|ים)?|דוקטור|ד[\"״]ר|מרפאה|מרפאת|מומחה|בדיקה|בדיקת|בדיקות)(?!\\p{L}))") to "$1תור$2",
+        Regex("(?<!\\p{L})(ו?(?:קבעתי|קבענו|קבעת|לקבוע|תקבע|תקבעי|לבטל|ביטלתי|להזמין|הזמנתי|לזמן|להזיז|לדחות|להקדים)(?: (?:לי|לך|לו|לה|לנו|לכם|את))? ה?)טור(?=[,.?!]|$| ל| ב| מחר| חדש| אחר)") to "$1תור",
         // a call, 29.12: the victims of hostile acts as «of a box» and «of a limb», and the area code of a phone with a point in it
         Regex("(?<!\\p{L})(נפגעי פעולות) (?:תיבה|איבר)(?!\\p{L})") to "$1 איבה",
         Regex("(?<![0-9.,-])0\\.([2-9])-(?=[0-9]{3})") to "0$1-",
