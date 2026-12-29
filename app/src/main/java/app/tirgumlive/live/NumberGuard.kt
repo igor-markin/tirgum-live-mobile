@@ -253,6 +253,19 @@ object NumberGuard {
     }
 
     private val PHONE = Regex("(?<![0-9])[0-9](?:[ -]?[0-9]){6,}(?![0-9])")
+    private val DIALLED = Regex("(?<![0-9.,-])0[2-9][0-9]*(?:-[0-9]+)+(?![0-9-]|[.,][0-9])")
+    private val DATE = Regex("[0-9]{2}-[0-9]{2}-(?:[0-9]{2}){1,2}")
+
+    /**
+     * [text] has a phone number with a digit missing or too many («02-626-999», a call of 29.12: the recognizer lost a 9). In Israel
+     * 05x and 07x numbers have ten digits, the other area codes nine. The digit itself is not guessed.
+     * Only a number written with dashes: an identity number may start with 05 too.
+     */
+    fun brokenPhone(text: String): Boolean = DIALLED.findAll(text).map { it.value }.any { said ->
+        val digits = said.count(Char::isDigit)
+        digits >= 7 && !DATE.matches(said) && digits != if (said[1] == '5' || said[1] == '7') 10 else 9
+    }
+
     private val MONTHS = "январ феврал март апрел ма[йяе] июн июл август сентябр октябр ноябр декабр".split(" ")
     private val TIME = Regex("(?<![0-9:])([0-9]{1,2}):([0-9]{2})(?![0-9:])")
     private val BEFORE_HOUR = Regex("(?<![0-9:.,\\p{L}])(?:[ובמל]-?)*([0-9]{1,2}|רבע) ל-?([0-9]{1,2})(?![0-9:]|[.,][0-9])")
