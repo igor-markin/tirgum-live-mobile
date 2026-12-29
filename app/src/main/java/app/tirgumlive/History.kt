@@ -16,7 +16,9 @@ class History(private val dir: File) {
                     /** The second translation after the call (0.19.1, the «second» model, MiLMMT-4B): empty until it is done. */
                     val ru2: String = "",
                     /** «? не точно»: the recognizer was unsure of the whole phrase ([app.tirgumlive.live.Doubt.phrase]). */
-                    val doubt: Boolean = false) {
+                    val doubt: Boolean = false,
+                    /** How it came to be ([PhoneEngine.note]): only in a trial build. */
+                    val note: String = "") {
         /** What was said, in its own language: the transcript's line. */
         val original: String get() = if (lang == "he") he.ifBlank { orig } else orig.ifBlank { if (lang == "ru") ru else "" }
         /** Shown as «не иврит»: another language, which one is not known. */
@@ -59,6 +61,8 @@ class History(private val dir: File) {
         var kept: Boolean = false,
         /** The text is in a file only because the talk was recorded, not because the user keeps talks: it goes with the sound. */
         var forSound: Boolean = false,
+        /** What listened ([PhoneEngine.about]): only in a trial build. */
+        var about: String = "",
     ) {
         val seconds: Long get() = maxOf(0L, (endMs - startMs) / 1000)
         /** The first translated sentence of the other side: the list's second line. «не иврит» only when nothing was translated. */
@@ -75,6 +79,7 @@ class History(private val dir: File) {
             put("lang", lang)
             if (kept) put("kept", true)
             if (forSound) put("for_sound", true)
+            if (about.isNotEmpty()) put("about", about)
             if (otherGender.isNotEmpty()) put("other_gender", otherGender)
             put("transcript", transcript)
             put("target", target)
@@ -88,6 +93,7 @@ class History(private val dir: File) {
                     if (l.orig.isNotEmpty()) put("orig", l.orig)
                     if (l.ru2.isNotEmpty()) put("ru2", l.ru2)
                     if (l.doubt) put("doubt", true)
+                    if (l.note.isNotEmpty()) put("note", l.note)
                 })
             })
             put("presses", JSONArray().apply {
@@ -103,6 +109,7 @@ class History(private val dir: File) {
                 s.kept = o.optBoolean("kept")
                 s.forSound = o.optBoolean("for_sound")
                 s.otherGender = o.optString("other_gender")
+                s.about = o.optString("about")
                 s.transcript = o.optString("transcript", "live")
                 s.target = o.optString("target", "ru")
                 s.speed = Speed.fromJson(o.optJSONObject("speed"))
@@ -113,7 +120,7 @@ class History(private val dir: File) {
                 o.optJSONArray("lines")?.let { a ->
                     for (i in 0 until a.length()) a.getJSONObject(i).let {
                         s.lines += Line(it.getInt("id"), it.getString("side"), it.getDouble("at"), it.getString("he"), it.getString("ru"),
-                            it.optBoolean("final"), it.optString("lang", "he"), it.optString("orig"), it.optString("ru2"), it.optBoolean("doubt"))
+                            it.optBoolean("final"), it.optString("lang", "he"), it.optString("orig"), it.optString("ru2"), it.optBoolean("doubt"), it.optString("note"))
                     }
                 }
                 o.optJSONArray("presses")?.let { a ->

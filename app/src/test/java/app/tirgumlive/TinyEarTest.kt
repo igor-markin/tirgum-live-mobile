@@ -2,6 +2,8 @@ package app.tirgumlive
 
 import app.tirgumlive.live.AppendLive
 import app.tirgumlive.live.Card
+import app.tirgumlive.live.NotHebrew
+import app.tirgumlive.live.Other
 import app.tirgumlive.live.ClauseMt
 import app.tirgumlive.live.MenuWords
 import app.tirgumlive.live.RawModel
@@ -56,6 +58,8 @@ class TinyEarTest {
         val f = Fake(ArrayDeque(listOf("[" + event("partial", word("ללא", .05) + "," + word("צורך.", .1)) + "]")))
         repeat(40) { f.ear.audio(FloatArray(1600)) }
         assertEquals(0, f.ear.said().tokens.size)
+        repeat(25) { f.ear.audio(FloatArray(1600)) }
+        assertEquals("but words do not wait for ever", listOf(" ללא", " צורך."), f.ear.said().tokens.toList())
     }
 
     @Test fun aPauseGivesTheRestAndANewSession() {
@@ -77,6 +81,17 @@ class TinyEarTest {
         val missed = said.filterNot { (he, _) -> MenuWords.button(("למוקד המידע $he").split(" ")) }.map { it.first }
         assertEquals(emptyList<String>(), missed)
         for ((he, key) in said) assertEquals(he, key, MenuWords.digit(MenuWords.fix("למוקד המידע $he").split(" ").last()))
+    }
+
+    /** A call, 28.12 16:43: the 7 and the 9 were not understood, so two items came as one card. */
+    @Test fun aButtonWithoutItsPressAndOneGluedToIt() {
+        assertEquals("לרכישת ביטוח חו״ל, אנא הקישו 7, לפעולות עצמאיות", MenuWords.fix("לרכישת ביטוח חו״ל, אנא שבע, לפעולות עצמאיות"))
+        assertTrue(MenuWords.button("לרכישת ביטוח חו״ל, אנא שבע,".split(" ")))
+        assertEquals("please five minutes", "אנא חמש דקות", MenuWords.fix("אנא חמש דקות"))
+        assertEquals("לחזרה לתסריט קודם, אנא הקישו-9 לשמיעה חוזרת", MenuWords.fix("לחזרה לתסריט קודם, אנא הקישוטשה לשמיעה חוזרת"))
+        assertTrue(MenuWords.button("לחזרה לתסריט קודם, אנא הקישוטשה".split(" ")))
+        assertEquals("קישוטים יפים וקישורים", MenuWords.fix("קישוטים יפים וקישורים"))
+        assertEquals("נא להקיש שנית, למוקד", MenuWords.fix("נא לעקישנית, למוקד"))
     }
 
     private fun live(cards: MutableList<Card>, clock: () -> Double) = AppendLive(ClauseMt(object : RawModel {
@@ -105,4 +120,22 @@ class TinyEarTest {
             assertEquals("asked once", 1, asked.size)
         }
     }
+
+    @Test fun anotherLanguageIsHeardOnceMoreInItself() {
+        for (said in listOf(Other("en", "Where are you?", "Где ты?"), null)) {
+            val cards = CopyOnWriteArrayList<Card>()
+            val a = live(cards) { 4.0 }
+            a.foreign = { _, _ -> true }
+            a.other = { _, _ -> said }
+            a.setClock(4.0)
+            a.say("אני", "רוצה", "לדבר", "איתך")
+            waitFor { cards.isNotEmpty() }
+            a.shutdown()
+            assertEquals(said?.ru ?: NotHebrew.TEXT, cards.single().russianText())
+            assertEquals(said, cards.single().other)
+        }
+    }
+
+    @Test fun theWordsOfARecording() =
+        assertEquals("Hello, there. Yes.", TinyAsr.words("""[{"text":"Hello,","start":0.1,"end":0.4},{"text":"there.","start":0.5,"end":0.8}]""" + "\n" + """[{"text":"Yes.","start":1.0,"end":1.2}]"""))
 }

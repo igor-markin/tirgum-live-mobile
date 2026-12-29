@@ -51,37 +51,56 @@ object NativeTinyAsr {
 
     external fun load(asr: ByteArray, vad: ByteArray, threads: Int): Long
     external fun free(models: Long)
-    external fun open(models: Long): Long
+    /** [hints]: words to expect, UTF-8; empty: none. */
+    external fun open(models: Long, hints: ByteArray, strength: Float): Long
     external fun push(session: Long, x: FloatArray): ByteArray
     external fun finish(session: Long): ByteArray
     external fun close(session: Long)
     external fun lidLoad(lid: ByteArray, vad: ByteArray): Long
     external fun lidFree(lid: Long)
+    /** The likelier of Russian and English in [x], a space and its words, UTF-8: an array of them as JSON on each line; empty: no speech. */
+    external fun other(models: Long, lid: Long, x: FloatArray): ByteArray
     external fun foreign(lid: Long, x: FloatArray): Float
 }
 
 /** The models of the recognizer on trial: tinyasr's Hebrew and its judge of the language spoken. */
-class TinyAsr private constructor(private val asr: Long, private val lid: Long) {
-    fun ear(): Ear = TinyEar({ NativeTinyAsr.open(asr) }, { s, x -> String(NativeTinyAsr.push(s, x)) }, { String(NativeTinyAsr.finish(it)) }, NativeTinyAsr::close)
+class TinyAsr private constructor(private val asr: Long, /** Russian and English. */ private val enru: Long, private val lid: Long) {
+    /** [menus]: a phone menu may be heard, and the words it presses buttons with are expected. */
+    fun ear(menus: Boolean): Ear = TinyEar({ NativeTinyAsr.open(asr, if (menus) HINTS else ByteArray(0), HINT) }, { s, x -> String(NativeTinyAsr.push(s, x)) }, { String(NativeTinyAsr.finish(it)) }, NativeTinyAsr::close)
 
     /** Russian or English was said, not Hebrew. On telephone sound it was wrong once in 158 pieces of Hebrew of 2 s, never in longer ones. */
     fun foreign(x: FloatArray) = x.size >= 2 * AudioInput.RATE && NativeTinyAsr.foreign(lid, x) >= SURE
 
+    /** The language, "ru" or "en", and what was said: for sound that is not Hebrew ([foreign]). */
+    fun other(x: FloatArray): Pair<String, String>? =
+        String(NativeTinyAsr.other(enru, lid, x)).takeIf { it.isNotEmpty() }?.let { it.substringBefore(' ') to words(it.substringAfter(' ')) }
+
     fun release() {
         NativeTinyAsr.free(asr)
+        NativeTinyAsr.free(enru)
         NativeTinyAsr.lidFree(lid)
     }
 
     companion object {
         private const val SURE = .8f
+        private val HINTS = MenuWords.HINTS.toByteArray()
+        /** 19 menu recordings: 24.3 % word errors for 30.1. At 4 it is 21.2, but in a quiet meeting it made up 30 words of a menu; at 3, 5. */
+        private const val HINT = 3f
         /** The fast cores of a phone are few, and the translator needs them too. */
         private const val THREADS = 2
+
+        /** The text of a recording's pieces. */
+        fun words(json: String) = json.lines().filter { it.isNotBlank() }.flatMap { l -> JSONArray(l).let { a -> List(a.length()) { a.getJSONObject(it).getString("text") } } }.joinToString(" ")
 
         fun load(context: Context): TinyAsr {
             fun file(path: String) = context.assets.open(path).use { it.readBytes() }
             val vad = file("asr/silero_vad.onnx")
             val asr = NativeTinyAsr.load(file("tinyasr/he.tzf"), vad, THREADS)
-            return runCatching { TinyAsr(asr, NativeTinyAsr.lidLoad(file("tinyasr/tinylid.bin"), vad)) }.onFailure { NativeTinyAsr.free(asr) }.getOrThrow()
+            var enru = 0L
+            return runCatching {
+                enru = NativeTinyAsr.load(file("tinyasr/en-ru-uk.tzf"), vad, THREADS)
+                TinyAsr(asr, enru, NativeTinyAsr.lidLoad(file("tinyasr/tinylid.bin"), vad))
+            }.onFailure { NativeTinyAsr.free(asr); NativeTinyAsr.free(enru) }.getOrThrow()
         }
     }
 }
@@ -150,10 +169,10 @@ class TinyEar(private val new: () -> Long, private val push: (Long, FloatArray) 
         times += w.end.toFloat()
     }
 
-    /** Gives the phrases of [sure] that are over: a menu's button or a full stop, written the same for [SAME] s. */
+    /** Gives the phrases of [sure] that are over: a menu's button or a full stop, written the same for [SAME] s, or just old words ([OLD]). */
     private fun ready(): Boolean {
         val n = sure.indices.lastOrNull { i ->
-            clock - since[i] >= SAME && (clock - sure[i].end >= AFTER && button(i) || i < sure.size - 1 && clock - sure[i].end >= SURE && LiveText.SENTENCE.containsMatchIn(sure[i].text))
+            clock - since[i] >= OLD_SAME && clock - sure[i].end >= OLD || clock - since[i] >= SAME && (clock - sure[i].end >= AFTER && button(i) || i < sure.size - 1 && clock - sure[i].end >= SURE && LiveText.SENTENCE.containsMatchIn(sure[i].text))
         }?.plus(1) ?: return false
         sure.take(n).forEach(::give)
         given = sure[n - 1]
@@ -187,6 +206,10 @@ class TinyEar(private val new: () -> Long, private val push: (Long, FloatArray) 
      * word of the read ones changed. With [SAME] .3 a button «7» was given as «72».
      */
     private companion object {
+        /** A word heard this long ago is given without waiting for a full stop or a button, when it stays as written for [OLD_SAME] s:
+         *  read sentences waited 21 s at most, now 8, and 6 words of 1339 differ. */
+        const val OLD = 6.0
+        const val OLD_SAME = 2.0
         /** Sound past a button. */
         const val AFTER = .7
         /** Sound past a full stop, and a word after it: the model likes to end what it has heard so far with a full stop. */
