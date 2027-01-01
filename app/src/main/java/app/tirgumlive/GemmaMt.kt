@@ -57,7 +57,8 @@ object GemmaMt : PhraseModel {
         return runCatching {
             val e = Engine(EngineConfig(modelPath = store.file(LangPacks.EXACT.files.first()).path, backend = Backend.CPU(LiveSettings.exactThreads),
                 maxNumTokens = 640, cacheDir = File(context.cacheDir, "gemma").apply { mkdirs() }.path,
-                speculativeDecodingConfig = SpeculativeDecodingConfig(SpeculativeDecodingMode.OFF)))
+                // the model's own drafter: the same text, on a Mac's processor in two thirds of the time; only while it is faster
+                speculativeDecodingConfig = SpeculativeDecodingConfig(SpeculativeDecodingMode.ADAPTIVE)))
             try { e.initialize() } catch (x: Throwable) { runCatching { e.close() }; throw x }
             engine = e; loaded = true; error = ""
         }.onSuccess { SessionStats.loads["gemma"] = SystemClock.elapsedRealtime() - t0; Trace.event("gemma", "load_ms" to SystemClock.elapsedRealtime() - t0) }

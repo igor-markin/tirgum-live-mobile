@@ -1,6 +1,8 @@
 package app.tirgumlive.ui
 
 import app.tirgumlive.Lang
+import app.tirgumlive.Parts
+import app.tirgumlive.SpeakerCallService
 import app.tirgumlive.tr
 import app.tirgumlive.trn
 import androidx.activity.compose.BackHandler
@@ -109,6 +111,7 @@ fun TirgumApp(state: AppState, actions: AppActions, start: String = "home") {
                 top == "mac" -> MacScreen(state, actions, ::go, ::back)
                 top == "lab" -> LabScreen(state, actions, ::go, ::back)
                 top == "mics" -> MicScreen(state, actions, ::back)
+                top == "modes" -> SpeakerModesScreen(state, actions, ::back)
                 top == "history" -> HistoryScreen(state, actions, ::go, ::back)
                 top.startsWith("call:") -> CallScreen(state, actions, top.removePrefix("call:"), ::back)
                 top == "settings" -> SettingsScreen(state, actions, ::go, ::back)
@@ -276,8 +279,8 @@ private fun BrokenTalks(n: Int, actions: AppActions) {
 /** The pages of the settings: what a page is about, by its route. */
 private fun pageTitle(route: String) = when (route) {
     "calls" -> R.string.calls
-    "translation" -> R.string.display_title
-    "storage" -> R.string.storage_title
+    "translation" -> if (Parts.voice) R.string.display_title else R.string.display_title_mute
+    "storage", "log" -> R.string.storage_title
     else -> R.string.more_title
 }
 
@@ -290,16 +293,17 @@ fun SettingsScreen(state: AppState, actions: AppActions, go: (String) -> Unit, b
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             SectionRow(Icons.Clock, tr(R.string.history), tr(R.string.history_hint)) { go("history") }
             SectionRow(Icons.Phone, tr(R.string.calls), callsHint(state)) { go("settings/calls") }
-            SectionRow(Icons.Translate, stringResource(R.string.display_title), stringResource(R.string.display_hint)) { go("settings/translation") }
+            SectionRow(Icons.Translate, stringResource(pageTitle("translation")), stringResource(R.string.display_hint)) { go("settings/translation") }
             SectionRow(Icons.Lock, stringResource(R.string.storage_title), stringResource(if (state.keepTalks) R.string.storage_talks_on else R.string.storage_talks_off) +
-                " · " + stringResource(if (state.record) R.string.storage_sound_on else R.string.storage_sound_off)) { go("settings/storage") }
+                " · " + stringResource(if (state.record) R.string.storage_sound_on else R.string.storage_sound_off) +
+                " · " + stringResource(if (state.journal) R.string.storage_journal_on else R.string.storage_journal_off)) { go("settings/storage") }
             // a downloaded pack needs nothing from the user; the big model of «Точный» can still be deleted there
             if (!state.phoneReady || state.exactOffered || state.exactReady) SectionRow(Icons.Download, stringResource(R.string.packs_title),
                 stringResource(if (state.exactOffered && state.exactReady) R.string.packs_hint_full else if (state.phoneReady) R.string.packs_hint_standard else R.string.packs_hint_none)) { go("packs") }
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = p.outlineSoft)
             SectionRow(Icons.Flag, stringResource(R.string.report_title), stringResource(R.string.report_hint)) { go("report") }
             SectionRow(Icons.Info, stringResource(R.string.about_title), tr(R.string.version_line, state.version)) { go("about") }
-            SectionRow(Icons.Gear, stringResource(R.string.more_title), stringResource(R.string.more_hint)) { go("settings/more") }
+            SectionRow(Icons.Gear, stringResource(R.string.more_title), stringResource(if (Parts.voice) R.string.more_hint else R.string.more_hint_mute)) { go("settings/more") }
             if (state.macMode) SectionRow(Icons.Translate, "Где переводить", if (state.place == "phone") "📱 На телефоне" else "💻 На Маке") { go("mac") }
             if (state.macMode) SectionRow(Icons.Gear, "Для отладки", "Связь с Маком, память, меню звонка") { go("debug") }
             Spacer(Modifier.height(16.dp))
@@ -308,14 +312,15 @@ fun SettingsScreen(state: AppState, actions: AppActions, go: (String) -> Unit, b
 }
 
 @Composable
-private fun callsHint(state: AppState): String = tr(R.string.calls_title) + ": " + when (state.callAccess) {
+private fun callsHint(state: AppState): String = if (Parts.micCalls) tr(if (SpeakerCallService.on) R.string.speaker_works else R.string.speaker_off)
+else tr(R.string.calls_title) + ": " + when (state.callAccess) {
     CallAccessUi.READY -> tr(R.string.works_low)
     CallAccessUi.STARTING -> tr(R.string.starts_low)
     CallAccessUi.NOT_PAIRED -> stringResource(R.string.calls_pair_short)
     CallAccessUi.OFF -> stringResource(R.string.calls_start_short)
 }
 
-/** One page of the settings. An unknown route (a page of an earlier version, kept by Android over an update) is «Дополнительно». */
+/** One page of the settings. «log» is the journal's page of an earlier version, which Android may bring back over an update; any other unknown route is «Дополнительно». */
 @Composable
 fun SettingsPage(state: AppState, actions: AppActions, route: String, go: (String) -> Unit, back: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -324,7 +329,7 @@ fun SettingsPage(state: AppState, actions: AppActions, route: String, go: (Strin
             when (route) {
                 "calls" -> CallsBlock(state, actions, go)
                 "translation" -> DisplayBlock(state, actions)
-                "storage" -> StorageBlock(state, actions)
+                "storage", "log" -> StorageBlock(state, actions)
                 else -> MoreBlock(state, actions)
             }
             Spacer(Modifier.height(24.dp))
@@ -335,6 +340,16 @@ fun SettingsPage(state: AppState, actions: AppActions, route: String, go: (Strin
 @Composable
 private fun CallsBlock(state: AppState, actions: AppActions, go: (String) -> Unit) {
     val p = LocalPalette.current
+    val left = setupLeft(state, setupTranslator(state))
+    if (Parts.micCalls) {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        T(stringResource(R.string.speaker_about), 13.sp, p.muted, line = 18.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        SettingRow(stringResource(R.string.speaker_service), callsHint(state), onClick = { openAccessibility(context) }) { Ico(Icons.Chevron, p.muted, 20.dp) }
+        if (!SpeakerCallService.on) SettingRow(stringResource(R.string.speaker_app_info), stringResource(R.string.speaker_app_info_hint), onClick = { openAppInfo(context) }) { Ico(Icons.Chevron, p.muted, 20.dp) }
+        SettingRow(tr(R.string.setup_row), if (left == 0) "✓ " + tr(R.string.setup_ready) else trn(R.plurals.setup_left, left), onClick = { go("setup") }) { Ico(Icons.Chevron, p.muted, 20.dp) }
+        SettingRow(stringResource(R.string.speaker_modes), stringResource(R.string.speaker_modes_hint), onClick = { go("modes") }) { Ico(Icons.Chevron, p.muted, 20.dp) }
+        return
+    }
     T(tr(R.string.calls_about), 13.sp, p.muted, line = 18.sp,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
     SettingRow(tr(R.string.calls_title), when (state.callAccess) {
@@ -343,7 +358,6 @@ private fun CallsBlock(state: AppState, actions: AppActions, go: (String) -> Uni
         CallAccessUi.NOT_PAIRED -> stringResource(R.string.calls_pair_short)
         CallAccessUi.OFF -> stringResource(if (state.callSoundStopped) R.string.calls_stopped else R.string.calls_start_short)
     }, onClick = { go("pair") }) { Ico(Icons.Chevron, p.muted, 20.dp) }
-    val left = setupLeft(state, setupTranslator(state))
     SettingRow(tr(R.string.setup_row), if (left == 0) "✓ " + tr(R.string.setup_ready) else trn(R.plurals.setup_left, left), onClick = { go("setup") }) { Ico(Icons.Chevron, p.muted, 20.dp) }
     // not in the middle of a talk
     if (state.callAccess == CallAccessUi.READY && state.session == null) {
@@ -374,6 +388,7 @@ private fun DisplayBlock(state: AppState, actions: AppActions) {
         listOf("normal" to tr(R.string.size_normal), "large" to tr(R.string.size_large), "huge" to tr(R.string.size_huge))) { actions.setPref("text_size", it) }
     SwitchRow(tr(R.string.show_hebrew), tr(R.string.show_hebrew_hint), state.showHebrew) { actions.setPref("show_hebrew", it.toString()) }
     ChoiceRow(tr(R.string.language), null, state.lang, listOf("ru" to "Русский", "en" to "English")) { actions.setPref("lang", it) }
+    if (!Parts.voice) return
     SectionTitle(tr(R.string.voice))
     // off at the start of every session, so there is nothing to choose ahead
     if (state.session != null) SwitchRow(tr(R.string.voice_on), tr(R.string.voice_on_hint), state.speakRu) { actions.setPref("speak_ru", it.toString()) }
@@ -387,7 +402,7 @@ private fun DisplayBlock(state: AppState, actions: AppActions) {
     }
 }
 
-/** What the phone keeps of the talks: the text, the sound, and how much room the sound takes. */
+/** What the phone keeps: the text of the talks, their sound and how much room it takes, and the journal of errors. */
 @Composable
 private fun StorageBlock(state: AppState, actions: AppActions) {
     val p = LocalPalette.current
@@ -398,6 +413,8 @@ private fun StorageBlock(state: AppState, actions: AppActions) {
         SwitchRow(tr(R.string.rec_switch), tr(if (state.record) R.string.rec_on else R.string.rec_off), state.record) { on -> if (on) asking = true else actions.setPref("record", "false") }
         if (bytes > app.tirgumlive.Recordings.MUCH) Notice(tr(R.string.rec_much, sizeText(bytes)), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         else if (bytes > 0) T(tr(R.string.rec_total, sizeText(bytes)), 14.sp, p.muted, line = 20.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        SectionTitle(tr(R.string.log))
+        LogBlock(state, actions)
     }
     if (asking) AlertDialog(onDismissRequest = { asking = false },
         title = { Text(tr(R.string.rec_ask)) },
@@ -406,10 +423,26 @@ private fun StorageBlock(state: AppState, actions: AppActions) {
         dismissButton = { TextButton({ asking = false }) { Text(tr(R.string.rec_not_now)) } })
 }
 
-/** «Дополнительно»: works by itself with the values it has; here for the few who want another one, and for the journal. */
+/** «Дополнительно»: works by itself with the values it has; here for the few who want another one. */
 @Composable
 private fun MoreBlock(state: AppState, actions: AppActions) {
     watch(state)
+    if (Parts.voice) VoiceBlock(state, actions)
+    SectionTitle(stringResource(R.string.more_talk))
+    // the circle is over a call's own translation
+    if (Parts.callSound) SwitchRow(tr(R.string.bubble), if (state.overlayAllowed) tr(R.string.bubble_hint)
+    else tr(R.string.bubble_need), state.overlayOn && state.overlayAllowed) {
+        if (it && !state.overlayAllowed) actions.requestOverlay()
+        actions.setPref("overlay", it.toString())
+    }
+    SwitchRow(tr(R.string.mic_gain), tr(R.string.mic_gain_hint), actions.knob("mic_gain") == "true") {
+        actions.setKnob("mic_gain", it.toString())
+    }
+}
+
+/** Whose voice reads the translation, and how loud. */
+@Composable
+private fun VoiceBlock(state: AppState, actions: AppActions) {
     SectionTitle(tr(R.string.voice))
     if (state.macMode) ChoiceRow("Чей голос", "Голос с Мака — в звонке и с микрофона; если он не пришёл, звонок дочитает голос телефона",
         state.voiceEngine, listOf("google" to "Голос телефона", "blue" to "Голос с Мака")) { actions.setPref("voice_engine", it) }
@@ -424,17 +457,6 @@ private fun MoreBlock(state: AppState, actions: AppActions) {
     }
     ChoiceRow(tr(R.string.voice_volume), null, state.voiceVolume,
         listOf("1.0" to tr(R.string.vol_100), "0.7" to "70 %", "0.5" to "50 %", "0.3" to tr(R.string.vol_30))) { actions.setPref("voice_volume", it) }
-    SectionTitle(stringResource(R.string.more_talk))
-    SwitchRow(tr(R.string.bubble), if (state.overlayAllowed) tr(R.string.bubble_hint)
-    else tr(R.string.bubble_need), state.overlayOn && state.overlayAllowed) {
-        if (it && !state.overlayAllowed) actions.requestOverlay()
-        actions.setPref("overlay", it.toString())
-    }
-    SwitchRow(tr(R.string.mic_gain), tr(R.string.mic_gain_hint), actions.knob("mic_gain") == "true") {
-        actions.setKnob("mic_gain", it.toString())
-    }
-    SectionTitle(tr(R.string.log))
-    LogBlock(state, actions)
 }
 
 /**
@@ -492,9 +514,10 @@ fun CallAccessStep(state: AppState, go: (String) -> Unit) {
 private fun setupTranslator(state: AppState): Boolean =
     if (state.place == "phone") state.phoneReady else MacLink.url(androidx.compose.ui.platform.LocalContext.current).isNotBlank()
 
-/** How many of the six steps of [SetupScreen] are not done. */
+/** How many of the steps of [SetupScreen] are not done. */
 private fun setupLeft(state: AppState, translator: Boolean) =
-    listOf(state.micAllowed, state.callAccess == CallAccessUi.READY, state.overlayAllowed, translator, state.callLogAllowed, state.notificationsAllowed).count { !it }
+    if (Parts.micCalls) listOf(state.micAllowed, SpeakerCallService.on, translator, state.notificationsAllowed).count { !it }
+    else listOf(state.micAllowed, state.callAccess == CallAccessUi.READY, state.overlayAllowed, translator, state.callLogAllowed, state.notificationsAllowed).count { !it }
 
 @Composable
 fun SetupScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back: () -> Unit) {
@@ -517,12 +540,17 @@ fun SetupScreen(state: AppState, actions: AppActions, go: (String) -> Unit, back
             Step(if (state.micAllowed) StepState.DONE else StepState.TODO, tr(R.string.microphone), if (state.micAllowed) tr(R.string.allowed) else tr(R.string.mic_why)) {
                 if (!state.micAllowed) LinkBtn(tr(R.string.allow)) { actions.requestMic() }
             }
-            CallAccessStep(state, go)
-            Step(if (state.callLogAllowed) StepState.DONE else StepState.TODO, tr(R.string.call_log),
+            if (Parts.micCalls) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                Step(if (SpeakerCallService.on) StepState.DONE else StepState.WARN, stringResource(R.string.speaker_service), callsHint(state)) {
+                    if (!SpeakerCallService.on) LinkBtn(stringResource(R.string.speaker_open)) { openAccessibility(context) }
+                }
+            } else CallAccessStep(state, go)
+            if (Parts.callSound) Step(if (state.callLogAllowed) StepState.DONE else StepState.TODO, tr(R.string.call_log),
                 if (state.callLogAllowed) tr(R.string.call_log_on) else tr(R.string.call_log_why)) {
                 if (!state.callLogAllowed) LinkBtn(tr(R.string.allow)) { actions.requestCallLog() }
             }
-            Step(if (state.overlayAllowed) StepState.DONE else StepState.TODO, tr(R.string.overlay), tr(R.string.overlay_why)) {
+            if (Parts.callSound) Step(if (state.overlayAllowed) StepState.DONE else StepState.TODO, tr(R.string.overlay), tr(R.string.overlay_why)) {
                 if (!state.overlayAllowed) LinkBtn(tr(R.string.allow)) { actions.requestOverlay() }
             }
             Step(if (state.notificationsAllowed) StepState.DONE else StepState.TODO, tr(R.string.notifications),

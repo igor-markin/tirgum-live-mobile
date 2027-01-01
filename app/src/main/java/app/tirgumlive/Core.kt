@@ -59,7 +59,7 @@ class Core(private val app: Application) : AppActions {
     private val nets = Nets(app)
     private val packs = PackDownload(models, nets::unmetered, nets::any, { models.folder.usableSpace }, { stopDownload })
     val calls = CallAudio(app)
-    private val ruVoice: RuVoice = RuVoice(app).also { v -> v.start { main.post { state.tick++; if (session?.kind == "call") v.warm(voiceNow()) } } }
+    private val ruVoice: RuVoice = RuVoice(app).also { v -> if (Parts.voice) v.start { main.post { state.tick++; if (session?.kind == "call") v.warm(voiceNow()) } } }
     /** The voice from the Mac, in a call too since 0.54.0. */
     private val macVoice = MacVoice(app)
     /**
@@ -144,6 +144,7 @@ class Core(private val app: Application) : AppActions {
     }
 
     private fun refreshPhone() {
+        if (!Parts.callSound) return
         state.wifiOn = PhoneSettings.wifi(app)
         state.developerHidden = PhoneSettings.developerHidden(app)
         // a paired phone, or one whose Wireless debugging answers, has them on
@@ -181,13 +182,14 @@ class Core(private val app: Application) : AppActions {
     }
 
     /** The app came to the front: the user may have switched Wireless debugging on, which Android 17 does not let the app see. */
-    fun tryCallSound() { if (calls.state() == CallAudio.State.OFF && state.pairing == Pairing.IDLE) calls.bind(force = true) }
+    fun tryCallSound() { if (Parts.callSound && calls.state() == CallAudio.State.OFF && state.pairing == Pairing.IDLE) calls.bind(force = true) }
 
     /**
      * «Звук звонка выключен — включить»: after a restart of the phone, where the app may not switch Wireless debugging on
      * by itself. Once; the user may swipe it away.
      */
     private fun tellCallSoundOff() {
+        if (!Parts.callSound) return
         soundLoss.look(calls.state(), ShellLink.needsUser(app))
         val off = soundLoss.lost
         state.callSoundLost = off
@@ -210,6 +212,7 @@ class Core(private val app: Application) : AppActions {
     private val OFF_ID = 7302
 
     private fun refreshCallAccess() {
+        if (!Parts.callSound) return
         val s = calls.state()
         state.callAccess = when (s) {
             CallAudio.State.READY -> CallAccessUi.READY
@@ -423,7 +426,8 @@ class Core(private val app: Application) : AppActions {
     }
 
     /** The Russian voice on or off, for this session. */
-    private fun speak(on: Boolean) {
+    private fun speak(wanted: Boolean) {
+        val on = wanted && Parts.voice
         state.speakRu = on
         if (on) ruVoice.warm(voiceNow(), again = true)
         levelCall()
@@ -514,6 +518,12 @@ class Core(private val app: Application) : AppActions {
         micLine.execute {
             // the call's own mute, as the dialer's button; without Telecom, the phone's microphone mute
             val telecom = runCatching { CallWatch.setMuted(off) }.getOrDefault(false)
+            if (!telecom && !Parts.callSound) {
+                // the trial has no other way: the button goes back to what the call has
+                main.post { state.micOff = CallWatch.muted; changed() }
+                Trace.event("mic_toggle", "off" to off, "how" to "no telecom")
+                return@execute
+            }
             // the phone's own mute is no call's: it would outlive this one ([giveMicBack])
             if (!telecom && off) prefs.edit().putBoolean(PHONE_MUTED, true).commit()
             val how = if (telecom) "telecom" else calls.micMute(off)
@@ -561,13 +571,36 @@ class Core(private val app: Application) : AppActions {
     @Volatile var wanted = false
         private set
 
+    /** The trial's session has heard a phone call: it ends with the call, or the microphone would go on with the room and record it. */
+    private var heardCall = false
+    private val callOver = Runnable {
+        if (!heardCall || CallWatch.inCall(inCall(audio.mode))) return@Runnable
+        heardCall = false
+        Trace.event("call_over", "watch_bound" to CallWatch.bound)
+        stopSession()
+    }
+
     /** What the floating button offers now: answer with the translation, start it, or nothing. */
     fun callsChanged() {
         // not the audio mode alone: it stays a call a moment after the end, and the button flashed «Перевести»
         val inCallNow = CallWatch.inCall(inCall(audio.mode))
         if (!CallWatch.ringing && !inCallNow) { wanted = false; giveMicBack() }
+        if (viaSpeaker) {
+            if (inCallNow) { main.removeCallbacks(callOver); heardCall = session != null }
+            // Telecom's word is the end; the audio mode alone may flicker when the route changes
+            else if (heardCall && CallWatch.bound) callOver.run()
+            else if (heardCall && !main.hasCallbacks(callOver)) main.postDelayed(callOver, CALL_OVER_MS)
+        }
+        // the trial's first page has the call's buttons while Telecom lets the app follow the call
+        val keys = viaSpeaker && CallWatch.live
+        if (keys != state.callKeys) {
+            if (keys) { state.micOff = CallWatch.muted; state.speakerOn = CallWatch.speaker }
+            state.callKeys = keys
+            Trace.event("call_keys", "on" to keys)
+            changed()
+        }
         val offer = when {
-            session?.kind == "call" -> null
+            session?.kind == "call" || viaSpeaker -> null
             CallWatch.ringing && !wanted -> Offer.ANSWER
             inCallNow && !wanted -> Offer.START
             else -> null
@@ -652,13 +685,21 @@ class Core(private val app: Application) : AppActions {
         callsChanged()
     }
 
+    /** The speakerphone trial, without the call's own sound: a call is heard as a talk nearby, by the microphone. */
+    private val viaSpeaker get() = Parts.micCalls
+
     override fun startMic() {
         if (!state.micAllowed) {
             state.note = tr(R.string.need_mic)
             return
         }
-        if (inCall(audio.mode)) {
+        if (inCall(audio.mode) && !viaSpeaker) {
             callStarted()
+            return
+        }
+        // Android would give silence; the first page says what to turn on
+        if (inCall(audio.mode) && !SpeakerCallService.on) {
+            state.note = tr(R.string.speaker_need)
             return
         }
         if (session != null) return
@@ -1021,14 +1062,16 @@ class Core(private val app: Application) : AppActions {
     }
 
     override fun press(digit: Char, fromApp: Boolean, typed: Boolean) {
-        val s = session ?: return
+        val s = session
+        // the trial's keypad is there during the whole call, listening or not
+        if (s == null && !viaSpeaker) return
         val item = state.menu.firstOrNull { it.digit == digit }
         val at = (SystemClock.elapsedRealtime() - startedAt) / 1000.0
         tones.press(Key(digit, fromApp, typed)) { ok ->
             if (ok) MacLink.pressed()
             main.post {
                 if (session !== s) return@post
-                if (ok) s.presses += if (typed || item == null) History.Press(History.Press.HIDDEN, "", at) else History.Press(digit, item.label, at)
+                if (ok && s != null) s.presses += if (typed || item == null) History.Press(History.Press.HIDDEN, "", at) else History.Press(digit, item.label, at)
                 state.note = if (ok) null else tr(R.string.press_failed, digit.toString())
                 if (ok && item != null) { menu.reset(); state.menu.clear() }
                 if (!ok) main.postDelayed({ if (state.note?.contains(digit) == true) state.note = null }, 6000)
@@ -1240,6 +1283,8 @@ class Core(private val app: Application) : AppActions {
         private const val PHONE_MUTED = "phone_muted"
         /** The call log is asked this long after a call at the earliest, then a few times more. */
         private const val LOG_MS = 3_000L
+        /** How long the audio mode must be out of a call before the trial takes the call for ended, without Telecom's word. */
+        private const val CALL_OVER_MS = 1_500L
         /** A session is not paused before this: see [togglePause]. */
         const val PAUSE_AFTER_MS = 2_000L
         private const val NAME_AGAIN_MS = 5_000L

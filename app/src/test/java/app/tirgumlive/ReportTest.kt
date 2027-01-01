@@ -17,6 +17,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "ru-rRU", application = android.app.Application::class)
 class ReportTest {
+    /** Also in a run with -PspeakerCall: what the trial leaves out is looked at here. */
+    @org.junit.Before fun allParts() { Parts.micCalls = false }
+    @org.junit.After fun partsBack() { Parts.micCalls = BuildConfig.SPEAKER_CALL }
+
     @Before fun texts() { Texts.context = ApplicationProvider.getApplicationContext() }
 
     private val report = Report("0.57.0 (167)", "16", "Google Pixel", "Точный", "✓ Полный", 125, listOf("שלום" to "Привет"), "мало", listOf("gemma: boom"))

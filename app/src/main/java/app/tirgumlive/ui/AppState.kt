@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.tirgumlive.History
+import app.tirgumlive.Parts
+import app.tirgumlive.SpeakerCallService
 
 /** One card of the live screen as the screen shows it: a snapshot, the engine's card keeps changing. */
 data class CardUi(
@@ -134,9 +136,9 @@ class AppState {
     var phoneMode by mutableStateOf("fast")
     /**
      * «Точный» is put away for now (22.12.2026): no switch, no «Полный» pack, every session is «Быстрый», whatever was chosen before.
-     * Its code stays; true brings it back (the tests and the bench do).
+     * Its code stays; true brings it back (the speakerphone trial, the tests and the bench do).
      */
-    var exactOffered by mutableStateOf(false)
+    var exactOffered by mutableStateOf(app.tirgumlive.Parts.exact)
     /** The model of «exact» is downloaded; the phone has the memory for it. */
     var exactReady by mutableStateOf(false)
     var exactRam by mutableStateOf(false)
@@ -174,6 +176,8 @@ class AppState {
     var version by mutableStateOf("")
     /** My microphone is off in the call (0.24.5): the call's mute. */
     var micOff by mutableStateOf(false)
+    /** The speakerphone trial during a phone call that Telecom lets it follow: the first page has the call's buttons ([CallControls]). */
+    var callKeys by mutableStateOf(false)
     /** The call is heard on the loudspeaker. */
     var speakerOn by mutableStateOf(false)
     /** The call that just ended, for «💾 Сохранить» and «📤 Отправить» on the live screen. */
@@ -181,7 +185,7 @@ class AppState {
     /** Its title: the other side's name or number, or «Звонок». */
     var lastTitle by mutableStateOf("")
     val ready: Boolean
-        get() = micAllowed && callAccess == CallAccessUi.READY && overlayAllowed
+        get() = micAllowed && if (Parts.callSound) callAccess == CallAccessUi.READY && overlayAllowed else SpeakerCallService.on
 }
 
 /** What the screens can ask for; the app's [app.tirgumlive.Core] does it. Defaults do nothing (tests). */

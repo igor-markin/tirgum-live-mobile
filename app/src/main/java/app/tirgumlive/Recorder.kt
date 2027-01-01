@@ -100,8 +100,7 @@ class Recorder(private val files: Recordings, private val id: String, private va
             val mime = if (opus) MediaFormat.MIMETYPE_AUDIO_OPUS else MediaFormat.MIMETYPE_AUDIO_AAC
             codec = MediaCodec.createEncoderByType(mime).apply {
                 configure(MediaFormat.createAudioFormat(mime, rate, channels).apply {
-                    // at 16 kbit/s Opus made the two sides of a call one; at 32 they stay apart
-                    setInteger(MediaFormat.KEY_BIT_RATE, if (stereo) 32_000 else 24_000)
+                    setInteger(MediaFormat.KEY_BIT_RATE, SIDE_BIT_RATE * channels)
                     setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, rate * 2 * channels)
                     if (!opus) setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
                 }, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
@@ -161,4 +160,13 @@ class Recorder(private val files: Recordings, private val id: String, private va
     }
 
     class NoRoom : Exception("less than ${Recordings.SPARE / 1_000_000} MB free")
+
+    companion object {
+        /**
+         * For each side, so that a quiet talk can be recognized again from its file. A quiet meeting, words wrong: 29.7 % in the
+         * sound itself, 29.8 % at 64 kbit/s, 30.5 % at 48, 33.1 % at 32, 35.2 % at 24. Two sides at 16 each: 53.5 %, at 64: 29.5 %.
+         * An hour is about 35 MB, with two sides 70 MB.
+         */
+        const val SIDE_BIT_RATE = 64_000
+    }
 }

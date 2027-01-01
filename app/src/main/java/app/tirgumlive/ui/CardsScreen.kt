@@ -1,5 +1,9 @@
 package app.tirgumlive.ui
 
+import android.content.Intent
+import android.media.AudioManager
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -49,6 +53,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -64,8 +69,14 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.tirgumlive.BuildConfig
+import app.tirgumlive.Listen
 import app.tirgumlive.MacLink
+import app.tirgumlive.MicCheck
+import app.tirgumlive.Parts
 import app.tirgumlive.R
+import app.tirgumlive.SpeakerCallService
+import app.tirgumlive.Trace
 import app.tirgumlive.live.Doubt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -86,8 +97,14 @@ fun CardsScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
         if (state.session?.kind == "call") Btn(stringResource(R.string.cards_call_open), Modifier.fillMaxWidth().padding(top = 8.dp),
             icon = Icons.Ears, minHeight = 52.dp) { go("live") }
         else if (state.callSoundLost) NoCallSound(Modifier.padding(top = 8.dp), go)
+        else if (Parts.micCalls && state.session == null && !SpeakerCallService.on) SpeakerCallNotice(go, Modifier.padding(top = 8.dp))
+        // the trial hears the other side by the same microphone
+        else if (state.callKeys && state.micOff && s != null) Notice(stringResource(R.string.speaker_muted),
+            Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
     }, bottom = {
-        NoteBar(state, Modifier.padding(bottom = 8.dp))
+        // the call's buttons say the note themselves
+        if (state.callKeys) Box(Modifier.padding(bottom = 8.dp)) { CallControls(state, actions) }
+        else NoteBar(state, Modifier.padding(bottom = 8.dp))
         Buttons(state, actions, s, go)
     }) { bars ->
         // a call's phrases are on the call's own screen
@@ -102,6 +119,20 @@ fun NoCallSound(modifier: Modifier = Modifier, go: (String) -> Unit) = Notice(st
     modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
     Btn(stringResource(R.string.no_call_sound_fix), Modifier.fillMaxWidth(), minHeight = 48.dp) { go("pair") }
 }
+
+/** The speakerphone trial without its accessibility service: a line and the way to «Звонки», where it is turned on. With the service nothing is said here. */
+@Composable
+fun SpeakerCallNotice(go: (String) -> Unit, modifier: Modifier = Modifier) = Notice(stringResource(R.string.speaker_need), modifier) {
+    Btn(stringResource(R.string.no_call_sound_fix), Modifier.fillMaxWidth(), minHeight = 48.dp) { go("settings/calls") }
+}
+
+/** A page of the phone's settings: where the trial's service is turned on, or this app's own, where Android may have to allow that first. */
+fun openPhonePage(context: android.content.Context, page: Intent) {
+    runCatching { context.startActivity(page) }.onFailure { Trace.error("speaker_settings", it) }
+}
+fun openAccessibility(context: android.content.Context) = openPhonePage(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+fun openAppInfo(context: android.content.Context) =
+    openPhonePage(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
 
 /** «● Слушаю · на телефоне · без интернета»: a sign and words, read as one line. */
 @Composable

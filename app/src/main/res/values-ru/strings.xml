@@ -523,10 +523,26 @@
     <string name="storage_talks_off">○ Разговоры не сохраняются</string>
     <string name="storage_sound_on">● звук записывается</string>
     <string name="storage_sound_off">○ звук не записывается</string>
+    <string name="storage_journal_on">✓ журнал ведётся</string>
+    <string name="storage_journal_off">○ журнал не ведётся</string>
     <string name="more_title">Дополнительно</string>
-    <string name="more_hint">Голоса, микрофон, журнал ошибок. Обычно менять не нужно</string>
+    <string name="more_hint">Голоса и микрофон. Обычно менять не нужно</string>
     <string name="more_talk">Звонок и микрофон</string>
     <string name="voice_pick_hint">Выбери голос и услышишь пример</string>
     <string name="history_off">Новые разговоры не сохраняются</string>
     <string name="history_off_hint">Включить: Настройки → Хранение и запись</string>
+    <string name="speaker_service">Звонки через микрофон</string>
+    <string name="speaker_service_about">Даёт Тиргуму микрофон во время звонка, чтобы переводить собеседника: у уха или по громкой связи. Тиргум не читает экран и ничего не нажимает.</string>
+    <string name="speaker_need">Микрофон в звонке выключен: звонок не переведётся.</string>
+    <string name="speaker_open">Открыть специальные возможности</string>
+    <string name="speaker_app_info">О приложении</string>
+    <string name="speaker_app_info_hint">Если переключатель серый: ⋮ → «Разрешить ограниченные настройки»</string>
+    <string name="speaker_modes_hint">Запишет каждый по очереди, около минуты</string>
+    <string name="speaker_about">Во время звонка открой Тиргум и нажми «Слушать». Собеседника слышно через микрофон телефона: у уха или по громкой связи.</string>
+    <string name="speaker_muted">Микрофон выключен. Собеседника слышно им же, поэтому перевод может остановиться.</string>
+    <string name="speaker_works">✓ Микрофон в звонке: работает</string>
+    <string name="speaker_off">✕ Микрофон в звонке: выключен</string>
+    <string name="display_title_mute">Экран и язык</string>
+    <string name="more_hint_mute">Усиление микрофона. Обычно менять не нужно</string>
+    <string name="speaker_modes">Проверить все микрофоны за один звонок</string>
 </resources>

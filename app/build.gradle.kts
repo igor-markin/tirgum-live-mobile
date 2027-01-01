@@ -17,6 +17,9 @@ val vocabularyFile = (project.findProperty("vocabulary") as String?)?.let { file
 // debug key.
 val releaseKey = listOf("tirgumStoreFile", "tirgumStorePassword", "tirgumKeyAlias", "tirgumKeyPassword")
     .map { project.findProperty(it) as String? }
+// -PspeakerCall: a trial that hears a call through the microphone, on speakerphone. Android gives an app the microphone during a call only
+// while its accessibility service is on, so only this build declares one (src/speaker); the beta has none.
+val speakerCall = project.hasProperty("speakerCall")
 val vocabularyDir = layout.buildDirectory.dir("generated/vocabulary")
 
 android {
@@ -49,6 +52,8 @@ android {
         buildConfigField("String", "MAC_URL", "\"" + ((project.findProperty("macUrl") as String?) ?: "") + "\"")
         // -PmacMode=true: the owner's own build, which can also translate on a Mac at home; the beta hides that
         buildConfigField("boolean", "MAC_MODE", (project.findProperty("macMode") == "true").toString())
+        buildConfigField("boolean", "SPEAKER_CALL", speakerCall.toString())
+        if (speakerCall) versionNameSuffix = "-speaker.7"
         // the commit of the build, for the problem report; empty outside a git checkout
         val commit = providers.exec { commandLine("git", "rev-parse", "--short=7", "HEAD"); isIgnoreExitValue = true }.standardOutput.asText.map { it.trim() }.getOrElse("")
         buildConfigField("String", "COMMIT", "\"$commit\"")
@@ -89,6 +94,10 @@ android {
     }
 
     sourceSets["main"].assets.srcDir(vocabularyDir)
+    if (speakerCall) {
+        sourceSets["main"].res.srcDir("src/speaker/res")
+        for (type in listOf("debug", "release")) sourceSets[type].manifest.srcFile("src/speaker/AndroidManifest.xml")
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

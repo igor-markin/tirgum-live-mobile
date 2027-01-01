@@ -17,6 +17,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "ru-rRU", application = App::class)
 class MicBackTest {
+    /** The phone's own mute is set by the shell process, which the speakerphone trial does not have. */
+    @org.junit.Before fun allParts() { Parts.micCalls = false }
+    @org.junit.After fun asBuilt() { Parts.micCalls = BuildConfig.SPEAKER_CALL }
     private val app = ApplicationProvider.getApplicationContext<App>()
     private val muted = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
 

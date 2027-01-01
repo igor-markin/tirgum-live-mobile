@@ -523,10 +523,26 @@
     <string name="storage_talks_off">○ Talks are not saved</string>
     <string name="storage_sound_on">● sound is recorded</string>
     <string name="storage_sound_off">○ sound is not recorded</string>
+    <string name="storage_journal_on">✓ journal is kept</string>
+    <string name="storage_journal_off">○ journal is not kept</string>
     <string name="more_title">More</string>
-    <string name="more_hint">Voices, microphone, error journal. Usually fine as they are</string>
+    <string name="more_hint">Voices and microphone. Usually fine as they are</string>
     <string name="more_talk">Call and microphone</string>
     <string name="voice_pick_hint">Pick a voice to hear a sample</string>
     <string name="history_off">New talks are not saved</string>
     <string name="history_off_hint">Turn on: Settings → Saving and recording</string>
+    <string name="speaker_service">Calls by the microphone</string>
+    <string name="speaker_service_about">Lets Tirgum use the microphone during a call and translate the other side, at the ear or on speakerphone. Tirgum does not read the screen and presses nothing.</string>
+    <string name="speaker_need">The microphone is off in calls: a call will not be translated.</string>
+    <string name="speaker_open">Open Accessibility</string>
+    <string name="speaker_app_info">App info</string>
+    <string name="speaker_app_info_hint">If the switch is grey: ⋮ → Allow restricted settings</string>
+    <string name="speaker_modes_hint">Records each in turn, about a minute</string>
+    <string name="speaker_about">During a call open Tirgum and press “Listen”. The other side is heard by the phone’s microphone, at the ear or on speakerphone.</string>
+    <string name="speaker_muted">The microphone is off. It also hears the other side, so the translation may stop.</string>
+    <string name="speaker_works">✓ Microphone in a call: works</string>
+    <string name="speaker_off">✕ Microphone in a call: off</string>
+    <string name="display_title_mute">Screen and language</string>
+    <string name="more_hint_mute">Microphone gain. Usually fine as it is</string>
+    <string name="speaker_modes">Test every microphone in one call</string>
 </resources>

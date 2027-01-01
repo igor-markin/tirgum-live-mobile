@@ -59,6 +59,6 @@ class MicCheckTest {
     }
 
     @Test fun savedChoice() {
-        assertEquals(Listen.USUAL, Listen.of(null)); assertEquals(Listen.AWAY, Listen.of("away"))
+        assertEquals(Listen.USUAL, Listen.of("usual")); assertEquals(Listen.AWAY, Listen.of("away"))
     }
 }
