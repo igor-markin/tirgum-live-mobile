@@ -5,8 +5,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parent.parent
 rows = [l.split("\t") for l in (root / "app/src/main/assets/licenses.tsv").read_text().splitlines() if l and not l.startswith("#")]
 SECTIONS = {"app": "Models and data inside the APK", "download": "Models the app downloads when the user asks",
-            "library": "Libraries inside the APK",
-            "mac": "On the owner's Mac only (`-PmacMode=true`), not in this app"}
+            "library": "Libraries inside the APK"}
 out = ["# Third-party software and models", "",
        "Made by `scripts/notices.py` from `app/src/main/assets/licenses.tsv`, which the app's About page shows too. Change that file,",
        "then run the script. `LicensesTest` fails when a dependency of the release build has no row.", "",

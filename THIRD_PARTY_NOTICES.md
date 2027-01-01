@@ -36,6 +36,11 @@ translator engine (`scripts/patches`); the font is cut down by `scripts/font.py`
 | [kaldi-decoder](https://github.com/k2-fsa/kaldi-decoder) | [Apache 2.0](https://github.com/k2-fsa/kaldi-decoder/blob/master/LICENSE) |
 | [kaldifst with OpenFst](https://github.com/k2-fsa/kaldifst) | [Apache 2.0](https://github.com/k2-fsa/kaldifst/blob/master/LICENSE) |
 | [simple-sentencepiece](https://github.com/pkufool/simple-sentencepiece) | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
+| [KISS FFT](https://github.com/mborgerding/kissfft) | [BSD 3-Clause](https://github.com/mborgerding/kissfft/blob/master/COPYING) |
+| [utf8proc](https://github.com/JuliaStrings/utf8proc) | [MIT](https://github.com/JuliaStrings/utf8proc/blob/master/LICENSE.md) |
+| [JSON for Modern C++](https://github.com/nlohmann/json) | [MIT](https://github.com/nlohmann/json/blob/develop/LICENSE.MIT) |
+| [hclust-cpp](https://github.com/csukuangfj/hclust-cpp) | [BSD 2-Clause](https://github.com/csukuangfj/hclust-cpp/blob/master/LICENSE) |
+| [Eigen](https://gitlab.com/libeigen/eigen) | [MPL 2.0](https://gitlab.com/libeigen/eigen/-/blob/master/COPYING.MPL2) |
 | [Bergamot translator (Mozilla)](https://github.com/mozilla/translations) | [MPL 2.0](https://github.com/mozilla/translations/blob/main/LICENSE) |
 | [Marian](https://github.com/marian-nmt/marian-dev) | [MIT](https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/LICENSE.md) |
 | [SentencePiece](https://github.com/google/sentencepiece) | [Apache 2.0](https://github.com/google/sentencepiece/blob/master/LICENSE) |
@@ -46,10 +51,12 @@ translator engine (`scripts/patches`); the font is cut down by `scripts/font.py`
 | [ruy](https://github.com/google/ruy) | [Apache 2.0](https://github.com/google/ruy/blob/master/LICENSE) |
 | [cpuinfo](https://github.com/pytorch/cpuinfo) | [BSD 2-Clause](https://github.com/pytorch/cpuinfo/blob/main/LICENSE) |
 | [simd_utils](https://github.com/browsermt/simd_utils) | [BSD 2-Clause](https://github.com/browsermt/simd_utils/blob/master/LICENSE) |
+| [sse2neon](https://github.com/DLTcollab/sse2neon) | [MIT](https://github.com/DLTcollab/sse2neon/blob/master/LICENSE) |
 | [ssplit-cpp](https://github.com/browsermt/ssplit-cpp) | [Apache 2.0](https://github.com/browsermt/ssplit-cpp/blob/master/LICENSE.md) |
 | [PCRE2](https://github.com/PCRE2Project/pcre2) | [BSD 3-Clause](https://github.com/PCRE2Project/pcre2/blob/master/LICENCE.md) |
 | [yaml-cpp](https://github.com/jbeder/yaml-cpp) | [MIT](https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/yaml-cpp/LICENSE) |
 | [spdlog](https://github.com/gabime/spdlog) | [MIT](https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/spdlog/LICENSE) |
+| [{fmt} (in spdlog)](https://github.com/fmtlib/fmt) | [MIT](https://github.com/fmtlib/fmt/blob/main/LICENSE) |
 | [CLI11](https://github.com/CLIUtils/CLI11) | [BSD 3-Clause](https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/CLI/LICENSE) |
 | [pathie-cpp](https://github.com/Quintus/pathie-cpp) | [BSD 2-Clause](https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/pathie-cpp/LICENSE) |
 | [zlib](https://zlib.net) | [zlib](https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/zlib/zlib.h) |
@@ -57,12 +64,11 @@ translator engine (`scripts/patches`); the font is cut down by `scripts/font.py`
 | [mio](https://github.com/mandreyel/mio) | [MIT](https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/mio/LICENSE) |
 | [phf](https://github.com/wahern/phf) | [MIT](https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/phf/LICENSE) |
 | [cnpy](https://github.com/rogersce/cnpy) | [MIT](https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/cnpy/LICENSE) |
-| [Faiss](https://github.com/facebookresearch/faiss) | [MIT](https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/faiss/LICENSE) |
 | [ThreadPool](https://github.com/progschj/ThreadPool) | [zlib](https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/threadpool.h) |
 | [umHalf (HalfPrecisionFloat)](https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/half_float/umHalf.h) | [BSD 3-Clause](https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/half_float/umHalf.h) |
-| [ONNX](https://github.com/onnx/onnx) | [MIT](https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/onnx/protobuf/onnx-ml.proto) |
 | [ExceptionWithCallStack (Microsoft)](https://github.com/microsoft/CNTK) | [MIT](https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/ExceptionWithCallStack.h) |
 | [any_type.h (in Marian)](https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/any_type.h) | [not stated in the file](https://github.com/mozilla/translations/blob/69c16b73f5e907466799d79e14b8df2241479c41/inference/marian-fork/src/3rd_party/any_type.h) |
+| [LLVM libc++ and compiler-rt (from the Android NDK)](https://libcxx.llvm.org) | [Apache 2.0 with LLVM exceptions](https://llvm.org/LICENSE.txt) |
 | [Shizuku-Next, after Shizuku (pairing and adb client, changed)](https://github.com/rushiranpise/Shizuku-Next) | [Apache 2.0](https://github.com/rushiranpise/Shizuku-Next/blob/master/LICENSE) |
 | [Conscrypt](https://github.com/google/conscrypt) | [Apache 2.0](https://github.com/google/conscrypt/blob/master/LICENSE) |
 | [BoringSSL, built by vvb2060](https://github.com/vvb2060/BoringSSL_Android) | [OpenSSL and ISC](https://boringssl.googlesource.com/boringssl/+/refs/heads/main/LICENSE) |
@@ -77,11 +83,3 @@ translator engine (`scripts/patches`); the font is cut down by `scripts/font.py`
 | [Error Prone annotations](https://github.com/google/error-prone) | [Apache 2.0](https://github.com/google/error-prone/blob/master/COPYING) |
 | [J2ObjC annotations](https://github.com/google/j2objc) | [Apache 2.0](https://github.com/google/j2objc/blob/master/LICENSE) |
 | [JSpecify](https://github.com/jspecify/jspecify) | [Apache 2.0](https://github.com/jspecify/jspecify/blob/main/LICENSE) |
-
-## On the owner's Mac only (`-PmacMode=true`), not in this app
-
-| What | Licence |
-| --- | --- |
-| [Whisper large-v3-turbo (ivrit.ai)](https://huggingface.co/ivrit-ai/whisper-large-v3-turbo) | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
-| [Silero v5_6_ru (Russian voice)](https://github.com/snakers4/silero-models) | [CC BY-NC 4.0 in its README, CC BY-NC-SA 4.0 in its LICENSE: non-commercial only](https://github.com/snakers4/silero-models/blob/master/LICENSE) |
-| [Silero VAD](https://github.com/snakers4/silero-vad) | [MIT](https://github.com/snakers4/silero-vad/blob/master/LICENSE) |
