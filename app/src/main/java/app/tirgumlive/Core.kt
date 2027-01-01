@@ -571,11 +571,26 @@ class Core(private val app: Application) : AppActions {
     @Volatile var wanted = false
         private set
 
+    /** The trial's session has heard a phone call: it ends with the call, or the microphone would go on with the room and record it. */
+    private var heardCall = false
+    private val callOver = Runnable {
+        if (!heardCall || CallWatch.inCall(inCall(audio.mode))) return@Runnable
+        heardCall = false
+        Trace.event("call_over", "watch_bound" to CallWatch.bound)
+        stopSession()
+    }
+
     /** What the floating button offers now: answer with the translation, start it, or nothing. */
     fun callsChanged() {
         // not the audio mode alone: it stays a call a moment after the end, and the button flashed «Перевести»
         val inCallNow = CallWatch.inCall(inCall(audio.mode))
         if (!CallWatch.ringing && !inCallNow) { wanted = false; giveMicBack() }
+        if (viaSpeaker) {
+            if (inCallNow) { main.removeCallbacks(callOver); heardCall = session != null }
+            // Telecom's word is the end; the audio mode alone may flicker when the route changes
+            else if (heardCall && CallWatch.bound) callOver.run()
+            else if (heardCall && !main.hasCallbacks(callOver)) main.postDelayed(callOver, CALL_OVER_MS)
+        }
         // the trial's first page has the call's buttons while Telecom lets the app follow the call
         val keys = viaSpeaker && CallWatch.live
         if (keys != state.callKeys) {
@@ -1268,6 +1283,8 @@ class Core(private val app: Application) : AppActions {
         private const val PHONE_MUTED = "phone_muted"
         /** The call log is asked this long after a call at the earliest, then a few times more. */
         private const val LOG_MS = 3_000L
+        /** How long the audio mode must be out of a call before the trial takes the call for ended, without Telecom's word. */
+        private const val CALL_OVER_MS = 1_500L
         /** A session is not paused before this: see [togglePause]. */
         const val PAUSE_AFTER_MS = 2_000L
         private const val NAME_AGAIN_MS = 5_000L

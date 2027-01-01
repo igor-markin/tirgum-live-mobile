@@ -64,6 +64,21 @@ class SpeakerCallTest {
         assertNull("nor offers the call's own sound", App.core.state.offer)
     }
 
+    /** After the call the microphone would hear the room: the session ends with the call, but not for a mode that flickers, nor without a call. */
+    @Test fun theSessionEndsWithTheCall() {
+        Parts.micCalls = true; SpeakerCallService.on = true
+        val main = shadowOf(android.os.Looper.getMainLooper())
+        main.idleFor(java.time.Duration.ofSeconds(10))   // another test's call has just ended ([CallWatch.inCall])
+        App.core.startMic(); App.core.callsChanged()
+        audio.mode = AudioManager.MODE_NORMAL; App.core.callsChanged()
+        audio.mode = AudioManager.MODE_IN_CALL; main.idleFor(java.time.Duration.ofSeconds(4))
+        assertEquals("the call goes on", "mic", App.core.sessionKind)
+        audio.mode = AudioManager.MODE_NORMAL; main.idleFor(java.time.Duration.ofSeconds(4))
+        assertNull("the call is over", App.core.sessionKind)
+        App.core.startMic(); main.idleFor(java.time.Duration.ofSeconds(10))
+        assertEquals("a talk nearby goes on", "mic", App.core.sessionKind)
+    }
+
     /** Without the service Android would give silence: the page says what to turn on instead. */
     @Test fun withoutTheServiceTheTrialSaysWhatToTurnOn() {
         Parts.micCalls = true
