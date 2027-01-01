@@ -523,8 +523,10 @@
     <string name="storage_talks_off">○ Talks are not saved</string>
     <string name="storage_sound_on">● sound is recorded</string>
     <string name="storage_sound_off">○ sound is not recorded</string>
+    <string name="storage_journal_on">✓ journal is kept</string>
+    <string name="storage_journal_off">○ journal is not kept</string>
     <string name="more_title">More</string>
-    <string name="more_hint">Voices, microphone, error journal. Usually fine as they are</string>
+    <string name="more_hint">Voices and microphone. Usually fine as they are</string>
     <string name="more_talk">Call and microphone</string>
     <string name="voice_pick_hint">Pick a voice to hear a sample</string>
     <string name="history_off">New talks are not saved</string>

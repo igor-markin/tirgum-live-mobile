@@ -523,8 +523,10 @@
     <string name="storage_talks_off">○ Разговоры не сохраняются</string>
     <string name="storage_sound_on">● звук записывается</string>
     <string name="storage_sound_off">○ звук не записывается</string>
+    <string name="storage_journal_on">✓ журнал ведётся</string>
+    <string name="storage_journal_off">○ журнал не ведётся</string>
     <string name="more_title">Дополнительно</string>
-    <string name="more_hint">Голоса, микрофон, журнал ошибок. Обычно менять не нужно</string>
+    <string name="more_hint">Голоса и микрофон. Обычно менять не нужно</string>
     <string name="more_talk">Звонок и микрофон</string>
     <string name="voice_pick_hint">Выбери голос и услышишь пример</string>
     <string name="history_off">Новые разговоры не сохраняются</string>

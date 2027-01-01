@@ -565,7 +565,7 @@ class ScreensTest {
         val state = ready().apply { phoneReady = true }
         shot("settings", state, "settings")
         for (t in listOf("История", "Звонки", "Экран, язык, озвучка", "Хранение и запись", "Сообщить о проблеме", "О приложении", "Дополнительно")) rule.onNodeWithText(t).assertExists()
-        rule.onNodeWithText("○ Разговоры не сохраняются · ○ звук не записывается").assertExists()
+        rule.onNodeWithText("○ Разговоры не сохраняются · ○ звук не записывается · ○ журнал не ведётся").assertExists()
         for (t in listOf("Журнал", "Проверить разрешения", "Пакеты перевода", "Для отладки")) rule.onNodeWithText(t).assertDoesNotExist()
         state.phoneReady = false; rule.waitForIdle()
         rule.onNodeWithText("Пакеты перевода").assertExists()
@@ -617,12 +617,12 @@ class ScreensTest {
             override fun setPref(name: String, value: String) { got += "$name=$value" }
             override fun hearVoice(gender: String) { got += "hear $gender" }
         }
-        val state = ready().apply { voiceVolume = "0.5"; overlayOn = false; journal = true }
+        val state = ready().apply { voiceVolume = "0.5"; overlayOn = false }
         shot("settings-more", state, "settings/more", with = acts)
         rule.onNodeWithContentDescription("Громкость озвучки: 50 %").assertExists()
         rule.onNodeWithContentDescription("Усиливать микрофон: выключено").assertExists()
         rule.onNodeWithContentDescription("Кружок поверх звонилки: выключено").assertExists()
-        rule.onNodeWithContentDescription("Вести журнал: включено").assertExists()
+        rule.onNodeWithText("Вести журнал").assertDoesNotExist()
         assertEquals("opening the page changes nothing", emptyList<String>(), got)
         // the sample is heard with the choice, but not over a talk
         rule.onNodeWithContentDescription("Голос для собеседницы 👩: Голос 1").performClick()
@@ -634,9 +634,6 @@ class ScreensTest {
         rule.onNodeWithText("Голос 2").performClick()
         rule.waitForIdle()
         assertEquals(listOf("voice_f=b", "hear f", "voice_m=b"), got)
-        // three in one row
-        val y = listOf("Сохранить", "Отправить", "Очистить").map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }
-        assertEquals(1, y.distinct().size)
     }
     /** Android may bring back a page of the version before the update. */
     @Test fun aPageOfAnEarlierVersion() {
@@ -660,12 +657,17 @@ class ScreensTest {
     }
     @Test fun aboutXl() = shot("about-xl", ready(), "about", dark = true, font = 2f)
 
-    /** Recording is asked about before it is on; what it takes is in words, a warning over 2 GB. */
+    /** All that the phone keeps is on one page: the text, the sound, the journal. Recording is asked about before it is on; what it takes is in words, a warning over 2 GB. */
     @Test fun storage() {
         var set = ""
         val with = object : AppActions by actions { override fun setPref(name: String, value: String) { set = "$name=$value" } }
-        val s = ready().apply { sounds[call.id] = 2_100_000_000L }
+        val s = ready().apply { sounds[call.id] = 2_100_000_000L; journal = true }
         shot("settings-storage", s, "settings/storage", with = with)
+        rule.onNodeWithText("Сохранять разговоры на телефоне").assertExists()
+        rule.onNodeWithContentDescription("Вести журнал: включено").assertExists()
+        // three in one row
+        val y = listOf("Сохранить", "Отправить", "Очистить").map { rule.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }
+        assertEquals(1, y.distinct().size)
         rule.onNodeWithText("Записи занимают 2,10 ГБ", substring = true).assertExists()
         rule.onNodeWithText("Записывать звук разговоров").performClick()
         rule.onNodeWithText("Предупреди собеседников", substring = true).assertExists()
@@ -707,7 +709,7 @@ class ScreensTest {
     @Test fun clearJournalAsksFirst() {
         val got = mutableListOf<String>()
         val acts = object : AppActions by actions { override fun clearLog() { got += "clear" } }
-        rule.setContent { Frame(false, 1f) { TirgumApp(ready(), acts, "settings/more") } }
+        rule.setContent { Frame(false, 1f) { TirgumApp(ready(), acts, "settings/storage") } }
         rule.onNodeWithText("Очистить").performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals(emptyList<String>(), got)

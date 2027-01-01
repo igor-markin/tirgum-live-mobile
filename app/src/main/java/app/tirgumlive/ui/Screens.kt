@@ -278,7 +278,7 @@ private fun BrokenTalks(n: Int, actions: AppActions) {
 private fun pageTitle(route: String) = when (route) {
     "calls" -> R.string.calls
     "translation" -> R.string.display_title
-    "storage" -> R.string.storage_title
+    "storage", "log" -> R.string.storage_title
     else -> R.string.more_title
 }
 
@@ -293,7 +293,8 @@ fun SettingsScreen(state: AppState, actions: AppActions, go: (String) -> Unit, b
             SectionRow(Icons.Phone, tr(R.string.calls), callsHint(state)) { go("settings/calls") }
             SectionRow(Icons.Translate, stringResource(R.string.display_title), stringResource(R.string.display_hint)) { go("settings/translation") }
             SectionRow(Icons.Lock, stringResource(R.string.storage_title), stringResource(if (state.keepTalks) R.string.storage_talks_on else R.string.storage_talks_off) +
-                " · " + stringResource(if (state.record) R.string.storage_sound_on else R.string.storage_sound_off)) { go("settings/storage") }
+                " · " + stringResource(if (state.record) R.string.storage_sound_on else R.string.storage_sound_off) +
+                " · " + stringResource(if (state.journal) R.string.storage_journal_on else R.string.storage_journal_off)) { go("settings/storage") }
             // a downloaded pack needs nothing from the user; the big model of «Точный» can still be deleted there
             if (!state.phoneReady || state.exactOffered || state.exactReady) SectionRow(Icons.Download, stringResource(R.string.packs_title),
                 stringResource(if (state.exactOffered && state.exactReady) R.string.packs_hint_full else if (state.phoneReady) R.string.packs_hint_standard else R.string.packs_hint_none)) { go("packs") }
@@ -316,7 +317,7 @@ private fun callsHint(state: AppState): String = tr(R.string.calls_title) + ": "
     CallAccessUi.OFF -> stringResource(R.string.calls_start_short)
 }
 
-/** One page of the settings. An unknown route (a page of an earlier version, kept by Android over an update) is «Дополнительно». */
+/** One page of the settings. «log» is the journal's page of an earlier version, which Android may bring back over an update; any other unknown route is «Дополнительно». */
 @Composable
 fun SettingsPage(state: AppState, actions: AppActions, route: String, go: (String) -> Unit, back: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -325,7 +326,7 @@ fun SettingsPage(state: AppState, actions: AppActions, route: String, go: (Strin
             when (route) {
                 "calls" -> CallsBlock(state, actions, go)
                 "translation" -> DisplayBlock(state, actions)
-                "storage" -> StorageBlock(state, actions)
+                "storage", "log" -> StorageBlock(state, actions)
                 else -> MoreBlock(state, actions)
             }
             Spacer(Modifier.height(24.dp))
@@ -388,7 +389,7 @@ private fun DisplayBlock(state: AppState, actions: AppActions) {
     }
 }
 
-/** What the phone keeps of the talks: the text, the sound, and how much room the sound takes. */
+/** What the phone keeps: the text of the talks, their sound and how much room it takes, and the journal of errors. */
 @Composable
 private fun StorageBlock(state: AppState, actions: AppActions) {
     val p = LocalPalette.current
@@ -399,6 +400,8 @@ private fun StorageBlock(state: AppState, actions: AppActions) {
         SwitchRow(tr(R.string.rec_switch), tr(if (state.record) R.string.rec_on else R.string.rec_off), state.record) { on -> if (on) asking = true else actions.setPref("record", "false") }
         if (bytes > app.tirgumlive.Recordings.MUCH) Notice(tr(R.string.rec_much, sizeText(bytes)), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         else if (bytes > 0) T(tr(R.string.rec_total, sizeText(bytes)), 14.sp, p.muted, line = 20.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        SectionTitle(tr(R.string.log))
+        LogBlock(state, actions)
     }
     if (asking) AlertDialog(onDismissRequest = { asking = false },
         title = { Text(tr(R.string.rec_ask)) },
@@ -407,7 +410,7 @@ private fun StorageBlock(state: AppState, actions: AppActions) {
         dismissButton = { TextButton({ asking = false }) { Text(tr(R.string.rec_not_now)) } })
 }
 
-/** «Дополнительно»: works by itself with the values it has; here for the few who want another one, and for the journal. */
+/** «Дополнительно»: works by itself with the values it has; here for the few who want another one. */
 @Composable
 private fun MoreBlock(state: AppState, actions: AppActions) {
     watch(state)
@@ -434,8 +437,6 @@ private fun MoreBlock(state: AppState, actions: AppActions) {
     SwitchRow(tr(R.string.mic_gain), tr(R.string.mic_gain_hint), actions.knob("mic_gain") == "true") {
         actions.setKnob("mic_gain", it.toString())
     }
-    SectionTitle(tr(R.string.log))
-    LogBlock(state, actions)
 }
 
 /**
