@@ -545,4 +545,20 @@
     <string name="display_title_mute">Screen and language</string>
     <string name="more_hint_mute">Microphone gain. Usually fine as it is</string>
     <string name="speaker_modes">Test every microphone in one call</string>
+
+    <!-- «Улучшить» on a saved talk -->
+    <string name="improve">🎯 Improve the translation</string>
+    <string name="improve_hint">The model of “Accurate” translates the talk again, here on the phone. About %1$d min, better while charging.</string>
+    <string name="improve_go_on">🎯 Go on: phrases left %1$d</string>
+    <string name="improve_going">Improving the translation: %1$d of %2$d</string>
+    <string name="improve_going_hint">About %1$d min left. You can turn the screen off.</string>
+    <string name="improve_stop">Stop</string>
+    <string name="improve_done">✓ Translation improved</string>
+    <string name="improve_need">To improve the translation you need the “Full” pack.</string>
+    <string name="improve_other">Another talk is being improved now.</string>
+    <string name="improve_later">You can improve the translation after the talk.</string>
+    <string name="improve_stopped">Stopped. The finished phrases are kept.</string>
+    <string name="improve_heat">Stopped: the phone got hot. Let it cool down and go on.</string>
+    <string name="improve_memory">Stopped: the phone is short of memory. Close other apps and go on.</string>
+    <string name="improve_failed">✕ The model failed. The finished phrases are kept, try again.</string>
 </resources>

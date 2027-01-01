@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.tirgumlive.CallText
 import app.tirgumlive.History
+import app.tirgumlive.Improve
 import app.tirgumlive.MacLink
 
 // ---------------------------------------------------------------- one card
@@ -523,6 +524,7 @@ fun CallScreen(state: AppState, actions: AppActions, id: String, back: () -> Uni
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bars)) {
             if (sound != null) SoundCard(sound, { actions.soundFile(id) }, { actions.saveSound(id) }, { actions.shareSound(id) })
             TranscriptPanel(s)
+            ImproveCard(state, actions, s)
             NoteLine(state, Modifier.padding(horizontal = 16.dp))
             s.speed?.takeIf { !it.isEmpty }?.let { sp ->
                 T(tr(R.string.speed_line, sp.line()),
@@ -553,6 +555,45 @@ fun CallScreen(state: AppState, actions: AppActions, id: String, back: () -> Uni
         text = { Text(tr(if (sound != null) R.string.delete_text_sound else R.string.delete_text)) },
         confirmButton = { TextButton({ confirm = false; actions.deleteCall(id); back() }) { Text(tr(R.string.delete)) } },
         dismissButton = { TextButton({ confirm = false }) { Text(tr(R.string.keep)) } })
+}
+
+/** «Улучшить»: the talk translated once more by the model of «Точный»; the time it takes, how far it is, why it stopped. */
+@Composable
+private fun ImproveCard(state: AppState, actions: AppActions, s: History.Session) {
+    val p = LocalPalette.current
+    if (!state.exactOffered || !state.exactRam) return
+    val all = Improve.lines(s).size
+    if (all == 0) return
+    val left = Improve.left(s).size
+    val now = state.improving
+    BoxCard(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        when {
+            now?.running == true && now.id == s.id -> {
+                T(tr(R.string.improve_going, now.done, now.total), 15.sp, p.text, FontWeight.Medium, line = 20.sp)
+                T(tr(R.string.improve_going_hint, Improve.minutes(now.total - now.done)), 14.sp, p.muted, line = 20.sp)
+                Btn(tr(R.string.improve_stop), Modifier.fillMaxWidth(), minHeight = 48.dp, size = 15.sp, container = p.secondaryBox, content = p.onSecondaryBox) { actions.stopImprove() }
+            }
+            left == 0 -> T(tr(R.string.improve_done), 15.sp, p.text, FontWeight.Medium, line = 20.sp)
+            !state.exactReady -> {
+                T(tr(R.string.improve_need), 14.sp, p.muted, line = 20.sp)
+                Btn(tr(R.string.packs_title), Modifier.fillMaxWidth(), minHeight = 48.dp, size = 15.sp, container = p.secondaryBox, content = p.onSecondaryBox) { state.route = "packs" }
+            }
+            now?.running == true -> T(tr(R.string.improve_other), 14.sp, p.muted, line = 20.sp)
+            state.session != null -> T(tr(R.string.improve_later), 14.sp, p.muted, line = 20.sp)
+            else -> {
+                now?.takeIf { it.id == s.id }?.stop?.let { why ->
+                    T(tr(when (why) {
+                        app.tirgumlive.ImproveStop.USER -> R.string.improve_stopped
+                        app.tirgumlive.ImproveStop.HEAT -> R.string.improve_heat
+                        app.tirgumlive.ImproveStop.MEMORY -> R.string.improve_memory
+                        else -> R.string.improve_failed
+                    }), 14.sp, p.text, line = 20.sp)
+                }
+                Btn(if (left < all) tr(R.string.improve_go_on, left) else tr(R.string.improve), Modifier.fillMaxWidth(), minHeight = 52.dp, size = 16.sp) { actions.improve(s.id) }
+                T(tr(R.string.improve_hint, Improve.minutes(left)), 14.sp, p.muted, line = 20.sp)
+            }
+        }
+    }
 }
 
 /** What the call's text is: its language, transcript and translation. */

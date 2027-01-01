@@ -545,4 +545,20 @@
     <string name="display_title_mute">Экран и язык</string>
     <string name="more_hint_mute">Усиление микрофона. Обычно менять не нужно</string>
     <string name="speaker_modes">Проверить все микрофоны за один звонок</string>
+
+    <!-- «Улучшить» on a saved talk -->
+    <string name="improve">🎯 Улучшить перевод</string>
+    <string name="improve_hint">Модель «Точного» переведёт разговор заново, здесь же на телефоне. Примерно %1$d мин, лучше на зарядке.</string>
+    <string name="improve_go_on">🎯 Продолжить: осталось фраз %1$d</string>
+    <string name="improve_going">Улучшаю перевод: %1$d из %2$d</string>
+    <string name="improve_going_hint">Осталось примерно %1$d мин. Экран можно погасить.</string>
+    <string name="improve_stop">Остановить</string>
+    <string name="improve_done">✓ Перевод улучшен</string>
+    <string name="improve_need">Чтобы улучшить перевод, нужен пакет «Полный».</string>
+    <string name="improve_other">Сейчас улучшается другой разговор.</string>
+    <string name="improve_later">Улучшить перевод можно после разговора.</string>
+    <string name="improve_stopped">Остановлено. Готовые фразы сохранились.</string>
+    <string name="improve_heat">Остановлено: телефон нагрелся. Дай ему остыть и продолжи.</string>
+    <string name="improve_memory">Остановлено: телефону не хватает памяти. Закрой лишние приложения и продолжи.</string>
+    <string name="improve_failed">✕ Модель не справилась. Готовые фразы сохранились, попробуй ещё раз.</string>
 </resources>
