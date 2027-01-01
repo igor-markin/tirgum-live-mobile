@@ -1,5 +1,9 @@
 package app.tirgumlive.ui
 
+import android.content.Intent
+import android.media.AudioManager
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -49,6 +53,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -64,8 +69,13 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.tirgumlive.BuildConfig
+import app.tirgumlive.Listen
 import app.tirgumlive.MacLink
+import app.tirgumlive.MicCheck
 import app.tirgumlive.R
+import app.tirgumlive.SpeakerCallService
+import app.tirgumlive.Trace
 import app.tirgumlive.live.Doubt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -86,6 +96,7 @@ fun CardsScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
         if (state.session?.kind == "call") Btn(stringResource(R.string.cards_call_open), Modifier.fillMaxWidth().padding(top = 8.dp),
             icon = Icons.Ears, minHeight = 52.dp) { go("live") }
         else if (state.callSoundLost) NoCallSound(Modifier.padding(top = 8.dp), go)
+        else if (BuildConfig.SPEAKER_CALL && state.session == null) SpeakerCallNotice(state, actions, go, Modifier.padding(top = 8.dp))
     }, bottom = {
         NoteBar(state, Modifier.padding(bottom = 8.dp))
         Buttons(state, actions, s, go)
@@ -101,6 +112,27 @@ fun CardsScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
 fun NoCallSound(modifier: Modifier = Modifier, go: (String) -> Unit) = Notice(stringResource(R.string.no_call_sound),
     modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
     Btn(stringResource(R.string.no_call_sound_fix), Modifier.fillMaxWidth(), minHeight = 48.dp) { go("pair") }
+}
+
+/** The speakerphone trial: is its accessibility service on, and the two pages of the phone's settings that turn it on; then which microphone listens, each press the next one. */
+@Composable
+fun SpeakerCallNotice(state: AppState, actions: AppActions, go: (String) -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    fun open(page: Intent) { runCatching { context.startActivity(page) }.onFailure { Trace.error("speaker_settings", it) } }
+    LaunchedEffect(Unit) { state.backMic = MicCheck.back(context.getSystemService(AudioManager::class.java)) != null }
+    if (SpeakerCallService.on) Notice(stringResource(R.string.speaker_ready), modifier, done = true) {
+        Btn(stringResource(R.string.speaker_modes), Modifier.fillMaxWidth(), minHeight = 48.dp) { go("modes") }
+        val choices = Listen.entries.filter { it != Listen.BACK || state.backMic }
+        Btn(stringResource(R.string.speaker_mic, "${state.listen.sign} ${state.listen.title}"), Modifier.fillMaxWidth(), minHeight = 48.dp) {
+            actions.setPref("listen", choices[(choices.indexOf(state.listen) + 1) % choices.size].key)
+        }
+    }
+    else Notice(stringResource(R.string.speaker_need), modifier) {
+        Btn(stringResource(R.string.speaker_open), Modifier.fillMaxWidth(), minHeight = 48.dp) { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        Btn(stringResource(R.string.speaker_app_info), Modifier.fillMaxWidth(), minHeight = 48.dp) {
+            open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+        }
+    }
 }
 
 /** «● Слушаю · на телефоне · без интернета»: a sign and words, read as one line. */
@@ -123,6 +155,8 @@ private fun StatusLine(state: AppState) {
     val rec = if (state.recording && s?.paused != true) " · " + stringResource(R.string.rec_now) else ""
     T("$now · $where$rec", 14.sp, p.text, FontWeight.Medium, line = 20.sp)
     if (broken && MacLink.detail.isNotBlank()) T(MacLink.detail, 13.sp, p.muted, line = 18.sp)
+    // which microphone Android really gave
+    if (BuildConfig.SPEAKER_CALL) MacLink.input?.let { T(it, 13.sp, p.muted, line = 18.sp) }
     val trouble = MacLink.trouble
     if (trouble != null) Notice(stringResource(trouble.text).removePrefix("⚠ "), Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite })
     else if (MacLink.far && s?.kind == "mic" && !s.paused) Notice(stringResource(R.string.mic_far), Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },

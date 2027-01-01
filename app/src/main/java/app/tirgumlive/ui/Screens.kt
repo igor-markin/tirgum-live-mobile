@@ -109,6 +109,7 @@ fun TirgumApp(state: AppState, actions: AppActions, start: String = "home") {
                 top == "mac" -> MacScreen(state, actions, ::go, ::back)
                 top == "lab" -> LabScreen(state, actions, ::go, ::back)
                 top == "mics" -> MicScreen(state, actions, ::back)
+                top == "modes" -> SpeakerModesScreen(state, actions, ::back)
                 top == "history" -> HistoryScreen(state, actions, ::go, ::back)
                 top.startsWith("call:") -> CallScreen(state, actions, top.removePrefix("call:"), ::back)
                 top == "settings" -> SettingsScreen(state, actions, ::go, ::back)

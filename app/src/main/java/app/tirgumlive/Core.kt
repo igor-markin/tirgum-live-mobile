@@ -567,7 +567,7 @@ class Core(private val app: Application) : AppActions {
         val inCallNow = CallWatch.inCall(inCall(audio.mode))
         if (!CallWatch.ringing && !inCallNow) { wanted = false; giveMicBack() }
         val offer = when {
-            session?.kind == "call" -> null
+            session?.kind == "call" || viaSpeaker -> null
             CallWatch.ringing && !wanted -> Offer.ANSWER
             inCallNow && !wanted -> Offer.START
             else -> null
@@ -652,12 +652,15 @@ class Core(private val app: Application) : AppActions {
         callsChanged()
     }
 
+    /** The speakerphone trial, without the call's own sound: a call is heard as a talk nearby, by the microphone. */
+    private val viaSpeaker get() = SpeakerCallService.on && calls.state() != CallAudio.State.READY
+
     override fun startMic() {
         if (!state.micAllowed) {
             state.note = tr(R.string.need_mic)
             return
         }
-        if (inCall(audio.mode)) {
+        if (inCall(audio.mode) && !viaSpeaker) {
             callStarted()
             return
         }

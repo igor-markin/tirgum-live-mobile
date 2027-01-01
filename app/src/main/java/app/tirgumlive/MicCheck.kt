@@ -233,7 +233,7 @@ object MicCheck {
     private class Got(val level: Level?, val seconds: Double, val chosen: Boolean, val who: String, val routed: String, val active: String)
 
     /** Fills [buf]; false when the record stopped. */
-    private fun fill(r: AudioRecord, buf: ShortArray): Boolean {
+    internal fun fill(r: AudioRecord, buf: ShortArray): Boolean {
         var n = 0
         while (n < buf.size) { val got = r.read(buf, n, buf.size - n); if (got <= 0) return false; n += got }
         return true
@@ -242,7 +242,7 @@ object MicCheck {
     private fun bytes(x: ShortArray) = ByteBuffer.allocate(x.size * 2).order(ByteOrder.LITTLE_ENDIAN).apply { asShortBuffer().put(x) }.array()
 
     /** A WAV being written: its header gets the length at the end. */
-    private class Wav(file: File, private val rate: Int = AudioInput.RATE, private val channels: Int = 1) : Closeable {
+    internal class Wav(file: File, private val rate: Int = AudioInput.RATE, private val channels: Int = 1) : Closeable {
         private val f = RandomAccessFile(file, "rw").apply { setLength(0); write(header(0, rate, channels)) }
         private var n = 0
         fun add(x: ShortArray) { f.write(bytes(x)); n += x.size * 2 }
@@ -261,7 +261,7 @@ object MicCheck {
     }
 
     @SuppressLint("MissingPermission")
-    private fun open(source: Int, channels: Int): AudioRecord? {
+    internal fun open(source: Int, channels: Int): AudioRecord? {
         val f = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
         if (channels == 1) f.setSampleRate(AudioInput.RATE).setChannelMask(AudioFormat.CHANNEL_IN_MONO)
         else f.setSampleRate(48000).setChannelIndexMask((1 shl channels) - 1)
