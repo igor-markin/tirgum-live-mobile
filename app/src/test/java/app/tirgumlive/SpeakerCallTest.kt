@@ -46,13 +46,15 @@ class SpeakerCallTest {
 
     @After fun end() {
         App.core.stopSession()
+        App.core.state.note = null
+        Parts.micCalls = BuildConfig.SPEAKER_CALL
         SpeakerCallService.on = false
         audio.mode = AudioManager.MODE_NORMAL
         ListenInput.replay = null
     }
 
     @Test fun listeningInACallIsTheMicrophone() {
-        SpeakerCallService.on = true
+        Parts.micCalls = true; SpeakerCallService.on = true
         App.core.startMic()
         assertEquals("mic", App.core.sessionKind)
         App.core.callAudio()
@@ -60,9 +62,30 @@ class SpeakerCallTest {
         assertNull("nor offers the call's own sound", App.core.state.offer)
     }
 
-    @Test fun withoutTheServiceItIsTheCallAsBefore() {
+    /** Without the service Android would give silence: the page says what to turn on instead. */
+    @Test fun withoutTheServiceTheTrialSaysWhatToTurnOn() {
+        Parts.micCalls = true
+        App.core.startMic()
+        assertNull(App.core.sessionKind)
+        assertEquals(tr(R.string.speaker_need), App.core.state.note)
+        audio.mode = AudioManager.MODE_NORMAL
+        App.core.startMic()
+        assertEquals("a talk nearby needs no service", "mic", App.core.sessionKind)
+    }
+
+    @Test fun inEveryOtherBuildItIsTheCallAsBefore() {
+        Parts.micCalls = false
         App.core.startMic()
         assertEquals("call", App.core.sessionKind)
+    }
+
+    /** What serves the call's own sound is not in the trial's package, and its rights are not asked for. */
+    @Test fun theTrialAsksForLess() {
+        val i = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_SERVICES or PackageManager.GET_RECEIVERS or PackageManager.GET_PROVIDERS or PackageManager.GET_PERMISSIONS)
+        val has = (i.services.orEmpty().map { it.name } + i.receivers.orEmpty().map { it.name } + i.providers.orEmpty().map { it.name }).toSet()
+        for (c in listOf("CallWatch", "adb.PairingService", "BootReceiver", "shell.ShellProvider")) assertEquals(c, !BuildConfig.SPEAKER_CALL, "app.tirgumlive.$c" in has)
+        for (p in listOf("WRITE_SECURE_SETTINGS", "READ_CALL_LOG", "SYSTEM_ALERT_WINDOW", "ANSWER_PHONE_CALLS"))
+            assertEquals(p, !BuildConfig.SPEAKER_CALL, "android.permission.$p" in i.requestedPermissions.orEmpty())
     }
 
     /** The choice of the microphone is for the trial alone. */

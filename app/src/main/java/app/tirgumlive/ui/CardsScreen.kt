@@ -73,6 +73,7 @@ import app.tirgumlive.BuildConfig
 import app.tirgumlive.Listen
 import app.tirgumlive.MacLink
 import app.tirgumlive.MicCheck
+import app.tirgumlive.Parts
 import app.tirgumlive.R
 import app.tirgumlive.SpeakerCallService
 import app.tirgumlive.Trace
@@ -96,7 +97,7 @@ fun CardsScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
         if (state.session?.kind == "call") Btn(stringResource(R.string.cards_call_open), Modifier.fillMaxWidth().padding(top = 8.dp),
             icon = Icons.Ears, minHeight = 52.dp) { go("live") }
         else if (state.callSoundLost) NoCallSound(Modifier.padding(top = 8.dp), go)
-        else if (BuildConfig.SPEAKER_CALL && state.session == null) SpeakerCallNotice(state, actions, go, Modifier.padding(top = 8.dp))
+        else if (Parts.micCalls && state.session == null) SpeakerCallNotice(state, actions, go, Modifier.padding(top = 8.dp))
     }, bottom = {
         NoteBar(state, Modifier.padding(bottom = 8.dp))
         Buttons(state, actions, s, go)
@@ -128,11 +129,16 @@ fun SpeakerCallNotice(state: AppState, actions: AppActions, go: (String) -> Unit
         }
     }
     else Notice(stringResource(R.string.speaker_need), modifier) {
-        Btn(stringResource(R.string.speaker_open), Modifier.fillMaxWidth(), minHeight = 48.dp) { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        Btn(stringResource(R.string.speaker_open), Modifier.fillMaxWidth(), minHeight = 48.dp) { openAccessibility(context) }
         Btn(stringResource(R.string.speaker_app_info), Modifier.fillMaxWidth(), minHeight = 48.dp) {
             open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
         }
     }
+}
+
+/** The phone's page where the trial's service is turned on. */
+fun openAccessibility(context: android.content.Context) {
+    runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }.onFailure { Trace.error("speaker_settings", it) }
 }
 
 /** «● Слушаю · на телефоне · без интернета»: a sign and words, read as one line. */
@@ -156,7 +162,7 @@ private fun StatusLine(state: AppState) {
     T("$now · $where$rec", 14.sp, p.text, FontWeight.Medium, line = 20.sp)
     if (broken && MacLink.detail.isNotBlank()) T(MacLink.detail, 13.sp, p.muted, line = 18.sp)
     // which microphone Android really gave
-    if (BuildConfig.SPEAKER_CALL) MacLink.input?.let { T(it, 13.sp, p.muted, line = 18.sp) }
+    if (Parts.micCalls) MacLink.input?.let { T(it, 13.sp, p.muted, line = 18.sp) }
     val trouble = MacLink.trouble
     if (trouble != null) Notice(stringResource(trouble.text).removePrefix("⚠ "), Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite })
     else if (MacLink.far && s?.kind == "mic" && !s.paused) Notice(stringResource(R.string.mic_far), Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },

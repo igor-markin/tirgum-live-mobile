@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.tirgumlive.History
+import app.tirgumlive.Parts
+import app.tirgumlive.SpeakerCallService
 
 /** One card of the live screen as the screen shows it: a snapshot, the engine's card keeps changing. */
 data class CardUi(
@@ -181,7 +183,7 @@ class AppState {
     /** Its title: the other side's name or number, or «Звонок». */
     var lastTitle by mutableStateOf("")
     val ready: Boolean
-        get() = micAllowed && callAccess == CallAccessUi.READY && overlayAllowed
+        get() = micAllowed && if (Parts.callSound) callAccess == CallAccessUi.READY && overlayAllowed else SpeakerCallService.on
 }
 
 /** What the screens can ask for; the app's [app.tirgumlive.Core] does it. Defaults do nothing (tests). */

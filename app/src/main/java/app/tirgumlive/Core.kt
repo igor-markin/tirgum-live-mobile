@@ -59,7 +59,7 @@ class Core(private val app: Application) : AppActions {
     private val nets = Nets(app)
     private val packs = PackDownload(models, nets::unmetered, nets::any, { models.folder.usableSpace }, { stopDownload })
     val calls = CallAudio(app)
-    private val ruVoice: RuVoice = RuVoice(app).also { v -> v.start { main.post { state.tick++; if (session?.kind == "call") v.warm(voiceNow()) } } }
+    private val ruVoice: RuVoice = RuVoice(app).also { v -> if (Parts.voice) v.start { main.post { state.tick++; if (session?.kind == "call") v.warm(voiceNow()) } } }
     /** The voice from the Mac, in a call too since 0.54.0. */
     private val macVoice = MacVoice(app)
     /**
@@ -144,6 +144,7 @@ class Core(private val app: Application) : AppActions {
     }
 
     private fun refreshPhone() {
+        if (!Parts.callSound) return
         state.wifiOn = PhoneSettings.wifi(app)
         state.developerHidden = PhoneSettings.developerHidden(app)
         // a paired phone, or one whose Wireless debugging answers, has them on
@@ -181,13 +182,14 @@ class Core(private val app: Application) : AppActions {
     }
 
     /** The app came to the front: the user may have switched Wireless debugging on, which Android 17 does not let the app see. */
-    fun tryCallSound() { if (calls.state() == CallAudio.State.OFF && state.pairing == Pairing.IDLE) calls.bind(force = true) }
+    fun tryCallSound() { if (Parts.callSound && calls.state() == CallAudio.State.OFF && state.pairing == Pairing.IDLE) calls.bind(force = true) }
 
     /**
      * «Звук звонка выключен — включить»: after a restart of the phone, where the app may not switch Wireless debugging on
      * by itself. Once; the user may swipe it away.
      */
     private fun tellCallSoundOff() {
+        if (!Parts.callSound) return
         soundLoss.look(calls.state(), ShellLink.needsUser(app))
         val off = soundLoss.lost
         state.callSoundLost = off
@@ -210,6 +212,7 @@ class Core(private val app: Application) : AppActions {
     private val OFF_ID = 7302
 
     private fun refreshCallAccess() {
+        if (!Parts.callSound) return
         val s = calls.state()
         state.callAccess = when (s) {
             CallAudio.State.READY -> CallAccessUi.READY
@@ -423,7 +426,8 @@ class Core(private val app: Application) : AppActions {
     }
 
     /** The Russian voice on or off, for this session. */
-    private fun speak(on: Boolean) {
+    private fun speak(wanted: Boolean) {
+        val on = wanted && Parts.voice
         state.speakRu = on
         if (on) ruVoice.warm(voiceNow(), again = true)
         levelCall()
@@ -653,7 +657,7 @@ class Core(private val app: Application) : AppActions {
     }
 
     /** The speakerphone trial, without the call's own sound: a call is heard as a talk nearby, by the microphone. */
-    private val viaSpeaker get() = SpeakerCallService.on && calls.state() != CallAudio.State.READY
+    private val viaSpeaker get() = Parts.micCalls
 
     override fun startMic() {
         if (!state.micAllowed) {
@@ -662,6 +666,11 @@ class Core(private val app: Application) : AppActions {
         }
         if (inCall(audio.mode) && !viaSpeaker) {
             callStarted()
+            return
+        }
+        // Android would give silence; the first page says what to turn on
+        if (inCall(audio.mode) && !SpeakerCallService.on) {
+            state.note = tr(R.string.speaker_need)
             return
         }
         if (session != null) return

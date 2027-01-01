@@ -25,6 +25,10 @@ import kotlin.math.sin
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "ru-rRU", application = App::class)
 class AfterCallTest {
+    /** Also in a run with -PspeakerCall: what the trial leaves out is looked at here. */
+    @org.junit.Before fun allParts() { Parts.micCalls = false }
+    @org.junit.After fun partsBack() { Parts.micCalls = BuildConfig.SPEAKER_CALL }
+
     private val app get() = ApplicationProvider.getApplicationContext<App>()
 
     @Before fun fresh() { Trace.clear() }
@@ -123,7 +127,7 @@ class AfterCallTest {
     /** Two builds of one version are told apart by their commit. */
     @Test fun theReportNamesTheBuild() {
         val v = App.core.report().version
-        assertTrue(v, Regex("\\d+\\.\\d+\\.\\d+ \\(\\d+(, [0-9a-f]{7,})?\\)").matches(v))
+        assertTrue(v, Regex("\\d+\\.\\d+\\.\\d+(-speaker\\.\\d+)? \\(\\d+(, [0-9a-f]{7,})?\\)").matches(v))
         assertTrue(BuildConfig.COMMIT in v)
     }
 

@@ -46,6 +46,10 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "ru-rRU-w412dp-h915dp-xxhdpi", application = android.app.Application::class)
 class ScreensTest {
+    /** Also in a run with -PspeakerCall: what the trial leaves out is looked at here. */
+    @org.junit.Before fun allParts() { app.tirgumlive.Parts.micCalls = false }
+    @org.junit.After fun partsBack() { app.tirgumlive.Parts.micCalls = app.tirgumlive.BuildConfig.SPEAKER_CALL }
+
 
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 

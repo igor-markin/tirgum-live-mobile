@@ -533,10 +533,15 @@
     <string name="history_off_hint">Turn on: Settings → Saving and recording</string>
     <string name="speaker_service">Calls by the microphone</string>
     <string name="speaker_service_about">Lets Tirgum use the microphone during a call and translate the other side, at the ear or on speakerphone. Tirgum does not read the screen and presses nothing.</string>
-    <string name="speaker_need">To translate a call by the microphone, turn on “Tirgum.speaker” in Accessibility. If the switch is grey: App info → ⋮ → Allow restricted settings.</string>
+    <string name="speaker_need">To translate a call by the microphone, turn on “Calls by the microphone” in Accessibility. If the switch is grey: App info → ⋮ → Allow restricted settings.</string>
     <string name="speaker_open">Open Accessibility</string>
     <string name="speaker_app_info">App info</string>
     <string name="speaker_ready">Ready: during a call press “Listen”. Hold the phone at the ear or turn the speaker on.</string>
+    <string name="speaker_about">During a call open Tirgum and press “Listen”. The other side is heard by the phone’s microphone, at the ear or on speakerphone.</string>
+    <string name="speaker_works">✓ Microphone in a call: works</string>
+    <string name="speaker_off">✕ Microphone in a call: off</string>
+    <string name="display_title_mute">Screen and language</string>
+    <string name="more_hint_mute">Microphone gain. Usually fine as it is</string>
     <string name="speaker_mic">Microphone: %1$s</string>
     <string name="speaker_modes">Test every microphone in one call</string>
 </resources>

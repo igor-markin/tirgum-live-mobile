@@ -32,7 +32,8 @@ object Diagnostics {
         }
         add { tr(R.string.diag_recording, on(state.record)) }
         add {
-            tr(R.string.diag_calls, tr(when (state.callAccess) {
+            if (Parts.micCalls) tr(if (SpeakerCallService.on) R.string.speaker_works else R.string.speaker_off)
+            else tr(R.string.diag_calls, tr(when (state.callAccess) {
                 CallAccessUi.READY -> R.string.calls_ready
                 CallAccessUi.STARTING -> R.string.calls_starting
                 CallAccessUi.NOT_PAIRED -> R.string.calls_pair_short
