@@ -84,6 +84,19 @@ class TrialScreensTest {
         rule.onNodeWithText(tr(R.string.speaker)).assertDoesNotExist()
     }
 
+    /** «Точный» is offered in the trial alone; without its model the switch leads to the packs. */
+    @Test fun theTrialOffersTheExactMode() {
+        SpeakerCallService.on = true
+        val got = mutableListOf<String>(); val s = state()
+        val activity = Robolectric.buildActivity(LanguageActivity::class.java).setup().get()
+        activity.setContent { TirgumApp(s, object : AppActions { override fun setPref(name: String, value: String) { got += "$name=$value" } }, "home") }
+        s.exactReady = true; s.exactRam = true; rule.waitForIdle()
+        rule.onNodeWithText("🎯", substring = true).performClick()
+        assertEquals(listOf("phone_mode=exact"), got)
+        Parts.micCalls = false
+        assertEquals(false, AppState().exactOffered)
+    }
+
     @Test fun callsLeadToTheService() {
         val activity: ComponentActivity = Robolectric.buildActivity(LanguageActivity::class.java).setup().get()
         activity.setContent { TirgumApp(state(), object : AppActions {}, "settings/calls") }

@@ -136,9 +136,9 @@ class AppState {
     var phoneMode by mutableStateOf("fast")
     /**
      * «Точный» is put away for now (22.12.2026): no switch, no «Полный» pack, every session is «Быстрый», whatever was chosen before.
-     * Its code stays; true brings it back (the tests and the bench do).
+     * Its code stays; true brings it back (the speakerphone trial, the tests and the bench do).
      */
-    var exactOffered by mutableStateOf(false)
+    var exactOffered by mutableStateOf(app.tirgumlive.Parts.exact)
     /** The model of «exact» is downloaded; the phone has the memory for it. */
     var exactReady by mutableStateOf(false)
     var exactRam by mutableStateOf(false)

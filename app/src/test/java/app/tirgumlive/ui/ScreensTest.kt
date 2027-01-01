@@ -232,6 +232,8 @@ class ScreensTest {
     /** The speakerphone trial during a call: the call's buttons above those of the page. */
     @Test fun cardsCallKeys() = shot("cards-keys", nearby().apply { callKeys = true }, "home", dark = true)
     @Test fun cardsCallKeysXl() = shot("cards-keys-xl", nearby().apply { callKeys = true; micOff = true }, "home", font = 2f)
+    /** The trial with «Точный» chosen: the switch above, the call's buttons below. */
+    @Test fun cardsCallKeysExact() = shot("cards-keys-exact", nearby().apply { callKeys = true; exactOffered = true; exactReady = true; exactRam = true; phoneMode = "exact" }, "home")
     @Test fun cardsEmpty() { shot("cards-empty", ready().apply { phoneReady = true }, "home"); rule.onNodeWithText("Нажми «Слушать»", substring = true).assertExists() }
     @Test fun cardsWithoutPack() {
         shot("cards-nopack", AppState(), "home")
