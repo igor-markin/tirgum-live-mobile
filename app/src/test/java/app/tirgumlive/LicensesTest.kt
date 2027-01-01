@@ -45,7 +45,12 @@ class LicensesTest {
             assertTrue(r.name, r.project.startsWith("https://") && r.text.startsWith("https://"))
         }
         assertEquals(rows.size, rows.map { it.name }.toSet().size)
-        assertTrue(rows.single { it.name.startsWith("Silero v5") }.licence.contains("CC BY-NC"))
+    }
+
+    /** «Точный» is not offered in the public build: its model is not among what the user downloads. */
+    @Test fun theListHasOnlyWhatThisBuildDownloads() {
+        assertTrue(Licenses.shown(rows, exact = true).any { it.name.startsWith("Gemma") })
+        assertEquals(listOf("Gemma 4 E4B (Google)"), (rows - Licenses.shown(rows, exact = false).toSet()).map { it.name })
     }
 
     @Test fun theNoticesAreTheSameList() {

@@ -13,7 +13,7 @@ class History(private val dir: File) {
     data class Line(val id: Int, val side: String, val at: Double, val he: String, val ru: String, val final: Boolean,
                     /** "he", or "ru" / "en": Russian or English speech; `orig` is what was heard then. */
                     val lang: String = "he", val orig: String = "",
-                    /** The second translation after the call (0.19.1, the «second» model, MiLMMT-4B): empty until it is done. */
+                    /** The second translation, after the talk ([Improve]; before 0.20 by another model): empty until it is done. */
                     val ru2: String = "",
                     /** «? не точно»: the recognizer was unsure of the whole phrase ([app.tirgumlive.live.Doubt.phrase]). */
                     val doubt: Boolean = false) {
@@ -168,6 +168,9 @@ class History(private val dir: File) {
     fun deleteBroken() {
         broken = broken.filterNot { File(dir, "$it.json").let { f -> f.delete() || !f.exists() } }
     }
+
+    /** The talk has a file: its text was kept. */
+    @Synchronized fun saved(id: String): Boolean = File(dir, "$id.json").isFile
 
     /** The file goes, the session stays in memory (its recording failed at the start, and nothing else is kept). */
     @Synchronized

@@ -138,6 +138,7 @@ class CallService : Service() {
             offer == app.tirgumlive.ui.Offer.ANSWER -> tr(R.string.n_answer)
             offer == app.tirgumlive.ui.Offer.START -> tr(R.string.n_no_translation)
             core.state.download?.running == true -> core.state.download!!.let { tr(R.string.pack_notification, (it.done * 100 / it.total).toInt()) }
+            core.state.improving?.running == true -> core.state.improving!!.let { tr(R.string.improve_going, it.done, it.total) }
             else -> tr(R.string.n_wait)
         }
         fun action(what: String) = PendingIntent.getService(this, what.hashCode(), Intent(this, CallService::class.java).setAction(what),
@@ -183,8 +184,8 @@ class CallService : Service() {
 
         private var up: CallService? = null
 
-        /** A session or a download runs, or the call sound was set up and not stopped by the user, so calls are waited for. */
-        private fun needed(context: Context) = App.core.state.let { it.session != null || it.download?.running == true } ||
+        /** A session, a download or «Улучшить» runs, or the call sound was set up and not stopped by the user, so calls are waited for. */
+        private fun needed(context: Context) = App.core.state.let { it.session != null || it.download?.running == true || it.improving?.running == true } ||
             app.tirgumlive.adb.Adb.isPaired(context) && !app.tirgumlive.shell.ShellLink.stopped(context)
 
         /** Runs the service while something needs it; without that the app has no notification and no process of its own. */

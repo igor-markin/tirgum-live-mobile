@@ -399,10 +399,17 @@
     <string name="about_author">Игорь Маркин — Senior AI Engineer из Кармиэля. Сделал Тиргум, чтобы понимать иврит в звонках и на встречах. Всё работает на телефоне, код открытый.</string>
     <string name="about_hiring">Ищу работу AI Engineer — пишите</string>
     <string name="about_code">Код приложения</string>
+    <string name="about_how">Как устроено</string>
+    <string name="about_how_hear">Слышит иврит: модель zipformer2 от ivrit.ai на движке sherpa‑onnx. Где есть речь, находит Silero VAD.</string>
+    <string name="about_how_translate">Переводит: Bergamot, переводчик из Firefox, с иврита на английский и дальше на русский.</string>
+    <string name="about_how_exact">«Точный» и «Улучшить»: Gemma 4 E4B от Google на движке LiteRT‑LM.</string>
+    <string name="about_how_call">Звук звонка: служебный процесс, который запускает «Отладка по Wi‑Fi», на коде Shizuku.</string>
+    <string name="about_how_mic">Звонок: микрофон телефона. Слушать во время звонка разрешает служба специальных возможностей.</string>
+    <string name="about_how_record">Запись разговоров: кодек Opus из самого Android.</string>
+    <string name="about_how_app">Приложение: Kotlin и Jetpack Compose.</string>
     <string name="about_in_app">Модели и данные в приложении</string>
     <string name="about_downloaded">Модели, которые ты скачиваешь</string>
     <string name="about_libraries">Библиотеки</string>
-    <string name="about_mac">Только на Маке автора, в это приложение не входит</string>
     <string name="about_licence">Лицензия: %1$s ↗</string>
     <string name="about_no_app">Нечем открыть ссылку. Адрес: %1$s</string>
     <string name="language">Язык приложения</string>
@@ -545,4 +552,20 @@
     <string name="display_title_mute">Экран и язык</string>
     <string name="more_hint_mute">Усиление микрофона. Обычно менять не нужно</string>
     <string name="speaker_modes">Проверить все микрофоны за один звонок</string>
+
+    <!-- «Улучшить» on a saved talk -->
+    <string name="improve">🎯 Улучшить перевод</string>
+    <string name="improve_hint">Модель «Точного» переведёт разговор заново, здесь же на телефоне. Примерно %1$d мин, лучше на зарядке.</string>
+    <string name="improve_go_on">🎯 Продолжить: осталось фраз %1$d</string>
+    <string name="improve_going">Улучшаю перевод: %1$d из %2$d</string>
+    <string name="improve_going_hint">Осталось примерно %1$d мин. Экран можно погасить.</string>
+    <string name="improve_stop">Остановить</string>
+    <string name="improve_done">✓ Перевод улучшен</string>
+    <string name="improve_need">Чтобы улучшить перевод, нужен пакет «Полный».</string>
+    <string name="improve_other">Сейчас улучшается другой разговор.</string>
+    <string name="improve_later">Улучшить перевод можно после разговора.</string>
+    <string name="improve_stopped">Остановлено. Готовые фразы сохранились.</string>
+    <string name="improve_heat">Остановлено: телефон нагрелся. Дай ему остыть и продолжи.</string>
+    <string name="improve_memory">Остановлено: телефону не хватает памяти. Закрой лишние приложения и продолжи.</string>
+    <string name="improve_failed">✕ Модель не справилась. Готовые фразы сохранились, попробуй ещё раз.</string>
 </resources>

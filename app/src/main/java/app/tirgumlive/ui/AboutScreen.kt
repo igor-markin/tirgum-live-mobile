@@ -48,7 +48,7 @@ fun AboutScreen(state: AppState, back: () -> Unit) {
     val p = LocalPalette.current
     val context = LocalContext.current
     val uris = LocalUriHandler.current
-    val all = remember { Licenses.load(context) }
+    val all = remember(state.exactOffered) { Licenses.shown(Licenses.load(context), state.exactOffered) }
     var failed by remember { mutableStateOf<String?>(null) }
     // no browser or no mail app: the address itself is shown, to copy by hand
     fun open(address: String) { failed = if (runCatching { uris.openUri(address) }.isSuccess) null else address.removePrefix("mailto:") }
@@ -69,6 +69,14 @@ fun AboutScreen(state: AppState, back: () -> Unit) {
                 }
                 Link(stringResource(R.string.about_code), REPOSITORY.removePrefix("https://")) { open(REPOSITORY) }
             }
+            item {
+                SectionTitle(stringResource(R.string.about_how))
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (line in listOfNotNull(R.string.about_how_hear, R.string.about_how_translate, R.string.about_how_exact.takeIf { state.exactOffered },
+                        R.string.about_how_call.takeIf { app.tirgumlive.Parts.callSound } ?: R.string.about_how_mic, R.string.about_how_record, R.string.about_how_app))
+                        T(stringResource(line), 15.sp, p.text, line = 21.sp)
+                }
+            }
             for (section in Licenses.SECTIONS) {
                 item { SectionTitle(stringResource(sectionName(section))) }
                 items(all.filter { it.section == section }) { LicenseRow(it, ::open) }
@@ -80,7 +88,6 @@ fun AboutScreen(state: AppState, back: () -> Unit) {
 private fun sectionName(section: String) = when (section) {
     "app" -> R.string.about_in_app
     "download" -> R.string.about_downloaded
-    "mac" -> R.string.about_mac
     else -> R.string.about_libraries
 }
 

@@ -14,6 +14,11 @@ of which only a build with `-PspeakerCall` offers Accurate; elsewhere it has no 
 - 🎯 Accurate: the same drafts, then Gemma 4 E4B (LiteRT-LM, on the CPU) writes the final text of each phrase a few seconds
   later. It needs a phone with 12 GB of memory. A phrase it is late with, or answers badly, keeps Bergamot's text.
 
+Where Accurate is offered, a saved talk has «Улучшить перевод» (`Improve.kt`): the same model translates its Hebrew once more, phrase
+by phrase, with no time limit. The first translation stays in the talk's file (`ru`), the new one goes beside it (`ru2`) and is what the
+screen, the text and the subtitles show. It works with the screen off, stops for a session, heat or lack of memory, and goes on
+from where it stopped.
+
 The models come as two packs (`Packs.kt`): Standard (Bergamot, 69 MB) and Full (Bergamot and Gemma, 3.56 GB). A download
 uses an unmetered network only, unless the user allows mobile data, checks the free space first, goes on from its place
 after a break, and checks each file's SHA-256.

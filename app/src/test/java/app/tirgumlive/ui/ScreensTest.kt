@@ -568,6 +568,11 @@ class ScreensTest {
         rule.onNodeWithText("Перевод: нет").assertExists()
         rule.onNodeWithText("Привет, это я, звоню насчёт субботы.").assertExists()
     }
+    private fun improvable(now: ImproveUi? = null) = ready().apply { exactOffered = true; exactReady = true; exactRam = true; improving = now }
+    @Test fun improveOffered() = shot("improve", improvable(), "call:${call.id}")
+    @Test fun improveRunning() = shot("improve-going", improvable(ImproveUi(call.id, 3, 12)), "call:${call.id}", dark = true)
+    @Test fun improveHot() = shot("improve-hot", improvable(ImproveUi(call.id, 3, 12, app.tirgumlive.ImproveStop.HEAT)), "call:${call.id}", font = 1.3f)
+
     @Test fun callDetailDark() = shot("call-dark", ready(), "call:${call.id}", dark = true)
     /** The first page is seven rows; a pack that is here asks for nothing and has no row. */
     @Test fun settings() {

@@ -21,6 +21,7 @@ import app.tirgumlive.ui.DownloadUi
 import app.tirgumlive.ui.MenuItemUi
 import app.tirgumlive.ui.Offer
 import app.tirgumlive.ui.SessionUi
+import app.tirgumlive.ui.ImproveUi
 import app.tirgumlive.ui.dropExact
 import app.tirgumlive.ui.exactOn
 import app.tirgumlive.ui.pressFromOverlay
@@ -349,9 +350,109 @@ class Core(private val app: Application) : AppActions {
         wantExact(MacLink.exact && MacLink.phoneSession)
     }
 
-    /** 3.5 GB of memory, only while a session in «Точный» runs. */
-    private fun wantExact(on: Boolean) = exactLoader.execute {
-        if (!GemmaMt.want(app, on)) main.post { dropExact(ExactOff.NotLoaded(GemmaMt.error)) }
+    /** 3.5 GB of memory, only while a session in «Точный» or «Улучшить» runs. */
+    private fun wantExact(on: Boolean) {
+        val improving = improver != null
+        exactLoader.execute {
+            if (!on && improving) return@execute               // «Улучшить» holds the model and frees it itself
+            if (!GemmaMt.want(app, on)) main.post { dropExact(ExactOff.NotLoaded(GemmaMt.error)) }
+        }
+    }
+
+    // ---------- «Улучшить» ----------
+
+    /** One pass over a saved talk; [why] is set from any thread and ends it. */
+    private class Improver(val id: String) { @Volatile var why: ImproveStop? = null }
+    @Volatile private var improver: Improver? = null
+    internal var improveModel: ImproveModel = object : ImproveModel {
+        override fun load() = exactLoader.submit<Boolean> { improver != null && GemmaMt.want(app, true) && GemmaMt.loaded }.get()
+        override fun translate(prompt: String, maxTokens: Int) = GemmaMt.translate(prompt, maxTokens)
+        override fun cancel() = GemmaMt.cancel()
+    }
+
+    override fun improve(id: String) {
+        val s = history.get(id) ?: return
+        if (session != null || improver != null || !state.exactReady || !state.exactRam) return
+        val all = Improve.lines(s).size
+        val left = Improve.left(s)
+        if (left.isEmpty()) return
+        val me = Improver(id).also { improver = it }
+        val polish = Improve.polish(s)
+        val watch = ExactWatch()
+        var checked = 0L
+        s.second = Improve.MODEL
+        state.improving = ImproveUi(id, all - left.size, all)
+        Trace.event("improve", "id" to id, "phrases" to left.size, "of" to all)
+        changed()
+        CallService.update(app)
+        thread(name = "improve") {
+            val lock = app.getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "tirgum:improve")
+            lock.acquire(6 * 3_600_000L)
+            val from = SystemClock.elapsedRealtime()
+            /** The user's stop, and every ten seconds the phone's memory and heat. */
+            fun stop(): ImproveStop? {
+                me.why?.let { return it }
+                val now = SystemClock.elapsedRealtime()
+                if (now - checked < ExactWatch.CHECK_MS) return null
+                checked = now
+                val mem = android.app.ActivityManager.MemoryInfo().also { app.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it) }
+                return when (watch.health(mem.lowMemory, app.getSystemService(android.os.PowerManager::class.java).currentThermalStatus)) {
+                    is ExactOff.Heat -> ImproveStop.HEAT
+                    ExactOff.Memory -> ImproveStop.MEMORY
+                    else -> null
+                }
+            }
+            var done = all - left.size
+            val r = runCatching {
+                Improve.run(left, improveModel, polish, ::stop) { line, ru ->
+                    val n = ++done
+                    main.post {
+                        val i = s.lines.indexOfFirst { it.id == line.id && it.side == line.side && it.he == line.he }
+                        if (i >= 0) s.lines[i] = s.lines[i].copy(ru2 = ru)
+                        if (improver === me) state.improving = ImproveUi(id, n, all)
+                        state.historyVersion++
+                        if (n % IMPROVE_SAVE == 0) keepText(s)
+                        changed()
+                    }
+                }
+            }.onFailure { Trace.error("improve", it) }.getOrDefault(ImproveStop.FAILED)
+            runCatching { lock.release() }
+            val seconds = (SystemClock.elapsedRealtime() - from) / 1000.0
+            Trace.event("improve", "id" to id, "seconds" to seconds, "done" to done, "of" to all, "stop" to r?.name)
+            main.post {
+                s.secondSeconds += seconds
+                s.secondDone = Improve.left(s).isEmpty()
+                keepText(s)
+                if (improver === me) {
+                    improver = null
+                    state.improving = r?.let { ImproveUi(id, all - Improve.left(s).size, all, it) }
+                    exactMode()
+                }
+                state.historyVersion++
+                changed()
+                CallService.update(app)
+            }
+        }
+    }
+
+    override fun stopImprove() = endImprove(ImproveStop.USER)
+
+    /** A session, or the user, takes the phone: what is done stays, the rest waits for «Продолжить». */
+    private fun endImprove(why: ImproveStop) {
+        val me = improver ?: return
+        me.why = why
+        improver = null
+        state.improving = state.improving?.copy(stop = why)
+        improveModel.cancel()
+        exactMode()
+        changed()
+        CallService.update(app)
+    }
+
+    /** The talk's text again, where it has a file: a talk that is not kept stays in memory alone. */
+    private fun keepText(s: History.Session) {
+        val json = s.toJson().toString()
+        disk.execute { if (history.saved(s.id)) runCatching { history.save(s, json) }.onFailure { Trace.error("history_save", it) } }
     }
 
     /** The phone does not keep up with «Точный»: the session goes on in «Быстрый», its memory is freed, a card says so. */
@@ -418,7 +519,7 @@ class Core(private val app: Application) : AppActions {
     override fun stopDownload() { stopDownload = true }
 
     override fun deleteExact() {
-        if (session != null || state.download?.running == true) return
+        if (session != null || improver != null || state.download?.running == true) return
         val freed = models.delete(LangPacks.EXACT)
         Trace.event("pack_delete", "bytes" to freed)
         setPref("phone_mode", "fast")
@@ -708,6 +809,7 @@ class Core(private val app: Application) : AppActions {
 
     private fun begin(kind: String) {
         val id = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        endImprove(ImproveStop.USER)
         val s = History.Session(id, kind, System.currentTimeMillis())
         if (kind == "call") s.otherGender = MacLink.otherGender
         session = s
@@ -1144,6 +1246,8 @@ class Core(private val app: Application) : AppActions {
 
     override fun deleteCall(id: String) {
         val s = history.get(id) ?: return
+        if (improver?.id == id) endImprove(ImproveStop.USER)
+        if (state.improving?.id == id) state.improving = null
         recordings.delete(id)
         dropMailed(id)
         refreshSounds()
@@ -1293,6 +1397,8 @@ class Core(private val app: Application) : AppActions {
         const val IDLE_MS = 5 * 60_000L
         /** Phones sold as 12 GB and more. */
         const val ROOMY = 10_000_000_000L
+        /** The text of a talk being improved is written every so many phrases. */
+        const val IMPROVE_SAVE = 10
         /** How long the history waits for the last phrase of a session that has ended (over [PhoneEngine.FINISH_MS]). */
         const val REST_MS = 4000L
         fun clock(seconds: Double): String {

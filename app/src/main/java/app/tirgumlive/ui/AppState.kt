@@ -56,6 +56,11 @@ data class DownloadUi(val pack: app.tirgumlive.Pack, val done: Long, val total: 
     val running: Boolean get() = problem == null
 }
 
+/** «Улучшить»: the talk, its phrases done and all of them, or why it stopped. */
+data class ImproveUi(val id: String, val done: Int, val total: Int, val stop: app.tirgumlive.ImproveStop? = null) {
+    val running: Boolean get() = stop == null
+}
+
 /** Call audio through the app's own shell process: not paired with Wireless debugging, not running, starting, ready. */
 enum class CallAccessUi { NOT_PAIRED, OFF, STARTING, READY }
 
@@ -148,6 +153,8 @@ class AppState {
     var phoneReady by mutableStateOf(false)
     /** The download that runs or stopped; null: none since the app began. */
     var download by mutableStateOf<DownloadUi?>(null)
+    /** The talk being improved, or the one where it stopped; null: none since the app began, or done. */
+    var improving by mutableStateOf<ImproveUi?>(null)
     /** Bytes each pack still needs, and the free ones. */
     var standardLeft by mutableStateOf(app.tirgumlive.Pack.STANDARD.size)
     var fullLeft by mutableStateOf(app.tirgumlive.Pack.FULL.size)
@@ -250,6 +257,9 @@ interface AppActions {
     /** The call as a file to share: "txt" or "srt". */
     fun exportCall(id: String, format: String) {}
     fun deleteCall(id: String) {}
+    /** «Улучшить»: the saved talk translated once more by the model of «Точный»; again, it goes on where it stopped. */
+    fun improve(id: String) {}
+    fun stopImprove() {}
     /** The files of [AppState.brokenTalks] go (asked first on the screen). */
     fun deleteBroken() {}
     fun setupDone() {}
