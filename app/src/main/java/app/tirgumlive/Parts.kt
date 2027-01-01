@@ -3,6 +3,7 @@ package app.tirgumlive
 /**
  * What the app is made of. The speakerphone trial (-PspeakerCall) hears a call by the microphone alone: nothing of Wireless debugging and
  * of what needs it (the guide, the button over the dialer, the names from the call log), and no reading aloud. Every other build has it all.
+ * The call's buttons stay ([CallWatch]).
  */
 object Parts {
     /** The tests change it, so that one run looks at both. */

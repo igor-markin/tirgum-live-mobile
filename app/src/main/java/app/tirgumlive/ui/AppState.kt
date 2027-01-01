@@ -176,6 +176,8 @@ class AppState {
     var version by mutableStateOf("")
     /** My microphone is off in the call (0.24.5): the call's mute. */
     var micOff by mutableStateOf(false)
+    /** The speakerphone trial during a phone call that Telecom lets it follow: the first page has the call's buttons ([CallControls]). */
+    var callKeys by mutableStateOf(false)
     /** The call is heard on the loudspeaker. */
     var speakerOn by mutableStateOf(false)
     /** The call that just ended, for «💾 Сохранить» and «📤 Отправить» on the live screen. */

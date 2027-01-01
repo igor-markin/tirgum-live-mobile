@@ -12,7 +12,9 @@ import androidx.test.core.app.ApplicationProvider
 import app.tirgumlive.ui.TirgumApp
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -83,9 +85,26 @@ class SpeakerCallTest {
     @Test fun theTrialAsksForLess() {
         val i = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_SERVICES or PackageManager.GET_RECEIVERS or PackageManager.GET_PROVIDERS or PackageManager.GET_PERMISSIONS)
         val has = (i.services.orEmpty().map { it.name } + i.receivers.orEmpty().map { it.name } + i.providers.orEmpty().map { it.name }).toSet()
-        for (c in listOf("CallWatch", "adb.PairingService", "BootReceiver", "shell.ShellProvider")) assertEquals(c, !BuildConfig.SPEAKER_CALL, "app.tirgumlive.$c" in has)
+        for (c in listOf("adb.PairingService", "BootReceiver", "shell.ShellProvider")) assertEquals(c, !BuildConfig.SPEAKER_CALL, "app.tirgumlive.$c" in has)
         for (p in listOf("WRITE_SECURE_SETTINGS", "READ_CALL_LOG", "SYSTEM_ALERT_WINDOW", "ANSWER_PHONE_CALLS"))
             assertEquals(p, !BuildConfig.SPEAKER_CALL, "android.permission.$p" in i.requestedPermissions.orEmpty())
+        // the call's buttons: every build follows a call once it has the right
+        assertTrue("app.tirgumlive.CallWatch" in has)
+        assertTrue("android.permission.MANAGE_ONGOING_CALLS" in i.requestedPermissions.orEmpty())
+    }
+
+    /** Without Telecom's word no button pretends: the microphone's goes back, a key says that it was not sent, listening or not. */
+    @Test fun aButtonThatDidNothingSaysSo() {
+        Parts.micCalls = true
+        App.core.micToggle(); settle { !App.core.state.micOff }
+        assertFalse(App.core.state.micOff)
+        App.core.press('5', fromApp = true, typed = true); settle { App.core.state.note != null }
+        assertEquals(tr(R.string.press_failed, "5"), App.core.state.note)
+    }
+
+    private fun settle(done: () -> Boolean) {
+        val end = System.currentTimeMillis() + 5_000
+        while (!done() && System.currentTimeMillis() < end) { Thread.sleep(20); shadowOf(android.os.Looper.getMainLooper()).idle() }
     }
 
     /** The choice of the microphone is for the trial alone. */

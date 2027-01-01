@@ -229,6 +229,9 @@ class ScreensTest {
     }
     @Test fun cardsDark() = shot("cards-dark", nearby(), "home", dark = true)
     @Test fun cardsXl() = shot("cards-xl", nearby(), "home", font = 2f)
+    /** The speakerphone trial during a call: the call's buttons above those of the page. */
+    @Test fun cardsCallKeys() = shot("cards-keys", nearby().apply { callKeys = true }, "home", dark = true)
+    @Test fun cardsCallKeysXl() = shot("cards-keys-xl", nearby().apply { callKeys = true; micOff = true }, "home", font = 2f)
     @Test fun cardsEmpty() { shot("cards-empty", ready().apply { phoneReady = true }, "home"); rule.onNodeWithText("Нажми «Слушать»", substring = true).assertExists() }
     @Test fun cardsWithoutPack() {
         shot("cards-nopack", AppState(), "home")

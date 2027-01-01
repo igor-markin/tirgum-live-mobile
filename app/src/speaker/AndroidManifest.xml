@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Only the speakerphone trial (-PspeakerCall) has this: the microphone during a call is given to accessibility services alone.
-     What serves the call's own sound by Wireless debugging is taken out (see Parts.kt). -->
+     What serves the call's own sound by Wireless debugging is taken out (see Parts.kt).
+     CallWatch stays, for the call's buttons on the first page. Android has no switch for its right, so a computer gives it once:
+     adb shell appops set <package> MANAGE_ONGOING_CALLS allow. Without it there are no buttons, and the rest works. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:node="remove" />
-    <uses-permission android:name="android.permission.MANAGE_ONGOING_CALLS" tools:node="remove" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" tools:node="remove" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" tools:node="remove" />
@@ -22,7 +23,6 @@
             </intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/speaker_call_service" />
         </service>
-        <service android:name="app.tirgumlive.CallWatch" tools:node="remove" />
         <service android:name="app.tirgumlive.adb.PairingService" tools:node="remove" />
         <receiver android:name="app.tirgumlive.BootReceiver" tools:node="remove" />
         <provider android:name="app.tirgumlive.shell.ShellProvider" android:authorities="${applicationId}.shell" tools:node="remove" />

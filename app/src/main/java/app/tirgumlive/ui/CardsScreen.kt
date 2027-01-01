@@ -98,8 +98,13 @@ fun CardsScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
             icon = Icons.Ears, minHeight = 52.dp) { go("live") }
         else if (state.callSoundLost) NoCallSound(Modifier.padding(top = 8.dp), go)
         else if (Parts.micCalls && state.session == null && !SpeakerCallService.on) SpeakerCallNotice(go, Modifier.padding(top = 8.dp))
+        // the trial hears the other side by the same microphone
+        else if (state.callKeys && state.micOff && s != null) Notice(stringResource(R.string.speaker_muted),
+            Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
     }, bottom = {
-        NoteBar(state, Modifier.padding(bottom = 8.dp))
+        // the call's buttons say the note themselves
+        if (state.callKeys) Box(Modifier.padding(bottom = 8.dp)) { CallControls(state, actions) }
+        else NoteBar(state, Modifier.padding(bottom = 8.dp))
         Buttons(state, actions, s, go)
     }) { bars ->
         // a call's phrases are on the call's own screen

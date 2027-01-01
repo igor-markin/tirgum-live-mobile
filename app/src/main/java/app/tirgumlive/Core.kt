@@ -518,6 +518,12 @@ class Core(private val app: Application) : AppActions {
         micLine.execute {
             // the call's own mute, as the dialer's button; without Telecom, the phone's microphone mute
             val telecom = runCatching { CallWatch.setMuted(off) }.getOrDefault(false)
+            if (!telecom && !Parts.callSound) {
+                // the trial has no other way: the button goes back to what the call has
+                main.post { state.micOff = CallWatch.muted; changed() }
+                Trace.event("mic_toggle", "off" to off, "how" to "no telecom")
+                return@execute
+            }
             // the phone's own mute is no call's: it would outlive this one ([giveMicBack])
             if (!telecom && off) prefs.edit().putBoolean(PHONE_MUTED, true).commit()
             val how = if (telecom) "telecom" else calls.micMute(off)
@@ -570,6 +576,14 @@ class Core(private val app: Application) : AppActions {
         // not the audio mode alone: it stays a call a moment after the end, and the button flashed «Перевести»
         val inCallNow = CallWatch.inCall(inCall(audio.mode))
         if (!CallWatch.ringing && !inCallNow) { wanted = false; giveMicBack() }
+        // the trial's first page has the call's buttons while Telecom lets the app follow the call
+        val keys = viaSpeaker && CallWatch.live
+        if (keys != state.callKeys) {
+            if (keys) { state.micOff = CallWatch.muted; state.speakerOn = CallWatch.speaker }
+            state.callKeys = keys
+            Trace.event("call_keys", "on" to keys)
+            changed()
+        }
         val offer = when {
             session?.kind == "call" || viaSpeaker -> null
             CallWatch.ringing && !wanted -> Offer.ANSWER
@@ -1033,14 +1047,16 @@ class Core(private val app: Application) : AppActions {
     }
 
     override fun press(digit: Char, fromApp: Boolean, typed: Boolean) {
-        val s = session ?: return
+        val s = session
+        // the trial's keypad is there during the whole call, listening or not
+        if (s == null && !viaSpeaker) return
         val item = state.menu.firstOrNull { it.digit == digit }
         val at = (SystemClock.elapsedRealtime() - startedAt) / 1000.0
         tones.press(Key(digit, fromApp, typed)) { ok ->
             if (ok) MacLink.pressed()
             main.post {
                 if (session !== s) return@post
-                if (ok) s.presses += if (typed || item == null) History.Press(History.Press.HIDDEN, "", at) else History.Press(digit, item.label, at)
+                if (ok && s != null) s.presses += if (typed || item == null) History.Press(History.Press.HIDDEN, "", at) else History.Press(digit, item.label, at)
                 state.note = if (ok) null else tr(R.string.press_failed, digit.toString())
                 if (ok && item != null) { menu.reset(); state.menu.clear() }
                 if (!ok) main.postDelayed({ if (state.note?.contains(digit) == true) state.note = null }, 6000)

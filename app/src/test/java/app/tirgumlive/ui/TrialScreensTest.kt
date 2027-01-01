@@ -57,6 +57,33 @@ class TrialScreensTest {
         }
     }
 
+    /** During a call that Telecom lets the app follow the first page has the call's buttons, listening or not. */
+    @Test fun theCallsButtonsAreOnTheFirstPage() {
+        SpeakerCallService.on = true
+        val got = mutableListOf<String>(); val s = state()
+        val acts = object : AppActions {
+            override fun micToggle() { got += "mic" }
+            override fun speakerToggle() { got += "speaker" }
+            override fun press(digit: Char, fromApp: Boolean, typed: Boolean) { got += "$digit" }
+            override fun hangUp() { got += "end" }
+        }
+        val activity = Robolectric.buildActivity(LanguageActivity::class.java).setup().get()
+        activity.setContent { TirgumApp(s, acts, "home") }
+        rule.onNodeWithText(tr(R.string.speaker)).assertDoesNotExist()
+        s.callKeys = true; rule.waitForIdle()
+        rule.onNodeWithText(tr(R.string.listen_start)).assertExists()
+        for (k in listOf(R.string.mic_word, R.string.speaker, R.string.keys)) rule.onNodeWithText(tr(k)).performClick()
+        rule.onNodeWithText("5").performClick()
+        rule.onNodeWithText(tr(R.string.hang_up)).performClick()
+        assertEquals(listOf("mic", "speaker", "5", "end"), got)
+        // muted while it listens: the other side is heard by the same microphone
+        rule.onNodeWithText(tr(R.string.speaker_muted)).assertDoesNotExist()
+        s.session = SessionUi("mic", tr(R.string.microphone), System.currentTimeMillis()); s.micOff = true; rule.waitForIdle()
+        rule.onNodeWithText(tr(R.string.speaker_muted)).assertExists()
+        s.callKeys = false; rule.waitForIdle()
+        rule.onNodeWithText(tr(R.string.speaker)).assertDoesNotExist()
+    }
+
     @Test fun callsLeadToTheService() {
         val activity: ComponentActivity = Robolectric.buildActivity(LanguageActivity::class.java).setup().get()
         activity.setContent { TirgumApp(state(), object : AppActions {}, "settings/calls") }
