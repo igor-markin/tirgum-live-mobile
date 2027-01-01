@@ -64,11 +64,14 @@ class SpeakerCallTest {
         assertNull("nor offers the call's own sound", App.core.state.offer)
     }
 
+    /** Robolectric's clock starts anew in every test, and a call that ended in another one would end in the future ([CallWatch.inCall]). */
+    private fun callEndedAt(ms: Long) = CallWatch::class.java.getDeclaredField("leftAt").apply { isAccessible = true }.setLong(null, ms)
+
     /** After the call the microphone would hear the room: the session ends with the call, but not for a mode that flickers, nor without a call. */
     @Test fun theSessionEndsWithTheCall() {
         Parts.micCalls = true; SpeakerCallService.on = true
         val main = shadowOf(android.os.Looper.getMainLooper())
-        main.idleFor(java.time.Duration.ofSeconds(10))   // another test's call has just ended ([CallWatch.inCall])
+        callEndedAt(-60_000L)
         App.core.startMic(); App.core.callsChanged()
         audio.mode = AudioManager.MODE_NORMAL; App.core.callsChanged()
         audio.mode = AudioManager.MODE_IN_CALL; main.idleFor(java.time.Duration.ofSeconds(4))
