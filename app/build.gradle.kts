@@ -53,7 +53,7 @@ android {
         // -PmacMode=true: the owner's own build, which can also translate on a Mac at home; the beta hides that
         buildConfigField("boolean", "MAC_MODE", (project.findProperty("macMode") == "true").toString())
         buildConfigField("boolean", "SPEAKER_CALL", speakerCall.toString())
-        if (speakerCall) versionNameSuffix = "-speaker.3"
+        if (speakerCall) versionNameSuffix = "-speaker.4"
         // the commit of the build, for the problem report; empty outside a git checkout
         val commit = providers.exec { commandLine("git", "rev-parse", "--short=7", "HEAD"); isIgnoreExitValue = true }.standardOutput.asText.map { it.trim() }.getOrElse("")
         buildConfigField("String", "COMMIT", "\"$commit\"")

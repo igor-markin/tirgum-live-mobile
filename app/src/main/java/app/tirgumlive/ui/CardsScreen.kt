@@ -97,7 +97,7 @@ fun CardsScreen(state: AppState, actions: AppActions, go: (String) -> Unit) {
         if (state.session?.kind == "call") Btn(stringResource(R.string.cards_call_open), Modifier.fillMaxWidth().padding(top = 8.dp),
             icon = Icons.Ears, minHeight = 52.dp) { go("live") }
         else if (state.callSoundLost) NoCallSound(Modifier.padding(top = 8.dp), go)
-        else if (Parts.micCalls && state.session == null) SpeakerCallNotice(state, actions, go, Modifier.padding(top = 8.dp))
+        else if (Parts.micCalls && state.session == null && !SpeakerCallService.on) SpeakerCallNotice(go, Modifier.padding(top = 8.dp))
     }, bottom = {
         NoteBar(state, Modifier.padding(bottom = 8.dp))
         Buttons(state, actions, s, go)
@@ -115,31 +115,19 @@ fun NoCallSound(modifier: Modifier = Modifier, go: (String) -> Unit) = Notice(st
     Btn(stringResource(R.string.no_call_sound_fix), Modifier.fillMaxWidth(), minHeight = 48.dp) { go("pair") }
 }
 
-/** The speakerphone trial: is its accessibility service on, and the two pages of the phone's settings that turn it on; then which microphone listens, each press the next one. */
+/** The speakerphone trial without its accessibility service: a line and the way to «Звонки», where it is turned on. With the service nothing is said here. */
 @Composable
-fun SpeakerCallNotice(state: AppState, actions: AppActions, go: (String) -> Unit, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    fun open(page: Intent) { runCatching { context.startActivity(page) }.onFailure { Trace.error("speaker_settings", it) } }
-    LaunchedEffect(Unit) { state.backMic = MicCheck.back(context.getSystemService(AudioManager::class.java)) != null }
-    if (SpeakerCallService.on) Notice(stringResource(R.string.speaker_ready), modifier, done = true) {
-        Btn(stringResource(R.string.speaker_modes), Modifier.fillMaxWidth(), minHeight = 48.dp) { go("modes") }
-        val choices = Listen.offered.filter { it != Listen.BACK || state.backMic }
-        Btn(stringResource(R.string.speaker_mic, "${state.listen.sign} ${state.listen.title}"), Modifier.fillMaxWidth(), minHeight = 48.dp) {
-            actions.setPref("listen", choices[(choices.indexOf(state.listen) + 1) % choices.size].key)
-        }
-    }
-    else Notice(stringResource(R.string.speaker_need), modifier) {
-        Btn(stringResource(R.string.speaker_open), Modifier.fillMaxWidth(), minHeight = 48.dp) { openAccessibility(context) }
-        Btn(stringResource(R.string.speaker_app_info), Modifier.fillMaxWidth(), minHeight = 48.dp) {
-            open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
-        }
-    }
+fun SpeakerCallNotice(go: (String) -> Unit, modifier: Modifier = Modifier) = Notice(stringResource(R.string.speaker_need), modifier) {
+    Btn(stringResource(R.string.no_call_sound_fix), Modifier.fillMaxWidth(), minHeight = 48.dp) { go("settings/calls") }
 }
 
-/** The phone's page where the trial's service is turned on. */
-fun openAccessibility(context: android.content.Context) {
-    runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }.onFailure { Trace.error("speaker_settings", it) }
+/** A page of the phone's settings: where the trial's service is turned on, or this app's own, where Android may have to allow that first. */
+fun openPhonePage(context: android.content.Context, page: Intent) {
+    runCatching { context.startActivity(page) }.onFailure { Trace.error("speaker_settings", it) }
 }
+fun openAccessibility(context: android.content.Context) = openPhonePage(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+fun openAppInfo(context: android.content.Context) =
+    openPhonePage(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
 
 /** «● Слушаю · на телефоне · без интернета»: a sign and words, read as one line. */
 @Composable
@@ -161,8 +149,6 @@ private fun StatusLine(state: AppState) {
     val rec = if (state.recording && s?.paused != true) " · " + stringResource(R.string.rec_now) else ""
     T("$now · $where$rec", 14.sp, p.text, FontWeight.Medium, line = 20.sp)
     if (broken && MacLink.detail.isNotBlank()) T(MacLink.detail, 13.sp, p.muted, line = 18.sp)
-    // which microphone Android really gave
-    if (Parts.micCalls) MacLink.input?.let { T(it, 13.sp, p.muted, line = 18.sp) }
     val trouble = MacLink.trouble
     if (trouble != null) Notice(stringResource(trouble.text).removePrefix("⚠ "), Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite })
     else if (MacLink.far && s?.kind == "mic" && !s.paused) Notice(stringResource(R.string.mic_far), Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },

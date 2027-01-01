@@ -345,7 +345,9 @@ private fun CallsBlock(state: AppState, actions: AppActions, go: (String) -> Uni
         val context = androidx.compose.ui.platform.LocalContext.current
         T(stringResource(R.string.speaker_about), 13.sp, p.muted, line = 18.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         SettingRow(stringResource(R.string.speaker_service), callsHint(state), onClick = { openAccessibility(context) }) { Ico(Icons.Chevron, p.muted, 20.dp) }
+        if (!SpeakerCallService.on) SettingRow(stringResource(R.string.speaker_app_info), stringResource(R.string.speaker_app_info_hint), onClick = { openAppInfo(context) }) { Ico(Icons.Chevron, p.muted, 20.dp) }
         SettingRow(tr(R.string.setup_row), if (left == 0) "✓ " + tr(R.string.setup_ready) else trn(R.plurals.setup_left, left), onClick = { go("setup") }) { Ico(Icons.Chevron, p.muted, 20.dp) }
+        SettingRow(stringResource(R.string.speaker_modes), stringResource(R.string.speaker_modes_hint), onClick = { go("modes") }) { Ico(Icons.Chevron, p.muted, 20.dp) }
         return
     }
     T(tr(R.string.calls_about), 13.sp, p.muted, line = 18.sp,

@@ -9,7 +9,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
-import app.tirgumlive.ui.SpeakerCallNotice
+import app.tirgumlive.ui.TirgumApp
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -115,22 +115,23 @@ class SpeakerCallTest {
         assertEquals(40.0, rows[0].level!!.over, 1.0)
     }
 
-    @Test fun theNoticeLeadsToTheSettingsAndThenSaysReady() {
+    /** The first page: a line while the service is off, and nothing of the microphone when all is well. */
+    @Test fun theFirstPageIsQuietWhenAllIsWell() {
+        Parts.micCalls = true
         val window = Robolectric.buildActivity(SpeakerWindow::class.java).setup().get()
-        var went = ""
-        window.setContent { SpeakerCallNotice(App.core.state, App.core, { went = it }) }
-        rule.onNodeWithText(tr(R.string.speaker_open)).performClick()
+        window.setContent { TirgumApp(App.core.state, App.core, "home") }
+        rule.onNodeWithText(tr(R.string.speaker_need)).assertExists()
+        rule.onNodeWithText(tr(R.string.speaker_modes)).assertDoesNotExist()
+        SpeakerCallService.on = true; rule.waitForIdle()
+        rule.onNodeWithText(tr(R.string.speaker_need)).assertDoesNotExist()
+        SpeakerCallService.on = false; rule.waitForIdle()
+        rule.onNodeWithText(tr(R.string.no_call_sound_fix)).performClick(); rule.waitForIdle()
+        rule.onNodeWithText(tr(R.string.speaker_service)).performClick()
         assertEquals(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS, shadowOf(window).nextStartedActivity.action)
         rule.onNodeWithText(tr(R.string.speaker_app_info)).performClick()
         assertEquals("package:${app.packageName}", shadowOf(window).nextStartedActivity.dataString)
-        SpeakerCallService.on = true
-        rule.onNodeWithText(tr(R.string.speaker_ready)).assertExists()
-        rule.onNodeWithText(tr(R.string.speaker_modes)).performClick()
-        assertEquals("modes", went)
-        App.core.setPref("listen", Listen.USUAL.key)
-        rule.onNodeWithText("Микрофон: 🎤 Как обычно").performClick()
-        rule.onNodeWithText("Микрофон: 👤 Слушать собеседника").performClick()
-        if (BuildConfig.SPEAKER_CALL) rule.onNodeWithText("Микрофон: 🎙 Сам выбирает").performClick()
-        assertEquals("no back microphone here: round to the first", Listen.USUAL, App.core.state.listen)
+        SpeakerCallService.on = true; rule.waitForIdle()
+        rule.onNodeWithText(tr(R.string.speaker_app_info)).assertDoesNotExist()
+        rule.onNodeWithText(tr(R.string.speaker_modes)).assertExists()
     }
 }
