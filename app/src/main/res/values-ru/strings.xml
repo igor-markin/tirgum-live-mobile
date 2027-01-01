@@ -529,12 +529,12 @@
     <string name="voice_pick_hint">Выбери голос и услышишь пример</string>
     <string name="history_off">Новые разговоры не сохраняются</string>
     <string name="history_off_hint">Включить: Настройки → Хранение и запись</string>
-    <string name="speaker_service">Звонки по громкой связи</string>
-    <string name="speaker_service_about">Даёт Тиргуму микрофон во время звонка, чтобы переводить то, что звучит из динамика. Тиргум не читает экран и ничего не нажимает.</string>
-    <string name="speaker_need">Чтобы переводить звонок по громкой связи, включи «Tirgum.speaker» в специальных возможностях. Если переключатель серый: «О приложении» → ⋮ → «Разрешить ограниченные настройки».</string>
+    <string name="speaker_service">Звонки через микрофон</string>
+    <string name="speaker_service_about">Даёт Тиргуму микрофон во время звонка, чтобы переводить собеседника: у уха или по громкой связи. Тиргум не читает экран и ничего не нажимает.</string>
+    <string name="speaker_need">Чтобы переводить звонок через микрофон, включи «Tirgum.speaker» в специальных возможностях. Если переключатель серый: «О приложении» → ⋮ → «Разрешить ограниченные настройки».</string>
     <string name="speaker_open">Открыть специальные возможности</string>
     <string name="speaker_app_info">О приложении</string>
-    <string name="speaker_ready">Громкая связь готова: во время звонка включи динамик и нажми «Слушать».</string>
+    <string name="speaker_ready">Готово: во время звонка нажми «Слушать». Телефон можно держать у уха или включить громкую связь.</string>
     <string name="speaker_mic">Микрофон: %1$s</string>
     <string name="speaker_modes">Проверить все микрофоны за один звонок</string>
 </resources>

@@ -93,11 +93,10 @@ object SpeakerModes {
     }
 
     private fun steps(am: AudioManager) = listOf(Step("три микрофона сразу", ALL_S) { three(am) }) +
-        Listen.entries.filter { it != Listen.BACK || MicCheck.back(am) != null }.map { l -> Step(l.title, ONE_S) { listOf(one(am, l)) } }
+        Listen.offered.filter { it != Listen.BACK || MicCheck.back(am) != null }.map { l -> Step(l.title, ONE_S) { listOf(one(am, l)) } }
 
     private fun one(am: AudioManager, l: Listen): Heard {
-        val inp = MicInput(am, l)
-        if (!inp.ok) error("микрофон не открылся")
+        val inp = ListenInput.open(am, l) ?: error("микрофон не открылся")
         try {
             val x = FloatArray(ONE_S * AudioInput.RATE); val buf = ShortArray(CHUNK); var at = 0; var silent = false
             while (at < x.size && !asked) {

@@ -122,7 +122,7 @@ fun SpeakerCallNotice(state: AppState, actions: AppActions, go: (String) -> Unit
     LaunchedEffect(Unit) { state.backMic = MicCheck.back(context.getSystemService(AudioManager::class.java)) != null }
     if (SpeakerCallService.on) Notice(stringResource(R.string.speaker_ready), modifier, done = true) {
         Btn(stringResource(R.string.speaker_modes), Modifier.fillMaxWidth(), minHeight = 48.dp) { go("modes") }
-        val choices = Listen.entries.filter { it != Listen.BACK || state.backMic }
+        val choices = Listen.offered.filter { it != Listen.BACK || state.backMic }
         Btn(stringResource(R.string.speaker_mic, "${state.listen.sign} ${state.listen.title}"), Modifier.fillMaxWidth(), minHeight = 48.dp) {
             actions.setPref("listen", choices[(choices.indexOf(state.listen) + 1) % choices.size].key)
         }

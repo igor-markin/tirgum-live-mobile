@@ -65,6 +65,13 @@ class SpeakerCallTest {
         assertEquals("call", App.core.sessionKind)
     }
 
+    /** The choice of the microphone is for the trial alone. */
+    @Test fun onlyTheTrialChoosesTheMicrophoneItself() {
+        assertEquals(BuildConfig.SPEAKER_CALL, Listen.AUTO in Listen.offered)
+        assertEquals(if (BuildConfig.SPEAKER_CALL) Listen.AUTO else Listen.USUAL, Listen.of(null))
+        assertEquals(Listen.BACK, Listen.of("back"))
+    }
+
     /** Accessibility is a right the public build must not ask for. */
     @Test fun onlyTheTrialDeclaresTheService() {
         val declared = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_SERVICES).services.orEmpty().map { it.name }
@@ -97,8 +104,10 @@ class SpeakerCallTest {
         rule.onNodeWithText(tr(R.string.speaker_ready)).assertExists()
         rule.onNodeWithText(tr(R.string.speaker_modes)).performClick()
         assertEquals("modes", went)
+        App.core.setPref("listen", Listen.USUAL.key)
         rule.onNodeWithText("Микрофон: 🎤 Как обычно").performClick()
         rule.onNodeWithText("Микрофон: 👤 Слушать собеседника").performClick()
+        if (BuildConfig.SPEAKER_CALL) rule.onNodeWithText("Микрофон: 🎙 Сам выбирает").performClick()
         assertEquals("no back microphone here: round to the first", Listen.USUAL, App.core.state.listen)
     }
 }

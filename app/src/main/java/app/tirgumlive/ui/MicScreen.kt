@@ -54,7 +54,7 @@ fun ListenPicker(state: AppState, actions: AppActions) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         T("Кого слушать в режиме «Микрофон»", 12.sp, p.muted, FontWeight.Medium)
         // the back microphone where Android lists one
-        for (c in Listen.entries) if (c != Listen.BACK || state.backMic || state.listen == c) {
+        for (c in Listen.offered) if (c != Listen.BACK || state.backMic || state.listen == c) {
             val on = state.listen == c
             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp)).background(if (on) p.primaryBox else p.surfaceHigh)
                 .border(if (on) 2.5.dp else 1.dp, if (on) p.primary else p.outline, RoundedCornerShape(14.dp))

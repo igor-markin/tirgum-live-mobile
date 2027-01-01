@@ -407,6 +407,7 @@ object MacLink {
             val chunk = ShortArray(AudioInput.RATE / 10)
             val gain = MicGain(whenQuiet = true)
             var silenced = false
+            var named: String? = null                    // the input's name on the screen: the microphone may be changed while it is open
             val again = Reopening { lost -> trouble(g, lost, silenced) }
             var quiet = 0
             val power = appContext.getSystemService(android.os.PowerManager::class.java)
@@ -429,6 +430,7 @@ object MacLink {
                 if (inp == null) {
                     inp = open()
                     val label = inp?.label
+                    named = label
                     ui { if (g == gen) { input = label; sink?.input(label) } }
                     if (inp == null) { again.failed(opened = false); continue }
                 }
@@ -436,6 +438,7 @@ object MacLink {
                 if (n < 0) { inp.close(); inp = null; ui { if (g == gen) { input = null; sink?.input(null) } }; again.failed(opened = true); continue }
                 if (n > 0) again.heard()
                 if (inp.silenced != silenced) { silenced = inp.silenced; trouble(g, lost = false, silenced) }
+                inp.label.let { l -> if (l != named) { named = l; ui { if (g == gen) { input = l; sink?.input(l) } } } }
                 if (n == 0 || paused || g != gen) continue
                 recorder?.left(chunk, n)
                 SessionStats.sound(SessionStats.Side.HEARD, chunk, n)
@@ -468,6 +471,7 @@ object MacLink {
         var inp: AudioInput? = null
         var lastPing = 0L
         var silenced = false
+        var named: String? = null
         val again = Reopening { lost -> trouble(g, lost, silenced) }
         try {
             while (g == gen) {
@@ -486,6 +490,7 @@ object MacLink {
                 if (inp == null) {
                     inp = open()
                     val label = inp?.label
+                    named = label
                     ui { if (g == gen) { input = label; sink?.input(label) } }
                     if (inp == null) { again.failed(opened = false); continue }
                 }
@@ -493,6 +498,7 @@ object MacLink {
                 if (n < 0) { inp.close(); inp = null; ui { if (g == gen) { input = null; sink?.input(null) } }; again.failed(opened = true); continue }
                 if (n > 0) again.heard()
                 if (inp.silenced != silenced) { silenced = inp.silenced; trouble(g, lost = false, silenced) }
+                inp.label.let { l -> if (l != named) { named = l; ui { if (g == gen) { input = l; sink?.input(l) } } } }
                 if (n == 0) continue
                 val lab = SoundLab.active && source == Source.MIC
                 if (lab) SoundLab.meter(chunk, n)

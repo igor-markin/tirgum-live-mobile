@@ -37,9 +37,14 @@ import kotlin.math.sqrt
 enum class Listen(val key: String, val sign: String, val title: String, val hint: String) {
     USUAL("usual", "🎤", "Как обычно", "микрофон выбирает Android"),
     AWAY("away", "👤", "Слушать собеседника", "просим Android слушать в сторону от тебя"),
-    BACK("back", "📷", "Задний микрофон", "тот, что у блока камер");
+    BACK("back", "📷", "Задний микрофон", "тот, что у блока камер"),
+    /** Only in the speakerphone trial ([CallMics]). */
+    AUTO("auto", "🎙", "Сам выбирает", "в звонке берёт тот микрофон, которому лучше слышно собеседника");
 
-    companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } ?: USUAL }
+    companion object {
+        val offered = entries.filter { it != AUTO || BuildConfig.SPEAKER_CALL }
+        fun of(key: String?) = offered.firstOrNull { it.key == key } ?: if (BuildConfig.SPEAKER_CALL) AUTO else USUAL
+    }
 }
 
 /**
@@ -434,10 +439,21 @@ object MicCheck {
 
 /** The microphone of a «Микрофон» session for the owner's choice [Listen]; the usual one when Android refuses. */
 object ListenInput {
-    @Volatile var choice = Listen.USUAL
+    @Volatile var choice = Listen.of(null)
 
     /** Set by the measurements on a phone (SessionBench) only: a recording in place of the microphone. */
     @Volatile internal var replay: (() -> AudioInput)? = null
 
-    fun open(am: AudioManager): AudioInput? = replay?.invoke() ?: MicInput(am, choice).takeIf { it.ok }
+    fun open(am: AudioManager, listen: Listen = choice): AudioInput? = replay?.invoke() ?: if (listen == Listen.AUTO) auto(am) else MicInput(am, listen).takeIf { it.ok }
+
+    /** A call the microphone is given in: one of the phone or of a messenger, while the trial's service is on. */
+    private fun inCall(am: AudioManager) = SpeakerCallService.on && am.mode.let { it == AudioManager.MODE_IN_CALL || it == AudioManager.MODE_IN_COMMUNICATION }
+
+    /** The best of all microphones during a call, the usual one otherwise; a call that begins or ends changes it. */
+    private fun auto(am: AudioManager): AudioInput? {
+        val call = inCall(am)
+        if (!call) CallMics.forget()
+        val input = (if (call) CallMics.open(am) else null) ?: MicInput(am).takeIf { it.ok } ?: return null
+        return Until(input) { inCall(am) != call }
+    }
 }
